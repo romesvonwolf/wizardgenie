@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { VIDEO_MODELS } from '@/lib/video-models'
+import { createClient } from '@/lib/supabase/client'
 
 interface VideoSchema {
   refs: Array<{
@@ -38,6 +39,7 @@ interface ReferenceImage {
 }
 
 export default function VideoPage() {
+  const supabase = createClient()
   const [prompt, setPrompt] = useState('')
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set([VIDEO_MODELS[0].id]))
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
@@ -48,11 +50,33 @@ export default function VideoPage() {
 
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
   const [isDraggingOver, setIsDraggingOver] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [libraryImages, setLibraryImages] = useState<Array<{ id: string; url: string; modelName: string }>>([])
 
   const [generatedVideos, setGeneratedVideos] = useState<GeneratedVideo[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    async function loadLibrary() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data } = await supabase
+        .from('generations')
+        .select('id, image_url, model_name')
+        .order('created_at', { ascending: false })
+        .limit(24)
+      if (data) {
+        setLibraryImages(data.map((g: any) => ({
+          id: g.id,
+          url: g.image_url,
+          modelName: g.model_name
+        })))
+      }
+    }
+    loadLibrary()
+  }, [])
 
   useEffect(() => {
     VIDEO_MODELS.forEach((model) => {
@@ -93,6 +117,19 @@ export default function VideoPage() {
       reader.readAsDataURL(file)
     })
     setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), file, dataUrl }])
+  }
+
+  const addReferenceImageFromUrl = async (url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Failed to download image')
+    const blob = await response.blob()
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), file: new File([blob], `ref-${Date.now()}.png`, { type: blob.type || 'image/png' }), dataUrl }])
   }
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -282,7 +319,6 @@ export default function VideoPage() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
               className={`border border-dashed rounded-xl p-4 transition-all cursor-pointer flex flex-col min-h-[180px] ${
                 isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
               }`}
@@ -302,6 +338,20 @@ export default function VideoPage() {
                     Click to upload or drag image
                   </div>
                 )}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#222] transition-all"
+                >
+                  Upload
+                </button>
+                <button
+                  onClick={() => setLibraryOpen(true)}
+                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#222] transition-all"
+                >
+                  From Library
+                </button>
               </div>
               <input ref={fileInputRef} type="file" accept="image/*" onChange={(e) => {
                 const files = e.target.files
@@ -485,6 +535,42 @@ export default function VideoPage() {
           </div>
         )
       })()}
+
+      {/* Library Modal */}
+      {libraryOpen && (
+        <div className="fixed inset-0 z-[2600] flex items-center justify-center p-6" onClick={() => setLibraryOpen(false)}>
+          <div className="w-[640px] max-h-[70vh] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[10px] font-bold text-white uppercase tracking-wider">Your Generated Images</span>
+              <button onClick={() => setLibraryOpen(false)} className="text-[#555] hover:text-white cursor-pointer">
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-3">
+              {libraryImages.map((img) => (
+                <button
+                  key={img.id}
+                  onClick={async () => {
+                    await addReferenceImageFromUrl(img.url)
+                    setLibraryOpen(false)
+                  }}
+                  className="relative group rounded-lg overflow-hidden border border-[#1a1a1a]"
+                >
+                  <img src={img.url} alt={img.modelName} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center p-2">
+                    <span className="text-[9px] text-white uppercase tracking-wider">{img.modelName}</span>
+                  </div>
+                </button>
+              ))}
+              {libraryImages.length === 0 && (
+                <div className="col-span-4 text-center text-[11px] text-[#666] py-10">
+                  No generated images yet.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
