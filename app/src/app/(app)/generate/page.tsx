@@ -436,13 +436,13 @@ export default function GeneratePage() {
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-full flex flex-col p-5 overflow-hidden">
+        <div className="h-full flex flex-col p-5 overflow-visible">
           <div className="flex items-center justify-between mb-6">
             <span className="text-[10px] text-[#555] uppercase tracking-[0.2em] font-bold">Select Models</span>
             <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2">
+          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
             {MODEL_ORDER.map(key => {
               const model = IMAGE_MODELS[key]
               const isSelected = selectedModels.has(key)
