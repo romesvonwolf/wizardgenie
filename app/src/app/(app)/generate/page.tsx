@@ -481,6 +481,12 @@ export default function GeneratePage() {
       if (imageData) {
         const image = JSON.parse(imageData) as GeneratedImage
         await addReferenceImage(image.imageUrl)
+        return
+      }
+
+      const urlData = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')
+      if (urlData && urlData.startsWith('http')) {
+        await addReferenceImage(urlData)
       }
     }
   }
@@ -804,6 +810,7 @@ export default function GeneratePage() {
                 onDragStart={(e) => {
                   if (image.status === 'completed') {
                     e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
+                    e.dataTransfer.setData('text/plain', image.imageUrl)
                     e.dataTransfer.effectAllowed = 'copy'
                   }
                 }}
@@ -841,11 +848,7 @@ export default function GeneratePage() {
                         src={image.imageUrl}
                         alt={image.prompt}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
-                          e.dataTransfer.effectAllowed = 'copy'
-                        }}
+                        draggable={false}
                       />
                     </a>
 
