@@ -358,12 +358,12 @@ export default function GeneratePage() {
   return (
     <div className="min-h-screen bg-black">
       {/* Glow background effect */}
-      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(255,171,0,0.05)_0%,transparent_70%)] pointer-events-none z-0" />
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(120,160,255,0.08)_0%,transparent_70%)] pointer-events-none z-0" />
 
       {/* Warning Toast */}
       {refWarning && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[3000] bg-[#ffab00] text-black px-6 py-3 rounded-full text-sm font-semibold shadow-xl animate-in fade-in slide-in-from-top duration-300">
-          ⚠️ {refWarning}
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[3000] bg-[#8fb4ff] text-black px-6 py-3 rounded-full text-sm font-semibold shadow-xl animate-in fade-in slide-in-from-top duration-300">
+          {refWarning}
         </div>
       )}
 
@@ -371,7 +371,7 @@ export default function GeneratePage() {
         {/* Workspace Section */}
         <section className="max-w-[1100px] mx-auto px-6 pt-[120px] mb-10">
           {/* Prompt + Reference Row */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_260px] gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-4 mb-6">
             {/* Prompt Box */}
             <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4">
               <textarea
@@ -393,7 +393,7 @@ export default function GeneratePage() {
               onClick={() => fileInputRef.current?.click()}
               className={`border border-dashed rounded-xl p-3 transition-all cursor-pointer ${
                 isDraggingOver
-                  ? 'border-[#ffab00] bg-[#ffab00]/5'
+                  ? 'border-[#8fb4ff] bg-[#8fb4ff]/10'
                   : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
               }`}
             >
@@ -461,7 +461,7 @@ export default function GeneratePage() {
           {/* Model Cards */}
           <div className="mb-6">
             <div className="text-[10px] text-[#555] uppercase tracking-widest mb-3 px-1">Select Models</div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
               {MODEL_ORDER.map(key => {
                 const model = IMAGE_MODELS[key]
                 const isSelected = selectedModels.has(key)
@@ -471,21 +471,21 @@ export default function GeneratePage() {
                 return (
                   <div
                     key={key}
-                    className={`rounded-xl overflow-hidden transition-all ${
+                    className={`rounded-lg overflow-hidden transition-all relative ${
                       isSelected
-                        ? 'bg-[#ffab00]/10 ring-1 ring-[#ffab00]'
+                        ? 'bg-[#0f1626] ring-1 ring-[#8fb4ff]'
                         : 'bg-[#0a0a0a] ring-1 ring-[#1a1a1a] hover:ring-[#333]'
                     }`}
                   >
                     {/* Model Header */}
                     <button
                       onClick={() => toggleModel(key)}
-                      className="w-full p-3 text-left cursor-pointer flex items-start justify-between"
+                      className="w-full px-3 py-2 text-left cursor-pointer flex items-start justify-between"
                     >
                       <div>
                         <div className="flex items-center gap-2">
                           <div className={`w-3 h-3 rounded-full border-2 flex items-center justify-center ${
-                            isSelected ? 'border-[#ffab00] bg-[#ffab00]' : 'border-[#444]'
+                            isSelected ? 'border-[#8fb4ff] bg-[#8fb4ff]' : 'border-[#444]'
                           }`}>
                             {isSelected && (
                               <svg className="w-2 h-2 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
@@ -497,8 +497,8 @@ export default function GeneratePage() {
                             {model.name}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5 ml-5">
-                          <span className="text-[10px] text-green-500 font-semibold">${model.cost.toFixed(2)}</span>
+                        <div className="flex items-center gap-2 mt-1 ml-5">
+                          <span className="text-[10px] text-[#8fb4ff] font-semibold">${model.cost.toFixed(2)}</span>
                           <span className="text-[10px] text-[#444]">•</span>
                           <span className="text-[10px] text-[#444]">{model.refImages?.max || 0} refs</span>
                         </div>
@@ -507,20 +507,22 @@ export default function GeneratePage() {
                     
                     {/* Expand Button for Params */}
                     {isSelected && hasParams && (
-                      <button
-                        onClick={() => setExpandedModel(isExpanded ? null : key)}
-                        className="w-full px-3 py-2 border-t border-[#1a1a1a] text-[10px] text-[#666] hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <span>Settings</span>
-                        <svg className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                      </button>
+                      <div className="px-3 pb-2">
+                        <button
+                          onClick={() => setExpandedModel(isExpanded ? null : key)}
+                          className="text-[10px] text-[#666] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <span>Settings</span>
+                          <svg className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </button>
+                      </div>
                     )}
                     
                     {/* Params Panel */}
                     {isSelected && isExpanded && hasParams && (
-                      <div className="px-3 pb-3 pt-2 border-t border-[#1a1a1a] space-y-3 max-h-[190px] overflow-y-auto custom-scrollbar">
+                      <div className="absolute left-0 top-full mt-2 w-[260px] bg-[#0a0a0a] border border-[#222] rounded-xl p-3 shadow-2xl z-[200] space-y-3 max-h-[240px] overflow-y-auto custom-scrollbar">
                         {Object.entries(model.params).map(([pKey, p]) => (
                           <div key={pKey} className="space-y-1">
                             <label className="text-[9px] text-[#555] uppercase tracking-wider">{p.label}</label>
@@ -528,7 +530,7 @@ export default function GeneratePage() {
                               <select 
                                 value={(modelParams[key]?.[pKey] as string) ?? p.default}
                                 onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: e.target.value } }))}
-                                className="w-full bg-black border border-[#222] rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-[#ffab00] cursor-pointer"
+                                className="w-full bg-black border border-[#222] rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
                               >
                                 {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
@@ -536,7 +538,7 @@ export default function GeneratePage() {
                               <button 
                                 onClick={() => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: !(prev[key]?.[pKey] ?? p.default) } }))}
                                 className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                                  (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#ffab00] text-black' : 'bg-[#111] text-[#666] border border-[#222]'
+                                  (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black' : 'bg-[#111] text-[#666] border border-[#222]'
                                 }`}
                               >
                                 {(modelParams[key]?.[pKey] ?? p.default) ? 'ON' : 'OFF'}
@@ -550,7 +552,7 @@ export default function GeneratePage() {
                                   step={p.step || 1}
                                   value={(modelParams[key]?.[pKey] as number) ?? p.default}
                                   onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
-                                  className="flex-1 accent-[#ffab00] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                                  className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
                                 />
                                 <span className="text-[10px] font-mono text-[#666] w-8 text-right">{String(modelParams[key]?.[pKey] ?? p.default)}</span>
                               </div>
@@ -613,14 +615,14 @@ export default function GeneratePage() {
             <div className="flex items-center gap-4">
               <div className="text-right">
                 <div className="text-[9px] text-[#555] uppercase tracking-wider">Estimated</div>
-                <div className="text-lg font-bold text-[#ffab00]">${totalCost.toFixed(2)}</div>
+                <div className="text-lg font-bold text-[#8fb4ff]">${totalCost.toFixed(2)}</div>
               </div>
               <button
                 onClick={generateImages}
                 disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
                 className={`px-8 py-3 rounded-lg text-[14px] font-bold transition-all cursor-pointer ${
                   isGenerating 
-                    ? 'bg-[#ffab00]/20 text-[#ffab00]' 
+                    ? 'bg-[#8fb4ff]/20 text-[#8fb4ff]' 
                     : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
                 } disabled:opacity-40 disabled:cursor-not-allowed shadow-lg`}
               >
