@@ -7,17 +7,15 @@ export default async function Home({
 }: {
   searchParams: Promise<{ code?: string; error?: string }>
 }) {
-  const supabase = await createClient()
   const params = await searchParams
   
-  // Handle OAuth callback code if present
+  // If there's a code in the URL, redirect to the callback route to handle it properly
+  // (Route handlers can set cookies, server components cannot)
   if (params.code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(params.code)
-    if (!error) {
-      redirect('/generate')
-    }
-    // If error, continue to show homepage (user can try again)
+    redirect(`/auth/callback?code=${params.code}`)
   }
+
+  const supabase = await createClient()
 
   // Check if user is already logged in
   const { data: { user } } = await supabase.auth.getUser()
