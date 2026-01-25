@@ -51,6 +51,7 @@ export default function GeneratePage() {
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [gridColumns, setGridColumns] = useState(4)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -74,6 +75,7 @@ export default function GeneratePage() {
           if (prefs.selectedAspect) setSelectedAspect(prefs.selectedAspect)
           if (prefs.batchSize) setBatchSize(prefs.batchSize)
           if (prefs.modelParams) setModelParams(prefs.modelParams)
+          if (prefs.gridColumns) setGridColumns(prefs.gridColumns)
         }
       }
       setIsInitialized(true)
@@ -103,10 +105,11 @@ export default function GeneratePage() {
       selectedModels: Array.from(selectedModels),
       selectedAspect,
       batchSize,
-      modelParams
+      modelParams,
+      gridColumns
     }
     savePreferences(currentPrefs)
-  }, [selectedModels, selectedAspect, batchSize, modelParams, isInitialized])
+  }, [selectedModels, selectedAspect, batchSize, modelParams, gridColumns, isInitialized])
 
   // Calculate cost and limits
   const totalCost = calculateCost(Array.from(selectedModels), batchSize)
@@ -721,12 +724,30 @@ export default function GeneratePage() {
           </div>
 
           {/* Results Section */}
-          <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-4 border-b border-[#1a1a1a]">
             <h2 className="text-xl font-medium text-white tracking-tight">Recent generations</h2>
-            <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{generatedImages.filter(i => i.status === 'completed').length} images</span>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
+                <span>Grid</span>
+                <input
+                  type="range"
+                  min={2}
+                  max={5}
+                  step={1}
+                  value={gridColumns}
+                  onChange={(e) => setGridColumns(Number(e.target.value))}
+                  className="w-28 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                />
+                <span className="text-[#8fb4ff]">{gridColumns}</span>
+              </div>
+              <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{generatedImages.filter(i => i.status === 'completed').length} images</span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6 pb-20">
+          <div
+            className="grid gap-6 pb-20"
+            style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+          >
             {generatedImages.map(image => (
               <div
                 key={image.id}
@@ -771,17 +792,22 @@ export default function GeneratePage() {
                         src={image.imageUrl}
                         alt={image.prompt}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                        draggable={false}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
+                          e.dataTransfer.effectAllowed = 'copy'
+                        }}
                       />
                     </a>
+
+                    {/* Model badge */}
+                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                      {image.modelName}
+                    </div>
                     
                     {/* Hover Overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between p-6">
-                      <div className="flex justify-end gap-2">
-                         <div className="px-2 py-1 rounded bg-black/60 backdrop-blur text-[9px] text-[#8fb4ff] font-bold uppercase tracking-widest">
-                          Drag to ref
-                        </div>
-                      </div>
+                      <div />
                       
                       <div className="flex items-end justify-between">
                         <div className="flex gap-2.5">
