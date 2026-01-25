@@ -486,7 +486,7 @@ export default function GeneratePage() {
                                             onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
                                             className="flex-1 accent-[#ffab00] h-1 bg-[#111] rounded-full appearance-none"
                                           />
-                                          <span className="text-[10px] font-mono text-gray-400 w-6">{(modelParams[key]?.[pKey] ?? p.default)}</span>
+                                          <span className="text-[10px] font-mono text-gray-400 w-6">{String(modelParams[key]?.[pKey] ?? p.default)}</span>
                                         </div>
                                       )}
                                     </div>
@@ -627,14 +627,9 @@ export default function GeneratePage() {
         <section className="px-10 pb-[100px] max-w-[1400px] mx-auto">
           <div className="flex items-center justify-between mb-10 pb-5 border-b border-[#222]">
             <h2 className="text-xl font-medium text-white tracking-tight">Recent generations</h2>
-            <div className="flex gap-4">
-              <button className="bg-transparent border border-[#1a1a1a] text-[#888] px-4 py-1.5 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer">
-                Download All
-              </button>
-              <button className="bg-transparent border border-[#1a1a1a] text-[#888] px-4 py-1.5 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer">
-                View History
-              </button>
-            </div>
+            <button className="bg-transparent border border-[#1a1a1a] text-[#888] px-4 py-1.5 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer">
+              View History
+            </button>
           </div>
 
           <div className="grid grid-cols-[repeat(auto-fill,minmax(400px,1fr))] gap-6">
@@ -667,12 +662,19 @@ export default function GeneratePage() {
                   </div>
                 ) : (
                   <>
-                    <img
-                      src={image.imageUrl}
-                      alt={image.prompt}
-                      className="w-full h-full object-cover transition-transform duration-[800ms] group-hover:scale-105 cursor-pointer"
-                      onClick={() => setLightboxImage(image)}
-                    />
+                    <a 
+                      href={image.imageUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      onClick={(e) => { e.preventDefault(); setLightboxImage(image) }}
+                      onAuxClick={(e) => { if (e.button === 1) { window.open(image.imageUrl, '_blank') } }}
+                    >
+                      <img
+                        src={image.imageUrl}
+                        alt={image.prompt}
+                        className="w-full h-full object-cover transition-transform duration-[800ms] group-hover:scale-105 cursor-pointer"
+                      />
+                    </a>
                     
                     {/* Hover Overlay - Sophisticated SVG Icons */}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-end justify-between p-6">

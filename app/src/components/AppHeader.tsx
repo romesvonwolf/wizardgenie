@@ -19,9 +19,9 @@ const tools = [
 export default function AppHeader({ userEmail }: AppHeaderProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const supabase = createClient()
 
   const handleSignOut = async () => {
+    const supabase = createClient()
     await supabase.auth.signOut()
     router.push('/')
     router.refresh()
