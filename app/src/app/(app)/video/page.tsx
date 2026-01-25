@@ -1,0 +1,465 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { VIDEO_MODELS } from '@/lib/video-models'
+
+interface VideoSchema {
+  refs: Array<{
+    key: string
+    type: string | null
+    maxItems: number | null
+  }>
+  inputs: Array<{
+    key: string
+    title: string
+    type: string | null
+    enum: string[] | null
+    default: unknown
+    minimum: number | null
+    maximum: number | null
+    description: string | null
+  }>
+}
+
+interface GeneratedVideo {
+  id: string
+  modelId: string
+  modelName: string
+  prompt: string
+  videoUrl: string
+  status: 'generating' | 'completed' | 'failed'
+  error?: string
+}
+
+interface ReferenceImage {
+  id: string
+  file: File
+  dataUrl: string
+}
+
+export default function VideoPage() {
+  const [prompt, setPrompt] = useState('')
+  const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set([VIDEO_MODELS[0].id]))
+  const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
+  const [modelSchemas, setModelSchemas] = useState<Record<string, VideoSchema>>({})
+  const [expandedModel, setExpandedModel] = useState<string | null>(null)
+  const [settingsPopoverPos, setSettingsPopoverPos] = useState<{ top: number; left: number } | null>(null)
+
+  const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
+  const [isDraggingOver, setIsDraggingOver] = useState(false)
+
+  const [generatedVideos, setGeneratedVideos] = useState<GeneratedVideo[]>([])
+  const [isGenerating, setIsGenerating] = useState(false)
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const toggleModel = (modelId: string) => {
+    const next = new Set(selectedModels)
+    if (next.has(modelId)) {
+      if (next.size > 1) next.delete(modelId)
+    } else {
+      next.add(modelId)
+    }
+    setSelectedModels(next)
+  }
+
+  const fetchSchema = async (modelId: string) => {
+    if (modelSchemas[modelId]) return
+    const res = await fetch(`/api/replicate/schema?model=${encodeURIComponent(modelId)}`)
+    const data = await res.json()
+    if (res.ok) {
+      setModelSchemas((prev) => ({ ...prev, [modelId]: data }))
+    }
+  }
+
+  const openSettings = async (modelId: string, button: HTMLButtonElement) => {
+    await fetchSchema(modelId)
+    const rect = button.getBoundingClientRect()
+    const popoverWidth = 300
+    const padding = 16
+    let left = rect.left
+    if (left + popoverWidth > window.innerWidth - padding) {
+      left = window.innerWidth - padding - popoverWidth
+    }
+    const top = rect.bottom + 8
+    setExpandedModel(modelId)
+    setSettingsPopoverPos({ top, left })
+  }
+
+  const addReferenceImage = async (file: File) => {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
+    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), file, dataUrl }])
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(false)
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue
+        await addReferenceImage(file)
+      }
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(false)
+  }
+
+  const buildPayload = (modelId: string) => {
+    const params = modelParams[modelId] || {}
+    const schema = modelSchemas[modelId]
+    const payload: Record<string, unknown> = { ...params }
+    if (prompt.trim()) payload.prompt = prompt.trim()
+
+    const ref = schema?.refs?.[0]
+    if (ref && referenceImages.length > 0) {
+      const images = referenceImages.map((r) => r.dataUrl)
+      if (ref.type === 'array' || ref.maxItems) {
+        payload[ref.key] = ref.maxItems ? images.slice(0, ref.maxItems) : images
+      } else {
+        payload[ref.key] = images[0]
+      }
+    }
+
+    return payload
+  }
+
+  const generateVideos = async () => {
+    if (!prompt.trim() || selectedModels.size === 0) return
+    setIsGenerating(true)
+    const models = Array.from(selectedModels)
+
+    const placeholders: GeneratedVideo[] = models.map((modelId) => ({
+      id: crypto.randomUUID(),
+      modelId,
+      modelName: VIDEO_MODELS.find((m) => m.id === modelId)?.name || modelId,
+      prompt,
+      videoUrl: '',
+      status: 'generating',
+    }))
+
+    setGeneratedVideos((prev) => [...placeholders, ...prev])
+
+    for (const placeholder of placeholders) {
+      try {
+        const payload = buildPayload(placeholder.modelId)
+        const createRes = await fetch('/api/replicate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            model: placeholder.modelId,
+            input: payload,
+          }),
+        })
+
+        const prediction = await createRes.json()
+        if (!createRes.ok || prediction.error) {
+          throw new Error(prediction.error || 'Failed to create prediction')
+        }
+
+        const pollUrl = prediction.urls?.get
+        let attempts = 0
+        while (attempts < 120) {
+          await new Promise((r) => setTimeout(r, 1000))
+          const pollRes = await fetch('/api/replicate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'poll', pollUrl }),
+          })
+          const result = await pollRes.json()
+          if (result.status === 'succeeded') {
+            const videoUrl = Array.isArray(result.output) ? result.output[0] : result.output
+            setGeneratedVideos((prev) =>
+              prev.map((v) => (v.id === placeholder.id ? { ...v, videoUrl, status: 'completed' } : v))
+            )
+            break
+          } else if (result.status === 'failed' || result.status === 'canceled') {
+            throw new Error(result.error || 'Generation failed')
+          }
+          attempts++
+        }
+      } catch (error) {
+        setGeneratedVideos((prev) =>
+          prev.map((v) => (v.id === placeholder.id ? { ...v, status: 'failed', error: (error as Error).message } : v))
+        )
+      }
+    }
+
+    setIsGenerating(false)
+  }
+
+  return (
+    <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
+      {/* Sidebar */}
+      <aside className="fixed left-0 top-[52px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-50 hidden md:block">
+        <div className="h-full flex flex-col p-5 overflow-visible">
+          <div className="flex items-center justify-between mb-6">
+            <span className="text-[10px] text-[#555] uppercase tracking-[0.2em] font-bold">Select Models</span>
+            <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
+          </div>
+          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
+            {VIDEO_MODELS.map((model) => {
+              const isSelected = selectedModels.has(model.id)
+              const isExpanded = expandedModel === model.id
+              return (
+                <div key={model.id} className="relative group/model">
+                  <div className={`flex items-center justify-between p-2 rounded-lg transition-all border ${
+                    isSelected ? 'bg-[#0f1626] border-[#8fb4ff]/30 ring-1 ring-[#8fb4ff]/20' : 'bg-transparent border-transparent hover:bg-white/5'
+                  }`}>
+                    <button
+                      onClick={() => toggleModel(model.id)}
+                      className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
+                    >
+                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#555]'
+                      }`}>
+                        {isSelected && (
+                          <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                          </svg>
+                        )}
+                      </div>
+                      <div className="flex flex-col overflow-hidden">
+                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
+                          {model.name}
+                        </span>
+                        <span className="text-[9px] text-[#444]">{model.family}</span>
+                      </div>
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (isExpanded) {
+                          setExpandedModel(null)
+                          setSettingsPopoverPos(null)
+                        } else {
+                          openSettings(model.id, e.currentTarget)
+                        }
+                      }}
+                      className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                        isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#555] hover:text-white hover:bg-white/10'
+                      }`}
+                      title="Settings"
+                    >
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </aside>
+
+      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-20 md:pt-20">
+        <section className="max-w-[1000px] mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 mb-6">
+            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Describe the video you want to create..."
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
+              />
+            </div>
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border border-dashed rounded-xl p-4 transition-all cursor-pointer flex flex-col min-h-[180px] ${
+                isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
+              }`}
+            >
+              <div className="text-[#666] text-xs mb-3">Reference image (optional)</div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar">
+                {referenceImages.length > 0 ? (
+                  <div className="flex gap-2.5 flex-wrap">
+                    {referenceImages.map((img) => (
+                      <div key={img.id} className="relative w-14 h-14 rounded-lg overflow-hidden">
+                        <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-[10px] text-[#444]">
+                    Click to upload or drag image
+                  </div>
+                )}
+              </div>
+              <input ref={fileInputRef} type="file" accept="image/*" onChange={(e) => {
+                const files = e.target.files
+                if (!files) return
+                Array.from(files).forEach(addReferenceImage)
+                e.target.value = ''
+              }} className="hidden" />
+            </div>
+          </div>
+
+          <div className="flex justify-end mb-10">
+            <button
+              onClick={generateVideos}
+              disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
+              className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isGenerating ? 'Generating…' : 'Generate Video'}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#1a1a1a]">
+            <h2 className="text-xl font-medium text-white tracking-tight">Recent videos</h2>
+            <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
+              {generatedVideos.filter((v) => v.status === 'completed').length} videos
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
+            {generatedVideos.map((video) => (
+              <div key={video.id} className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                {video.status === 'generating' ? (
+                  <div className="absolute inset-0 flex items-center justify-center text-[11px] text-[#666]">Generating…</div>
+                ) : video.status === 'failed' ? (
+                  <div className="absolute inset-0 flex items-center justify-center text-[11px] text-red-400">{video.error}</div>
+                ) : (
+                  <video src={video.videoUrl} controls className="w-full h-full" />
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      {/* Global settings popover */}
+      {expandedModel && settingsPopoverPos && (() => {
+        const schema = modelSchemas[expandedModel]
+        if (!schema) return null
+        const inputs = (schema.inputs || []).filter((i) => !['prompt'].includes(i.key))
+        return (
+          <div className="fixed inset-0 z-[2500]" onClick={() => { setExpandedModel(null); setSettingsPopoverPos(null) }}>
+            <div
+              className="absolute w-[300px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4"
+              style={{ top: settingsPopoverPos.top, left: settingsPopoverPos.left }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-bold text-white uppercase tracking-wider">Model Settings</span>
+                <button onClick={() => { setExpandedModel(null); setSettingsPopoverPos(null) }} className="text-[#555] hover:text-white cursor-pointer">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+
+              {inputs.length === 0 && (
+                <div className="text-[11px] text-[#666]">No configurable settings found.</div>
+              )}
+
+              {inputs.map((input) => {
+                const value = modelParams[expandedModel]?.[input.key] ?? input.default
+                if (input.enum) {
+                  return (
+                    <div key={input.key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      <select
+                        value={String(value ?? '')}
+                        onChange={(e) => setModelParams((prev) => ({
+                          ...prev,
+                          [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
+                        }))}
+                        className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
+                      >
+                        {input.enum.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )
+                }
+
+                if (input.type === 'boolean') {
+                  const boolVal = Boolean(value)
+                  return (
+                    <div key={input.key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      <button
+                        onClick={() => setModelParams((prev) => ({
+                          ...prev,
+                          [expandedModel]: { ...prev[expandedModel], [input.key]: !boolVal },
+                        }))}
+                        className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
+                          boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                        }`}
+                      >
+                        {boolVal ? 'ENABLED' : 'DISABLED'}
+                      </button>
+                    </div>
+                  )
+                }
+
+                if (input.type === 'number' || input.type === 'integer') {
+                  const min = input.minimum ?? 0
+                  const max = input.maximum ?? 100
+                  return (
+                    <div key={input.key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          value={Number(value ?? min)}
+                          onChange={(e) => setModelParams((prev) => ({
+                            ...prev,
+                            [expandedModel]: { ...prev[expandedModel], [input.key]: Number(e.target.value) },
+                          }))}
+                          className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                        />
+                        <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">
+                          {String(value ?? min)}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                }
+
+                return (
+                  <div key={input.key} className="space-y-1.5">
+                    <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                    <input
+                      type="text"
+                      value={String(value ?? '')}
+                      onChange={(e) => setModelParams((prev) => ({
+                        ...prev,
+                        [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
+                      }))}
+                      className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff]"
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })()}
+    </div>
+  )
+}
+

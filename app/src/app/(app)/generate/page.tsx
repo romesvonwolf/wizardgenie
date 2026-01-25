@@ -12,6 +12,7 @@ interface GeneratedImage {
   prompt: string
   aspectRatio: string
   imageUrl: string
+  storagePath?: string | null
   status: 'generating' | 'completed' | 'failed'
   error?: string
 }
@@ -95,6 +96,7 @@ export default function GeneratePage() {
             prompt: g.prompt,
             aspectRatio: g.aspect_ratio,
             imageUrl: g.image_url,
+            storagePath: g.storage_path,
             status: 'completed' as const
           })))
         }
@@ -436,7 +438,7 @@ export default function GeneratePage() {
 
             setGeneratedImages(prev => prev.map(img => 
               img.id === placeholder.id 
-                ? { ...img, imageUrl: finalUrl, status: 'completed' as const }
+                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, status: 'completed' as const }
                 : img
             ))
 
@@ -492,8 +494,25 @@ export default function GeneratePage() {
     })
   }
 
-  const deleteImage = (id: string) => {
-    setGeneratedImages(prev => prev.filter(img => img.id !== id))
+  const deleteImage = async (id: string) => {
+    const image = generatedImages.find((img) => img.id === id)
+    if (!image || !userId) return
+
+    try {
+      if (image.storagePath) {
+        await fetch('/api/b2/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: image.storagePath }),
+        })
+      }
+
+      await supabase.from('generations').delete().eq('id', id)
+
+      setGeneratedImages(prev => prev.filter(img => img.id !== id))
+    } catch (error) {
+      console.error('Delete error:', error)
+    }
   }
 
   const downloadImage = async (image: GeneratedImage) => {

@@ -11,7 +11,7 @@ interface AppHeaderProps {
 
 const tools = [
   { name: 'Image Gen', href: '/generate' },
-  { name: 'Video Gen', href: '#' },
+  { name: 'Video Gen', href: '/video' },
   { name: 'Upscaler', href: '#' },
   { name: 'Library', href: '/library' },
 ]
