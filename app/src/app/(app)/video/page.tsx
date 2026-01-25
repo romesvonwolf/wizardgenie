@@ -44,6 +44,7 @@ export default function VideoPage() {
   const [modelSchemas, setModelSchemas] = useState<Record<string, VideoSchema>>({})
   const [expandedModel, setExpandedModel] = useState<string | null>(null)
   const [settingsPopoverOpen, setSettingsPopoverOpen] = useState(false)
+  const [batchSize, setBatchSize] = useState(1)
 
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
   const [isDraggingOver, setIsDraggingOver] = useState(false)
@@ -143,14 +144,19 @@ export default function VideoPage() {
     setIsGenerating(true)
     const models = Array.from(selectedModels)
 
-    const placeholders: GeneratedVideo[] = models.map((modelId) => ({
-      id: crypto.randomUUID(),
-      modelId,
-      modelName: VIDEO_MODELS.find((m) => m.id === modelId)?.name || modelId,
-      prompt,
-      videoUrl: '',
-      status: 'generating',
-    }))
+    const placeholders: GeneratedVideo[] = []
+    for (const modelId of models) {
+      for (let i = 0; i < batchSize; i++) {
+        placeholders.push({
+          id: crypto.randomUUID(),
+          modelId,
+          modelName: VIDEO_MODELS.find((m) => m.id === modelId)?.name || modelId,
+          prompt,
+          videoUrl: '',
+          status: 'generating',
+        })
+      }
+    }
 
     setGeneratedVideos((prev) => [...placeholders, ...prev])
 
@@ -271,18 +277,7 @@ export default function VideoPage() {
 
       <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-20 md:pt-20">
         <section className="max-w-[1000px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 mb-6">
-            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
-              <textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Describe the video you want to create..."
-                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
-              />
-              <div className="mt-2 text-[11px] text-[#555]">
-                Text prompt is optional for image-to-video.
-              </div>
-            </div>
+          <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 mb-6">
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
@@ -292,7 +287,7 @@ export default function VideoPage() {
                 isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
               }`}
             >
-              <div className="text-[#666] text-xs mb-3">Start image (optional)</div>
+              <div className="text-[#666] text-xs mb-3">Start image</div>
               <div className="flex-1 overflow-y-auto custom-scrollbar">
                 {referenceImages.length > 0 ? (
                   <div className="flex gap-2.5 flex-wrap">
@@ -315,12 +310,38 @@ export default function VideoPage() {
                 e.target.value = ''
               }} className="hidden" />
             </div>
+            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Describe what you want the image to do..."
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
+              />
+              <div className="mt-4 pt-4 border-t border-[#1a1a1a]">
+                <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2 font-bold">Quantity</div>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3, 4].map(n => (
+                    <button
+                      key={n}
+                      onClick={() => setBatchSize(n)}
+                      className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+                        batchSize === n
+                          ? 'bg-white text-black'
+                          : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end mb-10">
             <button
               onClick={generateVideos}
-              disabled={selectedModels.size === 0 || (!prompt.trim() && referenceImages.length === 0) || isGenerating}
+              disabled={selectedModels.size === 0 || referenceImages.length === 0 || isGenerating}
               className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isGenerating ? 'Generating…' : 'Generate Video'}
