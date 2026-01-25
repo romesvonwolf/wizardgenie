@@ -432,7 +432,7 @@ export default function GeneratePage() {
 
       {/* SIDEBAR - Desktop Models */}
       <aside 
-        className={`fixed left-0 top-[72px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-40 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed left-0 top-[52px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-50 transition-transform duration-300 md:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -502,7 +502,7 @@ export default function GeneratePage() {
 
                   {/* Popover Settings - Floating outside the box */}
                   {isExpanded && hasParams && (
-                    <div className="absolute left-full top-0 ml-4 w-[240px] bg-[#0d0d0d] border border-[#333] rounded-xl p-4 shadow-2xl z-[500] space-y-4 animate-in fade-in slide-in-from-left-2 duration-150">
+                    <div className="absolute left-full top-0 ml-4 w-[240px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-[2000] space-y-4 animate-in fade-in slide-in-from-left-2 duration-150 pointer-events-auto">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
                         <button onClick={() => setExpandedModel(null)} className="text-[#555] hover:text-white cursor-pointer">
@@ -560,7 +560,7 @@ export default function GeneratePage() {
       </aside>
 
       {/* MOBILE MODELS - Compact horizontal scroll or list? User says scroll is cumbersome. Let's make it a tiny grid. */}
-      <div className="md:hidden pt-24 px-4">
+      <div className="md:hidden pt-20 px-4">
         <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-3">
           <button 
             onClick={() => setExpandedModel(expandedModel === 'mobile-picker' ? null : 'mobile-picker')}
@@ -594,7 +594,7 @@ export default function GeneratePage() {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-24 md:pt-24">
+      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-20 md:pt-20">
         <section className="max-w-[1000px] mx-auto">
           
           {/* Prompt + Reference Row */}
