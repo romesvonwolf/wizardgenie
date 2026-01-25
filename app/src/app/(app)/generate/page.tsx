@@ -419,7 +419,7 @@ export default function GeneratePage() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex flex-col md:flex-row">
+    <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
       {/* Glow background effect */}
       <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(120,160,255,0.08)_0%,transparent_70%)] pointer-events-none z-0" />
 

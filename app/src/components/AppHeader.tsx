@@ -29,7 +29,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-[10px] border-b border-[#222]">
-      <div className="flex items-center justify-between px-8 py-1.5 max-w-[1400px] mx-auto relative">
+      <div className="flex items-center justify-between px-8 py-2.5 max-w-[1400px] mx-auto relative">
         {/* Logo */}
         <div className="flex items-center gap-3">
           <Link href="/generate" className="text-[18px] font-bold text-white tracking-tighter decoration-none">
