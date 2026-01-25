@@ -37,6 +37,8 @@ export default function GeneratePage() {
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
   const [expandedModel, setExpandedModel] = useState<string | null>(null)
+  const [settingsPopoverPos, setSettingsPopoverPos] = useState<{ top: number; left: number } | null>(null)
+  const [mobilePickerOpen, setMobilePickerOpen] = useState(false)
   
   // Gallery state
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([])
@@ -138,6 +140,19 @@ export default function GeneratePage() {
       setRefWarning(`${IMAGE_MODELS[modelKey].name} only supports ${newMaxRef} reference images. Extra images will be ignored.`)
       setTimeout(() => setRefWarning(null), 4000)
     }
+  }
+
+  const openSettings = (modelKey: string, button: HTMLButtonElement) => {
+    const rect = button.getBoundingClientRect()
+    const popoverWidth = 260
+    const padding = 16
+    let left = rect.left
+    if (left + popoverWidth > window.innerWidth - padding) {
+      left = window.innerWidth - padding - popoverWidth
+    }
+    const top = rect.bottom + 8
+    setExpandedModel(modelKey)
+    setSettingsPopoverPos({ top, left })
   }
 
   // Handle reference image upload
@@ -486,7 +501,15 @@ export default function GeneratePage() {
                     {/* ALWAYS show settings if they exist */}
                     {hasParams && (
                       <button
-                        onClick={() => setExpandedModel(isExpanded ? null : key)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (isExpanded) {
+                            setExpandedModel(null)
+                            setSettingsPopoverPos(null)
+                          } else {
+                            openSettings(key, e.currentTarget)
+                          }
+                        }}
                         className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                           isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#555] hover:text-white hover:bg-white/10'
                         }`}
@@ -500,53 +523,7 @@ export default function GeneratePage() {
                     )}
                   </div>
 
-                  {/* Popover Settings - Floating outside the box */}
-                  {isExpanded && hasParams && (
-                    <div className="absolute left-0 top-full mt-2 w-[240px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-[2000] space-y-4 animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
-                        <button onClick={() => setExpandedModel(null)} className="text-[#555] hover:text-white cursor-pointer">
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        </button>
-                      </div>
-                      {Object.entries(model.params).map(([pKey, p]) => (
-                        <div key={pKey} className="space-y-1.5">
-                          <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{p.label}</label>
-                          {p.type === 'enum' ? (
-                            <select 
-                              value={(modelParams[key]?.[pKey] as string) ?? p.default}
-                              onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: e.target.value } }))}
-                              className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
-                            >
-                              {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                            </select>
-                          ) : p.type === 'bool' ? (
-                            <button 
-                              onClick={() => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: !(prev[key]?.[pKey] ?? p.default) } }))}
-                              className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
-                                (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
-                              }`}
-                            >
-                              {(modelParams[key]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}
-                            </button>
-                          ) : (
-                            <div className="flex items-center gap-3">
-                              <input 
-                                type="range"
-                                min={p.min}
-                                max={p.max}
-                                step={p.step || 1}
-                                value={(modelParams[key]?.[pKey] as number) ?? p.default}
-                                onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
-                                className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
-                              />
-                              <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">{String(modelParams[key]?.[pKey] ?? p.default)}</span>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {/* Popover rendered globally to avoid clipping */}
                 </div>
               )
             })}
@@ -563,14 +540,14 @@ export default function GeneratePage() {
       <div className="md:hidden pt-20 px-4">
         <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-3">
           <button 
-            onClick={() => setExpandedModel(expandedModel === 'mobile-picker' ? null : 'mobile-picker')}
+            onClick={() => setMobilePickerOpen(!mobilePickerOpen)}
             className="w-full flex items-center justify-between text-xs text-[#888]"
           >
             <span>Model Selection ({selectedModels.size})</span>
-            <svg className={`w-4 h-4 transition-transform ${expandedModel === 'mobile-picker' ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg className={`w-4 h-4 transition-transform ${mobilePickerOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
           
-          {expandedModel === 'mobile-picker' && (
+          {mobilePickerOpen && (
             <div className="mt-3 grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pt-2 border-t border-[#1a1a1a]">
               {MODEL_ORDER.map(key => {
                 const model = IMAGE_MODELS[key]
@@ -866,13 +843,75 @@ export default function GeneratePage() {
         </div>
       )}
 
-      {/* Global Overlays for Popovers */}
-      {expandedModel && expandedModel !== 'mobile-picker' && (
-        <div
-          className="fixed inset-0 z-[400]"
-          onClick={() => setExpandedModel(null)}
-        />
-      )}
+      {/* Global Settings Popover */}
+      {expandedModel && settingsPopoverPos && (() => {
+        const model = IMAGE_MODELS[expandedModel]
+        if (!model || Object.keys(model.params).length === 0) return null
+        return (
+          <div
+            className="fixed inset-0 z-[2500]"
+            onClick={() => {
+              setExpandedModel(null)
+              setSettingsPopoverPos(null)
+            }}
+          >
+            <div
+              className="absolute w-[260px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4"
+              style={{ top: settingsPopoverPos.top, left: settingsPopoverPos.left }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
+                <button
+                  onClick={() => {
+                    setExpandedModel(null)
+                    setSettingsPopoverPos(null)
+                  }}
+                  className="text-[#555] hover:text-white cursor-pointer"
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+              {Object.entries(model.params).map(([pKey, p]) => (
+                <div key={pKey} className="space-y-1.5">
+                  <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{p.label}</label>
+                  {p.type === 'enum' ? (
+                    <select
+                      value={(modelParams[expandedModel]?.[pKey] as string) ?? p.default}
+                      onChange={(e) => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: e.target.value } }))}
+                      className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
+                    >
+                      {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  ) : p.type === 'bool' ? (
+                    <button
+                      onClick={() => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: !(prev[expandedModel]?.[pKey] ?? p.default) } }))}
+                      className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
+                        (modelParams[expandedModel]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                      }`}
+                    >
+                      {(modelParams[expandedModel]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={p.min}
+                        max={p.max}
+                        step={p.step || 1}
+                        value={(modelParams[expandedModel]?.[pKey] as number) ?? p.default}
+                        onChange={(e) => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: Number(e.target.value) } }))}
+                        className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                      />
+                      <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">{String(modelParams[expandedModel]?.[pKey] ?? p.default)}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
