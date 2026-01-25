@@ -119,6 +119,10 @@ export default function VideoPage() {
     setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), file, dataUrl }])
   }
 
+  const removeReferenceImage = (id: string) => {
+    setReferenceImages((prev) => prev.filter((img) => img.id !== id))
+  }
+
   const addReferenceImageFromUrl = async (url: string) => {
     setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), dataUrl: url }])
   }
@@ -321,10 +325,19 @@ export default function VideoPage() {
               <div className="text-[#666] text-xs mb-3">Start image</div>
               <div className="flex-1 overflow-y-auto custom-scrollbar">
                 {referenceImages.length > 0 ? (
-                  <div className="flex gap-2.5 flex-wrap">
+                  <div className="flex gap-3 flex-wrap">
                     {referenceImages.map((img) => (
-                      <div key={img.id} className="relative w-14 h-14 rounded-lg overflow-hidden">
+                      <div key={img.id} className="relative w-24 h-24 rounded-lg overflow-hidden border border-[#1a1a1a] group">
                         <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
+                        <button
+                          onClick={() => removeReferenceImage(img.id)}
+                          className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+                        >
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                          </svg>
+                        </button>
                       </div>
                     ))}
                   </div>
