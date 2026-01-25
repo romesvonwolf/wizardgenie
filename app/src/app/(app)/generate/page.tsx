@@ -195,7 +195,8 @@ export default function GeneratePage() {
     if (left + popoverWidth > window.innerWidth - padding) {
       left = window.innerWidth - padding - popoverWidth
     }
-    const top = rect.bottom + 8
+    const maxHeight = window.innerHeight * 0.7
+    const top = Math.min(rect.bottom + 8, window.innerHeight - padding - maxHeight)
     setExpandedModel(modelKey)
     setSettingsPopoverPos({ top, left })
   }
@@ -1081,7 +1082,7 @@ export default function GeneratePage() {
             }}
           >
             <div
-              className="absolute w-[260px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4"
+              className="absolute w-[260px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4 overflow-y-auto"
               style={{ top: settingsPopoverPos.top, left: settingsPopoverPos.left }}
               onClick={(e) => e.stopPropagation()}
             >
