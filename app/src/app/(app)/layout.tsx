@@ -17,8 +17,7 @@ export default async function AppLayout({
   return (
     <div className="min-h-screen bg-black">
       <AppHeader userEmail={user.email} />
-      <main className="pt-16">{children}</main>
+      <main>{children}</main>
     </div>
   )
 }
-

@@ -10,10 +10,10 @@ interface AppHeaderProps {
 }
 
 const tools = [
-  { name: 'Image Gen', href: '/generate', active: true },
-  { name: 'Video Gen', href: '#', soon: true },
-  { name: 'Upscaler', href: '#', soon: true },
-  { name: 'Library', href: '/library', soon: false },
+  { name: 'Image Gen', href: '/generate' },
+  { name: 'Video Gen', href: '#' },
+  { name: 'Upscaler', href: '#' },
+  { name: 'Library', href: '/library' },
 ]
 
 export default function AppHeader({ userEmail }: AppHeaderProps) {
@@ -27,65 +27,57 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
     router.refresh()
   }
 
-  const getInitials = (email?: string) => {
-    if (!email) return 'U'
-    return email.charAt(0).toUpperCase()
-  }
-
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-md border-b border-gray-900">
-      <div className="flex items-center justify-between px-6 py-4">
+    <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-[10px] border-b border-[#222]">
+      <div className="flex items-center justify-between px-10 py-6 max-w-[1400px] mx-auto relative">
         {/* Logo */}
-        <Link href="/generate" className="text-xl font-bold text-white tracking-tight">
-          WizardGenie
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/generate" className="text-2xl font-bold text-white tracking-tighter decoration-none">
+            WizardGenie
+          </Link>
+        </div>
 
-        {/* Center navigation */}
-        <nav className="hidden md:flex items-center gap-1">
+        {/* Center navigation - Exactly centered */}
+        <nav className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-8">
           {tools.map((tool) => (
             <Link
               key={tool.name}
-              href={tool.soon ? '#' : tool.href}
-              className={`relative px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              href={tool.href}
+              className={`text-sm font-medium transition-colors decoration-none ${
                 pathname === tool.href
-                  ? 'text-white bg-white/10'
-                  : 'text-gray-500 hover:text-white'
-              } ${tool.soon ? 'cursor-not-allowed' : ''}`}
+                  ? 'text-white'
+                  : 'text-[#888] hover:text-white'
+              }`}
             >
               {tool.name}
-              {tool.soon && (
-                <span className="ml-2 text-[10px] bg-[#ffab00] text-black px-1.5 py-0.5 rounded font-semibold">
-                  Soon
-                </span>
-              )}
             </Link>
           ))}
         </nav>
 
         {/* Right side */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-5">
           {/* Credits */}
-          <div className="hidden sm:flex items-center gap-2 text-sm">
-            <span className="text-[#ffab00] font-semibold">2,450</span>
-            <span className="text-[#ffab00]">⚡</span>
+          <div className="text-sm font-semibold text-[#ffab00] flex items-center gap-1">
+            <span>2,450</span>
+            <span>⚡</span>
           </div>
 
-          {/* User menu */}
+          {/* User Account Button - Styled like mockup */}
           <div className="relative group">
-            <button className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-sm font-semibold">
-              {getInitials(userEmail)}
+            <button className="bg-transparent border border-[#222] text-white px-5 py-2 rounded-full text-[13px] font-semibold hover:border-white hover:bg-white/5 transition-all cursor-pointer">
+              Account
             </button>
             
             {/* Dropdown */}
-            <div className="absolute right-0 top-full mt-2 w-48 bg-[#111] border border-gray-800 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
-              <div className="p-3 border-b border-gray-800">
-                <p className="text-xs text-gray-500">Signed in as</p>
-                <p className="text-sm text-white truncate">{userEmail}</p>
+            <div className="absolute right-0 top-full mt-2 w-48 bg-[#0a0a0a] border border-[#222] rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[1001] p-1">
+              <div className="p-3 border-b border-[#1a1a1a]">
+                <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Account</p>
+                <p className="text-sm text-white truncate font-medium">{userEmail}</p>
               </div>
-              <div className="p-1">
+              <div className="py-1">
                 <button
                   onClick={handleSignOut}
-                  className="w-full text-left px-3 py-2 text-sm text-gray-400 hover:text-white hover:bg-white/5 rounded transition-colors"
+                  className="w-full text-left px-3 py-2 text-[13px] text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
                 >
                   Sign out
                 </button>
@@ -97,4 +89,3 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
     </header>
   )
 }
-
