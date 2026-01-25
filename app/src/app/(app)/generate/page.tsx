@@ -432,7 +432,7 @@ export default function GeneratePage() {
 
       {/* SIDEBAR - Desktop Models */}
       <aside 
-        className={`fixed left-0 top-16 bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-40 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed left-0 top-[72px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-40 transition-transform duration-300 md:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -560,7 +560,7 @@ export default function GeneratePage() {
       </aside>
 
       {/* MOBILE MODELS - Compact horizontal scroll or list? User says scroll is cumbersome. Let's make it a tiny grid. */}
-      <div className="md:hidden pt-20 px-4">
+      <div className="md:hidden pt-24 px-4">
         <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-3">
           <button 
             onClick={() => setExpandedModel(expandedModel === 'mobile-picker' ? null : 'mobile-picker')}
@@ -594,8 +594,8 @@ export default function GeneratePage() {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10">
-        <section className="max-w-[1000px] mx-auto pt-[80px] md:pt-0">
+      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-24 md:pt-24">
+        <section className="max-w-[1000px] mx-auto">
           
           {/* Prompt + Reference Row */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 mb-4">
