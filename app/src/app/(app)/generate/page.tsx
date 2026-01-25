@@ -300,6 +300,61 @@ export default function GeneratePage() {
     }
   }
 
+  // Reuse prompt and settings
+  const reuseImage = (image: GeneratedImage) => {
+    setPrompt(image.prompt)
+    setSelectedAspect(image.aspectRatio)
+    setSelectedModels(new Set([image.modelKey]))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // Drag and Drop handlers
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      // Handle file drop
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue
+        if (referenceImages.length >= maxRefImages && maxRefImages > 0) break
+        
+        const dataUrl = await readFileAsDataUrl(file)
+        const resizedDataUrl = await resizeImage(dataUrl, 768, 200)
+        
+        setReferenceImages(prev => [...prev, {
+          id: crypto.randomUUID(),
+          file,
+          dataUrl: resizedDataUrl
+        }])
+      }
+    } else {
+      // Handle internal drag (e.g. from gallery)
+      const imageData = e.dataTransfer.getData('application/x-wizardgenie-image')
+      if (imageData) {
+        const image = JSON.parse(imageData) as GeneratedImage
+        if (referenceImages.length >= maxRefImages && maxRefImages > 0) return
+
+        const response = await fetch(image.imageUrl)
+        const blob = await response.blob()
+        const file = new File([blob], `ref-${image.id}.png`, { type: 'image/png' })
+        const resizedDataUrl = await resizeImage(image.imageUrl, 768, 200)
+
+        setReferenceImages(prev => [...prev, {
+          id: crypto.randomUUID(),
+          file,
+          dataUrl: resizedDataUrl
+        }])
+      }
+    }
+  }
+
   return (
     <div className="min-h-screen bg-black">
       {/* Glow background effect */}
@@ -318,7 +373,11 @@ export default function GeneratePage() {
 
         {/* Prompt Section - Floating exactly like mockup */}
         <section className="max-w-[800px] mx-auto px-6 mb-[100px]">
-          <div className="bg-[#0a0a0a] border border-[#222] rounded-[24px] p-6 transition-all duration-300 focus-within:border-[#ffab00] focus-within:shadow-[0_0_30px_rgba(255,171,0,0.1)]">
+          <div 
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            className="bg-[#0a0a0a] border border-[#222] rounded-[24px] p-6 transition-all duration-300 focus-within:border-[#ffab00] focus-within:shadow-[0_0_30px_rgba(255,171,0,0.1)]"
+          >
             {/* Reference Images Row */}
             {referenceImages.length > 0 && (
               <div className="flex gap-3 mb-5 flex-wrap">
@@ -329,7 +388,10 @@ export default function GeneratePage() {
                       onClick={() => removeRefImage(img.id)}
                       className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xl transition-opacity cursor-pointer"
                     >
-                      ×
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
                     </button>
                   </div>
                 ))}
@@ -351,29 +413,87 @@ export default function GeneratePage() {
                 <div className="relative">
                   <button
                     onClick={() => { setShowModelPicker(!showModelPicker); setShowAspectPicker(false); setShowBatchPicker(false) }}
-                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer flex items-center gap-2"
                   >
-                    {selectedModelName}
+                    <span>{selectedModelName}</span>
+                    <svg className={`w-3 h-3 transition-transform ${showModelPicker ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
                   </button>
                   
                   {showModelPicker && (
-                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[280px] z-[100] shadow-2xl">
+                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[280px] z-[100] shadow-2xl animate-in fade-in zoom-in duration-200">
                       <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-3 px-2">Select Models</div>
-                      <div className="space-y-1 max-h-[300px] overflow-y-auto custom-scrollbar">
+                      <div className="space-y-1 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
                         {MODEL_ORDER.map(key => {
                           const model = IMAGE_MODELS[key]
                           const isSelected = selectedModels.has(key)
                           return (
-                            <button
-                              key={key}
-                              onClick={() => toggleModel(key)}
-                              className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between transition-all cursor-pointer ${
-                                isSelected ? 'bg-[#ffab00]/10 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-white'
-                              }`}
-                            >
-                              <span className="text-sm font-medium">{model.name}</span>
-                              <span className="text-[11px] text-green-500 font-semibold">${model.cost.toFixed(2)}</span>
-                            </button>
+                            <div key={key} className="space-y-1">
+                              <button
+                                onClick={() => toggleModel(key)}
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between transition-all cursor-pointer ${
+                                  isSelected ? 'bg-[#ffab00]/10 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                                }`}
+                              >
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium">{model.name}</span>
+                                  {isSelected && Object.keys(model.params).length > 0 && (
+                                    <span className="text-[10px] text-gray-500">Params available</span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] text-green-500 font-semibold">${model.cost.toFixed(2)}</span>
+                                  {isSelected && (
+                                    <svg className="w-3.5 h-3.5 text-[#ffab00]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                      <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                  )}
+                                </div>
+                              </button>
+                              
+                              {/* Inline Params if selected */}
+                              {isSelected && Object.keys(model.params).length > 0 && (
+                                <div className="ml-3 pl-3 border-l border-[#1a1a1a] py-2 space-y-3">
+                                  {Object.entries(model.params).map(([pKey, p]) => (
+                                    <div key={pKey} className="space-y-1.5">
+                                      <label className="text-[10px] text-gray-500 uppercase tracking-wider">{p.label}</label>
+                                      {p.type === 'enum' ? (
+                                        <select 
+                                          value={(modelParams[key]?.[pKey] as string) ?? p.default}
+                                          onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: e.target.value } }))}
+                                          className="w-full bg-black border border-[#1a1a1a] rounded-lg px-2 py-1 text-xs text-white outline-none focus:border-[#ffab00]"
+                                        >
+                                          {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                        </select>
+                                      ) : p.type === 'bool' ? (
+                                        <button 
+                                          onClick={() => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: !(prev[key]?.[pKey] ?? p.default) } }))}
+                                          className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors ${
+                                            (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#ffab00] text-black' : 'bg-white/5 text-gray-500'
+                                          }`}
+                                        >
+                                          {(modelParams[key]?.[pKey] ?? p.default) ? 'ON' : 'OFF'}
+                                        </button>
+                                      ) : (
+                                        <div className="flex items-center gap-2">
+                                          <input 
+                                            type="range"
+                                            min={p.min}
+                                            max={p.max}
+                                            step={p.step || 1}
+                                            value={(modelParams[key]?.[pKey] as number) ?? p.default}
+                                            onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
+                                            className="flex-1 accent-[#ffab00] h-1 bg-[#111] rounded-full appearance-none"
+                                          />
+                                          <span className="text-[10px] font-mono text-gray-400 w-6">{(modelParams[key]?.[pKey] ?? p.default)}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           )
                         })}
                       </div>
@@ -391,13 +511,16 @@ export default function GeneratePage() {
                 <div className="relative">
                   <button
                     onClick={() => { setShowAspectPicker(!showAspectPicker); setShowModelPicker(false); setShowBatchPicker(false) }}
-                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer flex items-center gap-2"
                   >
-                    {selectedAspect}
+                    <span>{selectedAspect}</span>
+                    <svg className={`w-3 h-3 transition-transform ${showAspectPicker ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
                   </button>
                   
                   {showAspectPicker && (
-                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[180px] z-[100] shadow-2xl">
+                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[180px] z-[100] shadow-2xl animate-in fade-in zoom-in duration-200">
                       <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-3 px-2">Aspect Ratio</div>
                       <div className="grid grid-cols-3 gap-2">
                         {Object.keys(ASPECT_RATIOS).map(ratio => (
@@ -422,13 +545,16 @@ export default function GeneratePage() {
                 <div className="relative">
                   <button
                     onClick={() => { setShowBatchPicker(!showBatchPicker); setShowModelPicker(false); setShowAspectPicker(false) }}
-                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer flex items-center gap-2"
                   >
-                    ×{batchSize}
+                    <span>×{batchSize}</span>
+                    <svg className={`w-3 h-3 transition-transform ${showBatchPicker ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
                   </button>
                   
                   {showBatchPicker && (
-                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 z-[100] shadow-2xl">
+                    <div className="absolute top-full left-0 mt-3 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 z-[100] shadow-2xl animate-in fade-in zoom-in duration-200">
                       <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-3 px-2">Quantity</div>
                       <div className="flex gap-2">
                         {[1, 2, 3, 4].map(n => (
@@ -450,12 +576,17 @@ export default function GeneratePage() {
                 </div>
 
                 {/* Ref Image Pill */}
-                {maxRefImages > 0 && (
+                {(maxRefImages > 0 || selectedModels.size === 0) && (
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                    className="bg-transparent border border-[#1a1a1a] text-[#888] px-3 py-1 rounded-full text-[12px] font-medium hover:border-[#333] hover:text-white transition-all cursor-pointer flex items-center gap-2"
                   >
-                    + Ref Image
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>{referenceImages.length > 0 ? `${referenceImages.length} Ref` : '+ Ref Image'}</span>
                   </button>
                 )}
                 <input
@@ -474,8 +605,14 @@ export default function GeneratePage() {
                 disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
                 className={`bg-white text-black border-none px-8 py-3 rounded-full text-[15px] font-bold transition-all cursor-pointer active:scale-[0.98] ${
                   isGenerating ? 'opacity-50 cursor-wait' : 'hover:scale-[1.02] hover:opacity-90'
-                } disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_20px_rgba(255,255,255,0.1)]`}
+                } disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_20px_rgba(255,255,255,0.1)] flex items-center gap-2`}
               >
+                {isGenerating && (
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                )}
                 {isGenerating ? 'Generating...' : 'Generate Image'}
               </button>
             </div>
@@ -504,6 +641,8 @@ export default function GeneratePage() {
             {generatedImages.map(image => (
               <div
                 key={image.id}
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))}
                 className="relative bg-[#0a0a0a] rounded-xl overflow-hidden group aspect-square"
               >
                 {image.status === 'generating' ? (
@@ -513,7 +652,11 @@ export default function GeneratePage() {
                   </div>
                 ) : image.status === 'failed' ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-red-500/5">
-                    <span className="text-3xl text-red-500/50">⚠</span>
+                    <svg className="w-10 h-10 text-red-500/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
                     <span className="text-sm text-red-400 font-medium">Generation failed</span>
                     <button
                       onClick={() => deleteImage(image.id)}
@@ -531,35 +674,65 @@ export default function GeneratePage() {
                       onClick={() => setLightboxImage(image)}
                     />
                     
-                    {/* Mockup-style Hover Overlay */}
+                    {/* Hover Overlay - Sophisticated SVG Icons */}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-end justify-between p-6">
-                      <div className="flex gap-3">
+                      <div className="flex gap-2.5">
                         <button
                           onClick={() => downloadImage(image)}
-                          className="w-11 h-11 rounded-full bg-white/10 backdrop-blur-[10px] border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-xl"
+                          title="Download"
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-[12px] border border-white/10 flex items-center justify-center text-white hover:bg-white/25 transition-all cursor-pointer shadow-xl active:scale-90"
                         >
-                          📥
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                          </svg>
                         </button>
                         <button
                           onClick={() => setLightboxImage(image)}
-                          className="w-11 h-11 rounded-full bg-white/10 backdrop-blur-[10px] border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-xl"
+                          title="Zoom"
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-[12px] border border-white/10 flex items-center justify-center text-white hover:bg-white/25 transition-all cursor-pointer shadow-xl active:scale-90"
                         >
-                          🔍
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            <line x1="11" y1="8" x2="11" y2="14"></line>
+                            <line x1="8" y1="11" x2="14" y2="11"></line>
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => reuseImage(image)}
+                          title="Reuse Prompt & Settings"
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-[12px] border border-white/10 flex items-center justify-center text-white hover:bg-[#ffab00]/80 transition-all cursor-pointer shadow-xl active:scale-90"
+                        >
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 2v6h-6"></path>
+                            <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+                            <path d="M3 22v-6h6"></path>
+                            <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+                          </svg>
                         </button>
                         <button
                           onClick={() => toggleFavorite(image.id)}
-                          className={`w-11 h-11 rounded-full backdrop-blur-[10px] border border-white/10 flex items-center justify-center transition-all cursor-pointer shadow-xl ${
-                            favorites.has(image.id) ? 'bg-[#ffab00] text-black' : 'bg-white/10 text-white hover:bg-white/20'
+                          title="Favorite"
+                          className={`w-10 h-10 rounded-full backdrop-blur-[12px] border border-white/10 flex items-center justify-center transition-all cursor-pointer shadow-xl active:scale-90 ${
+                            favorites.has(image.id) ? 'bg-[#ffab00] text-black' : 'bg-white/10 text-white hover:bg-white/25'
                           }`}
                         >
-                          ⭐
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                          </svg>
                         </button>
                       </div>
                       <button
                         onClick={() => deleteImage(image.id)}
-                        className="w-11 h-11 rounded-full bg-white/10 backdrop-blur-[10px] border border-white/10 flex items-center justify-center text-white hover:bg-red-500/50 transition-all cursor-pointer shadow-xl"
+                        title="Delete"
+                        className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-[12px] border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer shadow-xl active:scale-90"
                       >
-                        🗑️
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
                       </button>
                     </div>
                   </>
@@ -611,23 +784,22 @@ export default function GeneratePage() {
               <div className="flex justify-center gap-4 mt-10">
                 <button
                   onClick={() => {
-                    setPrompt(lightboxImage.prompt)
+                    reuseImage(lightboxImage)
                     setLightboxImage(null)
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
-                  className="px-8 py-3 bg-white text-black rounded-full text-[14px] font-bold hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                  className="px-8 py-3 bg-white text-black rounded-full text-[14px] font-bold hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-xl"
                 >
                   Use Prompt
                 </button>
                 <button
                   onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)}
-                  className="px-8 py-3 border border-[#222] text-white rounded-full text-[14px] font-bold hover:border-white hover:bg-white/5 transition-all cursor-pointer"
+                  className="px-8 py-3 border border-[#222] text-white rounded-full text-[14px] font-bold hover:border-white hover:bg-white/5 transition-all cursor-pointer shadow-xl"
                 >
                   Copy Prompt
                 </button>
                 <button
                   onClick={() => downloadImage(lightboxImage)}
-                  className="px-8 py-3 border border-[#222] text-white rounded-full text-[14px] font-bold hover:border-white hover:bg-white/5 transition-all cursor-pointer"
+                  className="px-8 py-3 border border-[#222] text-white rounded-full text-[14px] font-bold hover:border-white hover:bg-white/5 transition-all cursor-pointer shadow-xl"
                 >
                   Download
                 </button>
@@ -638,7 +810,10 @@ export default function GeneratePage() {
             onClick={() => setLightboxImage(null)}
             className="absolute top-10 right-10 text-5xl text-gray-600 hover:text-white transition-all cursor-pointer p-2"
           >
-            ×
+            <svg className="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
           </button>
         </div>
       )}
