@@ -2,8 +2,24 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; error?: string }>
+}) {
   const supabase = await createClient()
+  const params = await searchParams
+  
+  // Handle OAuth callback code if present
+  if (params.code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(params.code)
+    if (!error) {
+      redirect('/generate')
+    }
+    // If error, continue to show homepage (user can try again)
+  }
+
+  // Check if user is already logged in
   const { data: { user } } = await supabase.auth.getUser()
 
   if (user) {
@@ -20,7 +36,7 @@ export default async function Home() {
         <span className="text-2xl font-bold text-white tracking-tight">WizardGenie</span>
         <Link
           href="/login"
-          className="bg-transparent border border-gray-800 text-white px-5 py-2 rounded-full text-sm font-medium hover:border-white hover:bg-white/5 transition-all"
+          className="bg-transparent border border-gray-800 text-white px-5 py-2 rounded-full text-sm font-medium hover:border-white hover:bg-white/5 transition-all cursor-pointer"
         >
           Sign In
         </Link>
@@ -37,7 +53,7 @@ export default async function Home() {
           </p>
           <Link
             href="/login"
-            className="inline-block bg-white text-black px-8 py-4 rounded-full text-base font-semibold hover:opacity-90 transition-opacity"
+            className="inline-block bg-white text-black px-8 py-4 rounded-full text-base font-semibold hover:opacity-90 transition-opacity cursor-pointer"
           >
             Get Started
           </Link>
