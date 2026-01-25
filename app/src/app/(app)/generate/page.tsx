@@ -502,7 +502,7 @@ export default function GeneratePage() {
 
                   {/* Popover Settings - Floating outside the box */}
                   {isExpanded && hasParams && (
-                    <div className="absolute left-full top-0 ml-4 w-[240px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-[2000] space-y-4 animate-in fade-in slide-in-from-left-2 duration-150 pointer-events-auto">
+                    <div className="absolute left-0 top-full mt-2 w-[240px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-[2000] space-y-4 animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
                         <button onClick={() => setExpandedModel(null)} className="text-[#555] hover:text-white cursor-pointer">
