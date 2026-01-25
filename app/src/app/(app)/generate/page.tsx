@@ -51,6 +51,7 @@ export default function GeneratePage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
+  const [aspectWarning, setAspectWarning] = useState<string | null>(null)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [gridColumns, setGridColumns] = useState(4)
   
@@ -139,6 +140,23 @@ export default function GeneratePage() {
   const iconSvgSize = gridColumns >= 4 ? 16 : gridColumns === 3 ? 18 : 20
   const overlayPadding = gridColumns >= 4 ? 12 : 16
 
+  const getFirstCompatibleAspect = (models: Set<string>) => {
+    const modelKeys = Array.from(models)
+    if (modelKeys.length === 0) return selectedAspect
+    const allRatios = Object.keys(ASPECT_RATIOS)
+    const compatible = allRatios.find((ratio) =>
+      modelKeys.every((key) => IMAGE_MODELS[key]?.aspectRatios.includes(ratio))
+    )
+    if (compatible) return compatible
+    const fallback = IMAGE_MODELS[modelKeys[0]]?.aspectRatios[0]
+    return fallback || selectedAspect
+  }
+
+  const isAspectAllowed = (ratio: string, models: Set<string>) => {
+    if (models.size === 0) return true
+    return Array.from(models).every((key) => IMAGE_MODELS[key]?.aspectRatios.includes(ratio))
+  }
+
   // Toggle model selection
   const toggleModel = (modelKey: string) => {
     const newSelected = new Set(selectedModels)
@@ -147,16 +165,15 @@ export default function GeneratePage() {
         newSelected.delete(modelKey)
       }
     } else {
-      if (!isAspectCompatible(modelKey, selectedAspect)) {
-        const model = IMAGE_MODELS[modelKey]
-        const compatibleAspect = model.aspectRatios[0]
-        if (confirm(`${model.name} doesn't support ${selectedAspect}. Switch to ${compatibleAspect}?`)) {
-          setSelectedAspect(compatibleAspect)
-        } else {
-          return
-        }
-      }
       newSelected.add(modelKey)
+    }
+
+    const compatibleAspect = getFirstCompatibleAspect(newSelected)
+    if (selectedAspect !== compatibleAspect) {
+      setSelectedAspect(compatibleAspect)
+      const model = IMAGE_MODELS[modelKey]
+      setAspectWarning(`${model.name} doesn't support ${selectedAspect}. Switched to ${compatibleAspect}.`)
+      setTimeout(() => setAspectWarning(null), 3000)
     }
     setSelectedModels(newSelected)
     
@@ -197,6 +214,19 @@ export default function GeneratePage() {
       
       return newRefs
     })
+  }
+
+  const addReferenceImageFromUrl = async (url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Failed to download image')
+    const blob = await response.blob()
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+    await addReferenceImage(dataUrl, new File([blob], `ref-${Date.now()}.png`, { type: blob.type || 'image/png' }))
   }
 
   const handleRefImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -492,6 +522,9 @@ export default function GeneratePage() {
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'copy'
+    }
     setIsDraggingOver(true)
   }
 
@@ -517,13 +550,25 @@ export default function GeneratePage() {
       const imageData = e.dataTransfer.getData('application/x-wizardgenie-image')
       if (imageData) {
         const image = JSON.parse(imageData) as GeneratedImage
-        await addReferenceImage(image.imageUrl)
+        try {
+          await addReferenceImageFromUrl(image.imageUrl)
+        } catch (err) {
+          console.error('Drag image error:', err)
+          setRefWarning('Could not use that image as a reference. Try again.')
+          setTimeout(() => setRefWarning(null), 3000)
+        }
         return
       }
 
       const urlData = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')
       if (urlData && urlData.startsWith('http')) {
-        await addReferenceImage(urlData)
+        try {
+          await addReferenceImageFromUrl(urlData)
+        } catch (err) {
+          console.error('Drag URL error:', err)
+          setRefWarning('Could not use that image as a reference. Try again.')
+          setTimeout(() => setRefWarning(null), 3000)
+        }
       }
     }
   }
@@ -684,21 +729,35 @@ export default function GeneratePage() {
               <div className="mt-4 pt-4 border-t border-[#1a1a1a] flex flex-wrap items-center gap-6">
                 <div>
                   <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2 font-bold">Aspect Ratio</div>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {Object.keys(ASPECT_RATIOS).map(ratio => (
+                <div className="flex gap-1.5 flex-wrap">
+                  {Object.keys(ASPECT_RATIOS).map(ratio => {
+                    const allowed = isAspectAllowed(ratio, selectedModels)
+                    return (
                       <button
                         key={ratio}
-                        onClick={() => setSelectedAspect(ratio)}
+                        onClick={() => {
+                          if (!allowed) return
+                          setSelectedAspect(ratio)
+                        }}
+                        disabled={!allowed}
                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
                           selectedAspect === ratio
                             ? 'bg-white text-black'
-                            : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                            : allowed
+                              ? 'bg-[#111] text-[#777] hover:text-white border border-[#222]'
+                              : 'bg-[#0e0e0e] text-[#444] border border-[#1b1b1b] opacity-50 cursor-not-allowed'
                         }`}
                       >
                         {ratio}
                       </button>
-                    ))}
+                    )
+                  })}
+                </div>
+                {aspectWarning && (
+                  <div className="mt-2 text-[10px] text-[#8fb4ff] font-semibold uppercase tracking-widest">
+                    {aspectWarning}
                   </div>
+                )}
                 </div>
 
                 <div>
