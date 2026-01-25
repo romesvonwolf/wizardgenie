@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, calculateCost, getMaxRefImages } from '@/lib/models'
+import { createClient } from '@/lib/supabase/client'
+import { debounce } from 'lodash'
 
 interface GeneratedImage {
   id: string
@@ -21,6 +23,12 @@ interface ReferenceImage {
 }
 
 export default function GeneratePage() {
+  const supabase = createClient()
+  
+  // State for user profile and preferences
+  const [profile, setProfile] = useState<any>(null)
+  const [isInitialized, setIsInitialized] = useState(false)
+
   // Generation state
   const [prompt, setPrompt] = useState('')
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set(['flux-2-pro']))
@@ -40,8 +48,63 @@ export default function GeneratePage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 1. Fetch profile and preferences on mount
+  useEffect(() => {
+    async function loadProfile() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single()
+        
+        if (profileData) {
+          setProfile(profileData)
+          const prefs = profileData.preferences || {}
+          
+          // Apply saved preferences
+          if (prefs.selectedModels) setSelectedModels(new Set(prefs.selectedModels))
+          if (prefs.selectedAspect) setSelectedAspect(prefs.selectedAspect)
+          if (prefs.batchSize) setBatchSize(prefs.batchSize)
+          if (prefs.modelParams) setModelParams(prefs.modelParams)
+        }
+      }
+      setIsInitialized(true)
+    }
+    loadProfile()
+  }, [])
+
+  // 2. Debounced save preferences to Supabase
+  const savePreferences = useCallback(
+    debounce(async (newPrefs: any) => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        await supabase
+          .from('profiles')
+          .update({ preferences: newPrefs })
+          .eq('id', user.id)
+      }
+    }, 2000),
+    []
+  )
+
+  // Watch for changes and save (only after initialization)
+  useEffect(() => {
+    if (!isInitialized) return
+    
+    const currentPrefs = {
+      selectedModels: Array.from(selectedModels),
+      selectedAspect,
+      batchSize,
+      modelParams
+    }
+    savePreferences(currentPrefs)
+  }, [selectedModels, selectedAspect, batchSize, modelParams, isInitialized])
 
   // Calculate cost and limits
   const totalCost = calculateCost(Array.from(selectedModels), batchSize)
@@ -356,7 +419,7 @@ export default function GeneratePage() {
   }
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen bg-black flex flex-col md:flex-row">
       {/* Glow background effect */}
       <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(120,160,255,0.08)_0%,transparent_70%)] pointer-events-none z-0" />
 
@@ -367,21 +430,223 @@ export default function GeneratePage() {
         </div>
       )}
 
-      <main className="relative z-10">
-        {/* Workspace Section */}
-        <section className="max-w-[1100px] mx-auto px-6 pt-[120px] mb-10">
+      {/* SIDEBAR - Desktop Models */}
+      <aside 
+        className={`fixed left-0 top-16 bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-40 transition-transform duration-300 md:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="h-full flex flex-col p-5 overflow-hidden">
+          <div className="flex items-center justify-between mb-6">
+            <span className="text-[10px] text-[#555] uppercase tracking-[0.2em] font-bold">Select Models</span>
+            <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2">
+            {MODEL_ORDER.map(key => {
+              const model = IMAGE_MODELS[key]
+              const isSelected = selectedModels.has(key)
+              const isExpanded = expandedModel === key
+              const hasParams = Object.keys(model.params).length > 0
+              
+              return (
+                <div key={key} className="relative group/model">
+                  <div 
+                    className={`flex items-center justify-between p-2 rounded-lg transition-all border ${
+                      isSelected 
+                        ? 'bg-[#0f1626] border-[#8fb4ff]/30 ring-1 ring-[#8fb4ff]/20' 
+                        : 'bg-transparent border-transparent hover:bg-white/5'
+                    }`}
+                  >
+                    <button
+                      onClick={() => toggleModel(key)}
+                      className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
+                    >
+                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#555]'
+                      }`}>
+                        {isSelected && (
+                          <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                          </svg>
+                        )}
+                      </div>
+                      <div className="flex flex-col overflow-hidden">
+                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
+                          {model.name}
+                        </span>
+                        <div className="flex items-center gap-2 text-[9px] text-[#444]">
+                          <span className="text-[#8fb4ff]/70 font-bold">${model.cost.toFixed(2)}</span>
+                          <span>•</span>
+                          <span>{model.refImages?.max || 0} refs</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* ALWAYS show settings if they exist */}
+                    {hasParams && (
+                      <button
+                        onClick={() => setExpandedModel(isExpanded ? null : key)}
+                        className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                          isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#555] hover:text-white hover:bg-white/10'
+                        }`}
+                        title="Settings"
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Popover Settings - Floating outside the box */}
+                  {isExpanded && hasParams && (
+                    <div className="absolute left-full top-0 ml-4 w-[240px] bg-[#0d0d0d] border border-[#333] rounded-xl p-4 shadow-2xl z-[500] space-y-4 animate-in fade-in slide-in-from-left-2 duration-150">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
+                        <button onClick={() => setExpandedModel(null)} className="text-[#555] hover:text-white cursor-pointer">
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                      </div>
+                      {Object.entries(model.params).map(([pKey, p]) => (
+                        <div key={pKey} className="space-y-1.5">
+                          <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{p.label}</label>
+                          {p.type === 'enum' ? (
+                            <select 
+                              value={(modelParams[key]?.[pKey] as string) ?? p.default}
+                              onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: e.target.value } }))}
+                              className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
+                            >
+                              {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                            </select>
+                          ) : p.type === 'bool' ? (
+                            <button 
+                              onClick={() => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: !(prev[key]?.[pKey] ?? p.default) } }))}
+                              className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
+                                (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                              }`}
+                            >
+                              {(modelParams[key]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-3">
+                              <input 
+                                type="range"
+                                min={p.min}
+                                max={p.max}
+                                step={p.step || 1}
+                                value={(modelParams[key]?.[pKey] as number) ?? p.default}
+                                onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
+                                className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                              />
+                              <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">{String(modelParams[key]?.[pKey] ?? p.default)}</span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="pt-5 border-t border-[#1a1a1a] flex items-center justify-between text-[11px] font-medium">
+            <span className="text-[#555]">ESTIMATED</span>
+            <span className="text-[#8fb4ff] font-bold text-sm">${totalCost.toFixed(2)}</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* MOBILE MODELS - Compact horizontal scroll or list? User says scroll is cumbersome. Let's make it a tiny grid. */}
+      <div className="md:hidden pt-20 px-4">
+        <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-3">
+          <button 
+            onClick={() => setExpandedModel(expandedModel === 'mobile-picker' ? null : 'mobile-picker')}
+            className="w-full flex items-center justify-between text-xs text-[#888]"
+          >
+            <span>Model Selection ({selectedModels.size})</span>
+            <svg className={`w-4 h-4 transition-transform ${expandedModel === 'mobile-picker' ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          
+          {expandedModel === 'mobile-picker' && (
+            <div className="mt-3 grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pt-2 border-t border-[#1a1a1a]">
+              {MODEL_ORDER.map(key => {
+                const model = IMAGE_MODELS[key]
+                const isSelected = selectedModels.has(key)
+                return (
+                  <button
+                    key={key}
+                    onClick={() => toggleModel(key)}
+                    className={`text-left p-2 rounded-lg border text-[11px] transition-all ${
+                      isSelected ? 'bg-[#0f1626] border-[#8fb4ff]/30 text-white' : 'bg-black/20 border-[#222] text-[#555]'
+                    }`}
+                  >
+                    <div className="font-medium truncate">{model.name}</div>
+                    <div className="text-[9px] opacity-70 mt-0.5">${model.cost.toFixed(2)}</div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MAIN CONTENT AREA */}
+      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10">
+        <section className="max-w-[1000px] mx-auto pt-[80px] md:pt-0">
+          
           {/* Prompt + Reference Row */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-4 mb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 mb-4">
             {/* Prompt Box */}
-            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4">
+            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Describe the image you want to create..."
-                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[70px] placeholder:text-[#444]"
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
               />
-              <div className="mt-3 text-[11px] text-[#444]">
-                Tip: Drag a generated image into refs to reuse it.
+              
+              {/* Aspect + Quantity Row - Bumped up under prompt */}
+              <div className="mt-4 pt-4 border-t border-[#1a1a1a] flex flex-wrap items-center gap-6">
+                <div>
+                  <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2 font-bold">Aspect Ratio</div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {Object.keys(ASPECT_RATIOS).map(ratio => (
+                      <button
+                        key={ratio}
+                        onClick={() => setSelectedAspect(ratio)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                          selectedAspect === ratio
+                            ? 'bg-white text-black'
+                            : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                        }`}
+                      >
+                        {ratio}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2 font-bold">Quantity</div>
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 4].map(n => (
+                      <button
+                        key={n}
+                        onClick={() => setBatchSize(n)}
+                        className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+                          batchSize === n
+                            ? 'bg-white text-black'
+                            : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -391,51 +656,54 @@ export default function GeneratePage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`border border-dashed rounded-xl p-3 transition-all cursor-pointer ${
+              className={`border border-dashed rounded-xl p-4 transition-all cursor-pointer flex flex-col h-full min-h-[180px] ${
                 isDraggingOver
                   ? 'border-[#8fb4ff] bg-[#8fb4ff]/10'
                   : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
               }`}
             >
-              <div className="flex items-center gap-2 text-[#666] text-xs mb-2">
+              <div className="flex items-center gap-2 text-[#666] text-xs mb-3">
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                   <circle cx="8.5" cy="8.5" r="1.5"></circle>
                   <polyline points="21 15 16 10 5 21"></polyline>
                 </svg>
-                Drop refs or click
+                Drop references
               </div>
 
-              {referenceImages.length > 0 ? (
-                <div className="flex gap-2 flex-wrap">
-                  {referenceImages.map((img, idx) => (
-                    <div
-                      key={img.id}
-                      className={`relative w-12 h-12 rounded-lg overflow-hidden group ${
-                        maxRefImages > 0 && idx >= maxRefImages ? 'opacity-40 ring-2 ring-red-500/50' : ''
-                      }`}
-                    >
-                      <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
-                      <button
-                        onClick={(e) => { e.stopPropagation(); removeRefImage(img.id) }}
-                        className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+              <div className="flex-1 overflow-y-auto custom-scrollbar">
+                {referenceImages.length > 0 ? (
+                  <div className="flex gap-2.5 flex-wrap">
+                    {referenceImages.map((img, idx) => (
+                      <div
+                        key={img.id}
+                        className={`relative w-14 h-14 rounded-lg overflow-hidden group ${
+                          maxRefImages > 0 && idx >= maxRefImages ? 'opacity-40 ring-2 ring-red-500/50' : ''
+                        }`}
                       >
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                          <line x1="18" y1="6" x2="6" y2="18"></line>
-                          <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                      </button>
-                      {maxRefImages > 0 && idx >= maxRefImages && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-red-500/20">
-                          <span className="text-[7px] text-red-400 font-bold">EXCESS</span>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-[11px] text-[#444]">
-                  Drag generated images here too.
+                        <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
+                        <button
+                          onClick={(e) => { e.stopPropagation(); removeRefImage(img.id) }}
+                          className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity cursor-pointer"
+                        >
+                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                          </svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-4">
+                    <span className="text-[#333] text-[10px] leading-tight font-medium">Click to upload or drag images here</span>
+                  </div>
+                )}
+              </div>
+
+              {referenceImages.length > 0 && (
+                <div className={`mt-3 pt-2 border-t border-[#1a1a1a] text-[10px] font-bold ${refImagesExceedLimit ? 'text-red-400' : 'text-[#444]'}`}>
+                  {referenceImages.length} / {maxRefImages > 0 ? maxRefImages : '∞'} REFS
                 </div>
               )}
 
@@ -450,214 +718,38 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Ref limit indicator */}
-          {referenceImages.length > 0 && (
-            <div className={`text-[11px] font-medium mb-6 ${refImagesExceedLimit ? 'text-red-400' : 'text-[#555]'}`}>
-              {referenceImages.length} / {maxRefImages > 0 ? maxRefImages : '∞'} reference images
-              {refImagesExceedLimit && ' — extra images will be ignored'}
-            </div>
-          )}
-
-          {/* Model Selection - Ultra Dense List */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <div className="text-[10px] text-[#555] uppercase tracking-widest font-bold">Select Models</div>
-              <div className="text-[10px] text-[#444]">{selectedModels.size} selected</div>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2">
-              {MODEL_ORDER.map(key => {
-                const model = IMAGE_MODELS[key]
-                const isSelected = selectedModels.has(key)
-                const isExpanded = expandedModel === key
-                const hasParams = Object.keys(model.params).length > 0
-                
-                return (
-                  <div key={key} className="relative group/model">
-                    <div 
-                      className={`flex items-center justify-between p-1.5 rounded-lg transition-all border ${
-                        isSelected 
-                          ? 'bg-[#0f1626] border-[#8fb4ff]/30 ring-1 ring-[#8fb4ff]/20' 
-                          : 'bg-transparent border-transparent hover:bg-white/5'
-                      }`}
-                    >
-                      <button
-                        onClick={() => toggleModel(key)}
-                        className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
-                      >
-                        <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                          isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#555]'
-                        }`}>
-                          {isSelected && (
-                            <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
-                              <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                          )}
-                        </div>
-                        <div className="flex flex-col overflow-hidden">
-                          <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
-                            {model.name}
-                          </span>
-                          <div className="flex items-center gap-2 text-[9px] text-[#444]">
-                            <span className="text-[#8fb4ff]/70 font-bold">${model.cost.toFixed(2)}</span>
-                            <span>•</span>
-                            <span>{model.refImages?.max || 0} refs</span>
-                          </div>
-                        </div>
-                      </button>
-
-                      {isSelected && hasParams && (
-                        <button
-                          onClick={() => setExpandedModel(isExpanded ? null : key)}
-                          className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                            isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#555] hover:text-white hover:bg-white/10'
-                          }`}
-                          title="Settings"
-                        >
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Popover Settings - Floating */}
-                    {isSelected && isExpanded && hasParams && (
-                      <div className="absolute left-0 top-full mt-2 w-[240px] bg-[#0d0d0d] border border-[#333] rounded-xl p-4 shadow-2xl z-[200] space-y-4 animate-in fade-in zoom-in duration-150">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] font-bold text-white uppercase tracking-wider">{model.name} Settings</span>
-                          <button onClick={() => setExpandedModel(null)} className="text-[#555] hover:text-white">
-                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                          </button>
-                        </div>
-                        {Object.entries(model.params).map(([pKey, p]) => (
-                          <div key={pKey} className="space-y-1.5">
-                            <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{p.label}</label>
-                            {p.type === 'enum' ? (
-                              <select 
-                                value={(modelParams[key]?.[pKey] as string) ?? p.default}
-                                onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: e.target.value } }))}
-                                className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
-                              >
-                                {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                              </select>
-                            ) : p.type === 'bool' ? (
-                              <button 
-                                onClick={() => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: !(prev[key]?.[pKey] ?? p.default) } }))}
-                                className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
-                                  (modelParams[key]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
-                                }`}
-                              >
-                                {(modelParams[key]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}
-                              </button>
-                            ) : (
-                              <div className="flex items-center gap-3">
-                                <input 
-                                  type="range"
-                                  min={p.min}
-                                  max={p.max}
-                                  step={p.step || 1}
-                                  value={(modelParams[key]?.[pKey] as number) ?? p.default}
-                                  onChange={(e) => setModelParams(prev => ({ ...prev, [key]: { ...prev[key], [pKey]: Number(e.target.value) } }))}
-                                  className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
-                                />
-                                <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">{String(modelParams[key]?.[pKey] ?? p.default)}</span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+          {/* GENERATE BUTTON - Full width on this section */}
+          <div className="flex justify-end mt-4 mb-16">
+            <button
+              onClick={generateImages}
+              disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
+              className={`px-12 py-4 rounded-xl text-base font-bold transition-all cursor-pointer shadow-2xl ${
+                isGenerating 
+                  ? 'bg-[#8fb4ff]/20 text-[#8fb4ff] cursor-wait' 
+                  : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+            >
+              {isGenerating ? (
+                <span className="flex items-center gap-3">
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Generating {selectedModels.size * batchSize} Image{selectedModels.size * batchSize > 1 ? 's' : ''}...
+                </span>
+              ) : (
+                `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+              )}
+            </button>
           </div>
 
-          {/* Bottom Row: Aspect, Batch, Generate */}
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#0a0a0a] rounded-xl p-4">
-            <div className="flex items-center gap-4">
-              {/* Aspect Ratio */}
-              <div>
-                <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2">Aspect</div>
-                <div className="flex gap-1.5 flex-wrap">
-                  {Object.keys(ASPECT_RATIOS).slice(0, 5).map(ratio => (
-                    <button
-                      key={ratio}
-                      onClick={() => setSelectedAspect(ratio)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
-                        selectedAspect === ratio
-                          ? 'bg-white text-black'
-                          : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
-                      }`}
-                    >
-                      {ratio}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Batch Size */}
-              <div>
-                <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2">Quantity</div>
-                <div className="flex gap-1.5">
-                  {[1, 2, 3, 4].map(n => (
-                    <button
-                      key={n}
-                      onClick={() => setBatchSize(n)}
-                      className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
-                        batchSize === n
-                          ? 'bg-white text-black'
-                          : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Generate Button & Cost */}
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <div className="text-[9px] text-[#555] uppercase tracking-wider">Estimated</div>
-                <div className="text-lg font-bold text-[#8fb4ff]">${totalCost.toFixed(2)}</div>
-              </div>
-              <button
-                onClick={generateImages}
-                disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
-                className={`px-8 py-3 rounded-lg text-[14px] font-bold transition-all cursor-pointer ${
-                  isGenerating 
-                    ? 'bg-[#8fb4ff]/20 text-[#8fb4ff]' 
-                    : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
-                } disabled:opacity-40 disabled:cursor-not-allowed shadow-lg`}
-              >
-                {isGenerating ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Generating...
-                  </span>
-                ) : (
-                  `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
-                )}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Results Section */}
-        <section className="px-6 md:px-10 pb-24 max-w-[1400px] mx-auto">
+          {/* Results Section */}
           <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
-            <h2 className="text-lg font-medium text-white">Recent generations</h2>
-            <span className="text-[11px] text-[#555]">{generatedImages.filter(i => i.status === 'completed').length} images</span>
+            <h2 className="text-xl font-medium text-white tracking-tight">Recent generations</h2>
+            <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{generatedImages.filter(i => i.status === 'completed').length} images</span>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6 pb-20">
             {generatedImages.map(image => (
               <div
                 key={image.id}
@@ -668,25 +760,26 @@ export default function GeneratePage() {
                     e.dataTransfer.effectAllowed = 'copy'
                   }
                 }}
-                className={`relative bg-[#0a0a0a] rounded-xl overflow-hidden group ${
+                className={`relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group ${
                   image.status === 'completed' ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
                 style={{ aspectRatio: image.aspectRatio.replace(':', '/') }}
               >
                 {image.status === 'generating' ? (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-                    <div className="w-10 h-10 border-2 border-[#ffab00]/20 border-t-[#ffab00] rounded-full animate-spin" />
-                    <span className="text-[11px] font-medium text-[#555] uppercase tracking-wider">{image.modelName}</span>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 backdrop-blur-sm">
+                    <div className="w-12 h-12 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+                    <span className="text-[11px] font-bold text-[#555] uppercase tracking-[0.2em]">{image.modelName}</span>
                   </div>
                 ) : image.status === 'failed' ? (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                    <svg className="w-8 h-8 text-red-500/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                    <svg className="w-10 h-10 text-red-500/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                       <circle cx="12" cy="12" r="10"></circle>
                       <line x1="12" y1="8" x2="12" y2="12"></line>
                       <line x1="12" y1="16" x2="12.01" y2="16"></line>
                     </svg>
-                    <span className="text-xs text-red-400">Failed</span>
-                    <button onClick={() => deleteImage(image.id)} className="text-[10px] text-[#555] hover:text-white mt-2 cursor-pointer">Remove</button>
+                    <span className="text-sm text-red-400 font-medium">Generation Failed</span>
+                    <p className="text-[10px] text-[#555] mt-1">{image.error || 'Unknown error'}</p>
+                    <button onClick={() => deleteImage(image.id)} className="text-[10px] text-[#555] hover:text-white mt-4 uppercase tracking-widest font-bold cursor-pointer">Remove</button>
                   </div>
                 ) : (
                   <>
@@ -700,35 +793,40 @@ export default function GeneratePage() {
                       <img
                         src={image.imageUrl}
                         alt={image.prompt}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                         draggable={false}
                       />
                     </a>
                     
-                    {/* Drag hint */}
-                    <div className="absolute top-3 left-3 px-2 py-1 rounded bg-black/60 backdrop-blur text-[9px] text-white/70 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                      Drag to use as reference
-                    </div>
-                    
                     {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-end justify-between p-4">
-                      <div className="flex gap-2">
-                        <button onClick={() => downloadImage(image)} title="Download" className="w-9 h-9 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
-                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        </button>
-                        <button onClick={() => setLightboxImage(image)} title="Zoom" className="w-9 h-9 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
-                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        </button>
-                        <button onClick={() => reuseImage(image)} title="Reuse" className="w-9 h-9 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-[#ffab00]/80 transition-all cursor-pointer">
-                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path></svg>
-                        </button>
-                        <button onClick={() => toggleFavorite(image.id)} title="Favorite" className={`w-9 h-9 rounded-full backdrop-blur border border-white/10 flex items-center justify-center transition-all cursor-pointer ${favorites.has(image.id) ? 'bg-[#ffab00] text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}>
-                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        </button>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between p-6">
+                      <div className="flex justify-end gap-2">
+                         <div className="px-2 py-1 rounded bg-black/60 backdrop-blur text-[9px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                          Drag to ref
+                        </div>
                       </div>
-                      <button onClick={() => deleteImage(image.id)} title="Delete" className="w-9 h-9 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer">
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                      </button>
+                      
+                      <div className="flex items-end justify-between">
+                        <div className="flex gap-2.5">
+                          <button onClick={() => downloadImage(image)} title="Download" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                          </button>
+                          <button onClick={() => setLightboxImage(image)} title="Zoom" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                          </button>
+                          <button onClick={() => reuseImage(image)} title="Reuse" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-[#8fb4ff] hover:text-black transition-all cursor-pointer">
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path></svg>
+                          </button>
+                        </div>
+                        <div className="flex gap-2.5">
+                          <button onClick={() => toggleFavorite(image.id)} title="Favorite" className={`w-10 h-10 rounded-full backdrop-blur-xl border border-white/10 flex items-center justify-center transition-all cursor-pointer ${favorites.has(image.id) ? 'bg-[#ffab00] text-black border-[#ffab00]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                          </button>
+                          <button onClick={() => deleteImage(image.id)} title="Delete" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer">
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </>
                 )}
@@ -736,8 +834,8 @@ export default function GeneratePage() {
             ))}
             
             {generatedImages.length === 0 && [1, 2, 3, 4].map(i => (
-              <div key={i} className="bg-[#0a0a0a] rounded-xl aspect-square flex items-center justify-center border border-[#111]">
-                <div className="w-10 h-[1px] bg-white/5" />
+              <div key={i} className="bg-[#0a0a0a] rounded-2xl aspect-square flex items-center justify-center border border-[#111]">
+                <div className="w-12 h-[1px] bg-white/5" />
               </div>
             ))}
           </div>
@@ -746,39 +844,35 @@ export default function GeneratePage() {
 
       {/* Lightbox */}
       {lightboxImage && (
-        <div className="fixed inset-0 bg-black/95 z-[2000] flex items-center justify-center p-8 backdrop-blur-xl" onClick={() => setLightboxImage(null)}>
-          <div className="max-w-5xl w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
-            <img src={lightboxImage.imageUrl} alt={lightboxImage.prompt} className="max-h-[70vh] object-contain rounded-xl shadow-2xl" />
-            <div className="mt-6 text-center max-w-2xl">
-              <div className="flex items-center justify-center gap-2 mb-3">
-                <span className="text-[10px] font-bold text-[#ffab00] uppercase tracking-wider bg-[#ffab00]/10 px-2 py-1 rounded">{lightboxImage.modelName}</span>
-                <span className="text-[10px] font-bold text-[#555] uppercase tracking-wider bg-white/5 px-2 py-1 rounded">{lightboxImage.aspectRatio}</span>
+        <div className="fixed inset-0 bg-black/95 z-[2000] flex items-center justify-center p-8 backdrop-blur-2xl" onClick={() => setLightboxImage(null)}>
+          <div className="max-w-6xl w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+            <img src={lightboxImage.imageUrl} alt={lightboxImage.prompt} className="max-h-[75vh] object-contain rounded-2xl shadow-[0_0_100px_rgba(143,180,255,0.1)]" />
+            <div className="mt-8 text-center max-w-3xl">
+              <div className="flex items-center justify-center gap-3 mb-4">
+                <span className="text-[10px] font-bold text-[#8fb4ff] uppercase tracking-[0.2em] bg-[#8fb4ff]/10 px-3 py-1 rounded-full border border-[#8fb4ff]/20">{lightboxImage.modelName}</span>
+                <span className="text-[10px] font-bold text-[#555] uppercase tracking-[0.2em] bg-white/5 px-3 py-1 rounded-full border border-white/10">{lightboxImage.aspectRatio}</span>
               </div>
-              <p className="text-white text-base leading-relaxed">{lightboxImage.prompt}</p>
-              <div className="flex justify-center gap-3 mt-6">
-                <button onClick={() => { reuseImage(lightboxImage); setLightboxImage(null) }} className="px-6 py-2.5 bg-white text-black rounded-lg text-sm font-semibold cursor-pointer hover:opacity-90">Use Prompt</button>
-                <button onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)} className="px-6 py-2.5 border border-[#333] text-white rounded-lg text-sm font-semibold cursor-pointer hover:border-white">Copy</button>
-                <button onClick={() => downloadImage(lightboxImage)} className="px-6 py-2.5 border border-[#333] text-white rounded-lg text-sm font-semibold cursor-pointer hover:border-white">Download</button>
+              <p className="text-white text-lg font-medium leading-relaxed px-6">{lightboxImage.prompt}</p>
+              <div className="flex justify-center gap-4 mt-8">
+                <button onClick={() => { reuseImage(lightboxImage); setLightboxImage(null) }} className="px-8 py-3 bg-white text-black rounded-xl text-sm font-bold cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all">Use Prompt</button>
+                <button onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)} className="px-8 py-3 border border-[#333] text-white rounded-xl text-sm font-bold cursor-pointer hover:border-white transition-all">Copy</button>
+                <button onClick={() => downloadImage(lightboxImage)} className="px-8 py-3 border border-[#333] text-white rounded-xl text-sm font-bold cursor-pointer hover:border-white transition-all">Download</button>
               </div>
             </div>
           </div>
-          <button onClick={() => setLightboxImage(null)} className="absolute top-8 right-8 text-[#555] hover:text-white cursor-pointer">
-            <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <button onClick={() => setLightboxImage(null)} className="absolute top-10 right-10 text-[#444] hover:text-white cursor-pointer p-2 transition-colors">
+            <svg className="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="py-16 border-t border-[#111] text-center bg-black relative z-10">
-        <span className="text-xl font-bold text-white tracking-tight mb-6 block">WizardGenie</span>
-        <div className="flex justify-center gap-8 mb-6">
-          <a href="#" className="text-[#555] text-sm hover:text-white transition-colors">About</a>
-          <a href="#" className="text-[#555] text-sm hover:text-white transition-colors">Pricing</a>
-          <a href="#" className="text-[#555] text-sm hover:text-white transition-colors">Privacy</a>
-          <a href="#" className="text-[#555] text-sm hover:text-white transition-colors">Terms</a>
-        </div>
-        <p className="text-[#333] text-xs">© 2026 WizardGenie. All rights reserved.</p>
-      </footer>
+      {/* Global Overlays for Popovers */}
+      {expandedModel && expandedModel !== 'mobile-picker' && (
+        <div
+          className="fixed inset-0 z-[400]"
+          onClick={() => setExpandedModel(null)}
+        />
+      )}
     </div>
   )
 }
