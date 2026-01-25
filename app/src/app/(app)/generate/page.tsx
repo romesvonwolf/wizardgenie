@@ -135,6 +135,9 @@ export default function GeneratePage() {
   const totalCost = calculateCost(Array.from(selectedModels), batchSize)
   const maxRefImages = getMaxRefImages(Array.from(selectedModels))
   const refImagesExceedLimit = maxRefImages > 0 && referenceImages.length > maxRefImages
+  const iconButtonSize = gridColumns >= 4 ? 34 : gridColumns === 3 ? 38 : 42
+  const iconSvgSize = gridColumns >= 4 ? 16 : gridColumns === 3 ? 18 : 20
+  const overlayPadding = gridColumns >= 4 ? 12 : 16
 
   // Toggle model selection
   const toggleModel = (modelKey: string) => {
@@ -257,7 +260,29 @@ export default function GeneratePage() {
     })
   }
 
-  const saveGeneration = async (image: GeneratedImage, imageUrl: string) => {
+  const uploadToB2 = async (image: GeneratedImage, imageUrl: string) => {
+    if (!userId) throw new Error('User not found')
+
+    const res = await fetch('/api/b2/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageUrl,
+        userId,
+        generationId: image.id,
+        modelKey: image.modelKey,
+      }),
+    })
+
+    const data = await res.json()
+    if (!res.ok || data.error || !data.publicUrl) {
+      throw new Error(data.error || 'Backblaze upload failed')
+    }
+
+    return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
+  }
+
+  const saveGeneration = async (image: GeneratedImage, imageUrl: string, storageKey?: string) => {
     if (!userId) return
     const model = IMAGE_MODELS[image.modelKey]
     const params = modelParams[image.modelKey] || {}
@@ -275,6 +300,7 @@ export default function GeneratePage() {
       prompt: image.prompt,
       aspect_ratio: image.aspectRatio,
       image_url: imageUrl,
+      storage_path: storageKey ?? null,
       cost: model?.cost ?? 0,
       metadata
     })
@@ -366,14 +392,25 @@ export default function GeneratePage() {
           
           if (result.status === 'succeeded') {
             const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
-            
+            let finalUrl = imageUrl
+            let storageKey: string | undefined
+
+            try {
+              const uploaded = await uploadToB2(placeholder, imageUrl)
+              finalUrl = uploaded.publicUrl
+              storageKey = uploaded.storageKey
+            } catch (err) {
+              console.error('B2 upload failed:', err)
+              throw new Error('Storage upload failed')
+            }
+
             setGeneratedImages(prev => prev.map(img => 
               img.id === placeholder.id 
-                ? { ...img, imageUrl, status: 'completed' as const }
+                ? { ...img, imageUrl: finalUrl, status: 'completed' as const }
                 : img
             ))
 
-            await saveGeneration(placeholder, imageUrl)
+            await saveGeneration(placeholder, finalUrl, storageKey)
             
             return
           } else if (result.status === 'failed' || result.status === 'canceled') {
@@ -814,6 +851,12 @@ export default function GeneratePage() {
                     e.dataTransfer.effectAllowed = 'copy'
                   }
                 }}
+                onClick={(e) => {
+                  if (image.status === 'completed') {
+                    e.preventDefault()
+                    setLightboxImage(image)
+                  }
+                }}
                 className={`relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group ${
                   image.status === 'completed' ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
@@ -848,7 +891,12 @@ export default function GeneratePage() {
                         src={image.imageUrl}
                         alt={image.prompt}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                        draggable={false}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
+                          e.dataTransfer.setData('text/plain', image.imageUrl)
+                          e.dataTransfer.effectAllowed = 'copy'
+                        }}
                       />
                     </a>
 
@@ -858,27 +906,55 @@ export default function GeneratePage() {
                     </div>
                     
                     {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between p-6">
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between"
+                      style={{ padding: overlayPadding }}
+                    >
                       <div />
                       
                       <div className="flex items-end justify-between">
                         <div className="flex gap-2.5">
-                          <button onClick={() => downloadImage(image)} title="Download" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); downloadImage(image) }}
+                            title="Download"
+                            className="rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer"
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                           </button>
-                          <button onClick={() => setLightboxImage(image)} title="Zoom" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer">
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setLightboxImage(image) }}
+                            title="Zoom"
+                            className="rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer"
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                           </button>
-                          <button onClick={() => reuseImage(image)} title="Reuse" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-[#8fb4ff] hover:text-black transition-all cursor-pointer">
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path></svg>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); reuseImage(image) }}
+                            title="Reuse"
+                            className="rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-[#8fb4ff] hover:text-black transition-all cursor-pointer"
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path></svg>
                           </button>
                         </div>
                         <div className="flex gap-2.5">
-                          <button onClick={() => toggleFavorite(image.id)} title="Favorite" className={`w-10 h-10 rounded-full backdrop-blur-xl border border-white/10 flex items-center justify-center transition-all cursor-pointer ${favorites.has(image.id) ? 'bg-[#ffab00] text-black border-[#ffab00]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); toggleFavorite(image.id) }}
+                            title="Favorite"
+                            className={`rounded-full backdrop-blur-xl border border-white/10 flex items-center justify-center transition-all cursor-pointer ${favorites.has(image.id) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                           </button>
-                          <button onClick={() => deleteImage(image.id)} title="Delete" className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer">
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); deleteImage(image.id) }}
+                            title="Delete"
+                            className="rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer"
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                           </button>
                         </div>
                       </div>

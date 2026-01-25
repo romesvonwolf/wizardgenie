@@ -176,17 +176,17 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     aspectRatios: ['1:1', '3:2', '2:3'], // Limited aspect ratios
     refImages: { max: 4, param: 'input_images', format: 'array', transport: 'data_url' },
     params: {
-      quality: { label: 'Quality', type: 'enum', default: 'low', options: ['low', 'medium', 'high', 'auto'] },
+      quality: { label: 'Quality', type: 'enum', default: 'medium', options: ['low', 'medium', 'high', 'auto'] },
       input_fidelity: { label: 'Input Fidelity', type: 'enum', default: 'high', options: ['low', 'high'] },
-      background: { label: 'Background', type: 'enum', default: 'auto', options: ['auto', 'transparent', 'opaque'] },
+      background: { label: 'Background', type: 'enum', default: 'opaque', options: ['auto', 'transparent', 'opaque'] },
       moderation: { label: 'Moderation', type: 'enum', default: 'low', options: ['auto', 'low'] },
     },
     buildPayload: (prompt, aspect, params) => ({
       prompt,
       aspect_ratio: aspect,
-      quality: params.quality ?? 'low',
+      quality: params.quality ?? 'medium',
       input_fidelity: params.input_fidelity ?? 'high',
-      background: params.background ?? 'auto',
+      background: params.background ?? 'opaque',
       moderation: params.moderation ?? 'low',
     }),
   },
