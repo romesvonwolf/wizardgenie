@@ -43,7 +43,7 @@ export default function VideoPage() {
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
   const [modelSchemas, setModelSchemas] = useState<Record<string, VideoSchema>>({})
   const [expandedModel, setExpandedModel] = useState<string | null>(null)
-  const [settingsPopoverPos, setSettingsPopoverPos] = useState<{ top: number; left: number } | null>(null)
+  const [settingsPopoverOpen, setSettingsPopoverOpen] = useState(false)
 
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
   const [isDraggingOver, setIsDraggingOver] = useState(false)
@@ -52,6 +52,12 @@ export default function VideoPage() {
   const [isGenerating, setIsGenerating] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    VIDEO_MODELS.forEach((model) => {
+      fetchSchema(model.id)
+    })
+  }, [])
 
   const toggleModel = (modelId: string) => {
     const next = new Set(selectedModels)
@@ -72,19 +78,10 @@ export default function VideoPage() {
     }
   }
 
-  const openSettings = async (modelId: string, button: HTMLButtonElement) => {
-    await fetchSchema(modelId)
-    const rect = button.getBoundingClientRect()
-    const popoverWidth = 300
-    const padding = 16
-    let left = rect.left
-    if (left + popoverWidth > window.innerWidth - padding) {
-      left = window.innerWidth - padding - popoverWidth
-    }
-    const maxHeight = window.innerHeight * 0.7
-    const top = Math.min(rect.bottom + 8, window.innerHeight - padding - maxHeight)
+  const openSettings = (modelId: string) => {
     setExpandedModel(modelId)
-    setSettingsPopoverPos({ top, left })
+    setSettingsPopoverOpen(true)
+    fetchSchema(modelId)
   }
 
   const addReferenceImage = async (file: File) => {
@@ -247,11 +244,11 @@ export default function VideoPage() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        if (isExpanded) {
+                        if (isExpanded && settingsPopoverOpen) {
                           setExpandedModel(null)
-                          setSettingsPopoverPos(null)
+                          setSettingsPopoverOpen(false)
                         } else {
-                          openSettings(model.id, e.currentTarget)
+                          openSettings(model.id)
                         }
                       }}
                       className={`p-1.5 rounded-md transition-colors cursor-pointer ${
@@ -282,6 +279,9 @@ export default function VideoPage() {
                 placeholder="Describe the video you want to create..."
                 className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
               />
+              <div className="mt-2 text-[11px] text-[#555]">
+                Text prompt is optional for image-to-video.
+              </div>
             </div>
             <div
               onDragOver={handleDragOver}
@@ -292,7 +292,7 @@ export default function VideoPage() {
                 isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
               }`}
             >
-              <div className="text-[#666] text-xs mb-3">Reference image (optional)</div>
+              <div className="text-[#666] text-xs mb-3">Start image (optional)</div>
               <div className="flex-1 overflow-y-auto custom-scrollbar">
                 {referenceImages.length > 0 ? (
                   <div className="flex gap-2.5 flex-wrap">
@@ -320,7 +320,7 @@ export default function VideoPage() {
           <div className="flex justify-end mb-10">
             <button
               onClick={generateVideos}
-              disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
+              disabled={selectedModels.size === 0 || (!prompt.trim() && referenceImages.length === 0) || isGenerating}
               className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isGenerating ? 'Generating…' : 'Generate Video'}
@@ -351,25 +351,29 @@ export default function VideoPage() {
       </main>
 
       {/* Global settings popover */}
-      {expandedModel && settingsPopoverPos && (() => {
+      {settingsPopoverOpen && expandedModel && (() => {
         const schema = modelSchemas[expandedModel]
         if (!schema) return null
         const inputs = (schema.inputs || []).filter((i) => !['prompt'].includes(i.key))
+          .filter((i) => !/(image|images|input_image|image_input|last_image|end_image|start_image)/i.test(i.key))
         return (
-          <div className="fixed inset-0 z-[2500]" onClick={() => { setExpandedModel(null); setSettingsPopoverPos(null) }}>
+          <div className="fixed inset-0 z-[2500] flex items-center justify-center p-6" onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }}>
             <div
-              className="absolute w-[300px] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4 overflow-y-auto"
-              style={{ top: settingsPopoverPos.top, left: settingsPopoverPos.left }}
+              className="w-[360px] max-h-[70vh] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] space-y-4 overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[10px] font-bold text-white uppercase tracking-wider">Model Settings</span>
-                <button onClick={() => { setExpandedModel(null); setSettingsPopoverPos(null) }} className="text-[#555] hover:text-white cursor-pointer">
+                <button onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }} className="text-[#555] hover:text-white cursor-pointer">
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
               </div>
 
-              {inputs.length === 0 && (
+              {!schema && (
+                <div className="text-[11px] text-[#666]">Loading settings…</div>
+              )}
+
+              {schema && inputs.length === 0 && (
                 <div className="text-[11px] text-[#666]">No configurable settings found.</div>
               )}
 
