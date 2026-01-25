@@ -27,6 +27,7 @@ export default function GeneratePage() {
   
   // State for user profile and preferences
   const [profile, setProfile] = useState<any>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
 
   // Generation state
@@ -60,6 +61,7 @@ export default function GeneratePage() {
     async function loadProfile() {
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
+        setUserId(user.id)
         const { data: profileData } = await supabase
           .from('profiles')
           .select('*')
@@ -76,6 +78,24 @@ export default function GeneratePage() {
           if (prefs.batchSize) setBatchSize(prefs.batchSize)
           if (prefs.modelParams) setModelParams(prefs.modelParams)
           if (prefs.gridColumns) setGridColumns(prefs.gridColumns)
+        }
+
+        // Load recent generations
+        const { data: generations } = await supabase
+          .from('generations')
+          .select('*')
+          .order('created_at', { ascending: false })
+
+        if (generations) {
+          setGeneratedImages(generations.map((g: any) => ({
+            id: g.id,
+            modelKey: g.model_key,
+            modelName: g.model_name,
+            prompt: g.prompt,
+            aspectRatio: g.aspect_ratio,
+            imageUrl: g.image_url,
+            status: 'completed' as const
+          })))
         }
       }
       setIsInitialized(true)
@@ -237,6 +257,33 @@ export default function GeneratePage() {
     })
   }
 
+  const saveGeneration = async (image: GeneratedImage, imageUrl: string) => {
+    if (!userId) return
+    const model = IMAGE_MODELS[image.modelKey]
+    const params = modelParams[image.modelKey] || {}
+    const metadata = {
+      params,
+      refImages: referenceImages.length,
+      batchSize
+    }
+
+    const { error } = await supabase.from('generations').insert({
+      id: image.id,
+      user_id: userId,
+      model_key: image.modelKey,
+      model_name: image.modelName,
+      prompt: image.prompt,
+      aspect_ratio: image.aspectRatio,
+      image_url: imageUrl,
+      cost: model?.cost ?? 0,
+      metadata
+    })
+
+    if (error) {
+      console.error('Save generation error:', error)
+    }
+  }
+
   // Generate images
   const generateImages = async () => {
     if (!prompt.trim() || selectedModels.size === 0) return
@@ -325,6 +372,8 @@ export default function GeneratePage() {
                 ? { ...img, imageUrl, status: 'completed' as const }
                 : img
             ))
+
+            await saveGeneration(placeholder, imageUrl)
             
             return
           } else if (result.status === 'failed' || result.status === 'canceled') {
