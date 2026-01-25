@@ -34,7 +34,7 @@ interface GeneratedVideo {
 
 interface ReferenceImage {
   id: string
-  file: File
+  file?: File
   dataUrl: string
 }
 
@@ -120,16 +120,7 @@ export default function VideoPage() {
   }
 
   const addReferenceImageFromUrl = async (url: string) => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error('Failed to download image')
-    const blob = await response.blob()
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result as string)
-      reader.onerror = reject
-      reader.readAsDataURL(blob)
-    })
-    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), file: new File([blob], `ref-${Date.now()}.png`, { type: blob.type || 'image/png' }), dataUrl }])
+    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), dataUrl: url }])
   }
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -281,7 +272,11 @@ export default function VideoPage() {
                         <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
                           {model.name}
                         </span>
-                        <span className="text-[9px] text-[#444]">{model.family}</span>
+                        <div className="flex items-center gap-2 text-[9px] text-[#444]">
+                          <span>{model.family}</span>
+                          <span>•</span>
+                          <span className="text-[#8fb4ff]/70 font-bold">{model.cost ? `$${model.cost}` : 'TBD'}</span>
+                        </div>
                       </div>
                     </button>
                     <button
