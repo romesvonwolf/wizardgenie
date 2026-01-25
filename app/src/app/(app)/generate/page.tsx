@@ -794,24 +794,17 @@ export default function GeneratePage() {
           <div className="flex justify-end mt-4 mb-16">
             <button
               onClick={generateImages}
-              disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
+              disabled={!prompt.trim() || selectedModels.size === 0}
               className={`px-12 py-4 rounded-xl text-base font-bold transition-all cursor-pointer shadow-2xl ${
                 isGenerating 
-                  ? 'bg-[#8fb4ff]/20 text-[#8fb4ff] cursor-wait' 
+                  ? 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]' 
                   : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
               } disabled:opacity-40 disabled:cursor-not-allowed`}
             >
-              {isGenerating ? (
-                <span className="flex items-center gap-3">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  Generating {selectedModels.size * batchSize} Image{selectedModels.size * batchSize > 1 ? 's' : ''}...
-                </span>
-              ) : (
-                `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
-              )}
+              {isGenerating
+                ? `Queue ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+                : `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+              }
             </button>
           </div>
 
