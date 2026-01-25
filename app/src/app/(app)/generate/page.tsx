@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, STANDARD_ASPECTS, isAspectCompatible, calculateCost, getMaxRefImages } from '@/lib/models'
+import { useState, useRef } from 'react'
+import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, calculateCost, getMaxRefImages } from '@/lib/models'
 
 interface GeneratedImage {
   id: string
@@ -28,7 +28,6 @@ export default function GeneratePage() {
   const [batchSize, setBatchSize] = useState(1)
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
-  const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set())
   
   // Gallery state
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([])
@@ -36,22 +35,29 @@ export default function GeneratePage() {
   const [activeGenerations, setActiveGenerations] = useState(0)
   
   // UI state
-  const [searchQuery, setSearchQuery] = useState('')
-  const [filterTab, setFilterTab] = useState<'all' | 'favorites'>('all')
-  const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const [showModelPicker, setShowModelPicker] = useState(false)
+  const [showAspectPicker, setShowAspectPicker] = useState(false)
+  const [showBatchPicker, setShowBatchPicker] = useState(false)
   const [lightboxImage, setLightboxImage] = useState<GeneratedImage | null>(null)
+  const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Calculate cost
   const totalCost = calculateCost(Array.from(selectedModels), batchSize)
   const maxRefImages = getMaxRefImages(Array.from(selectedModels))
+  const selectedModelName = selectedModels.size === 1 
+    ? IMAGE_MODELS[Array.from(selectedModels)[0]]?.name 
+    : `${selectedModels.size} models`
 
   // Toggle model selection
   const toggleModel = (modelKey: string) => {
     const newSelected = new Set(selectedModels)
     if (newSelected.has(modelKey)) {
-      newSelected.delete(modelKey)
+      if (newSelected.size > 1) {
+        newSelected.delete(modelKey)
+      }
     } else {
-      // Check aspect ratio compatibility
       if (!isAspectCompatible(modelKey, selectedAspect)) {
         const model = IMAGE_MODELS[modelKey]
         const compatibleAspect = model.aspectRatios[0]
@@ -64,28 +70,6 @@ export default function GeneratePage() {
       newSelected.add(modelKey)
     }
     setSelectedModels(newSelected)
-  }
-
-  // Toggle model parameters panel
-  const toggleModelExpanded = (modelKey: string) => {
-    const newExpanded = new Set(expandedModels)
-    if (newExpanded.has(modelKey)) {
-      newExpanded.delete(modelKey)
-    } else {
-      newExpanded.add(modelKey)
-    }
-    setExpandedModels(newExpanded)
-  }
-
-  // Update model parameter
-  const updateModelParam = (modelKey: string, paramKey: string, value: unknown) => {
-    setModelParams(prev => ({
-      ...prev,
-      [modelKey]: {
-        ...(prev[modelKey] || {}),
-        [paramKey]: value
-      }
-    }))
   }
 
   // Handle reference image upload
@@ -109,12 +93,10 @@ export default function GeneratePage() {
     e.target.value = ''
   }
 
-  // Remove reference image
   const removeRefImage = (id: string) => {
     setReferenceImages(prev => prev.filter(img => img.id !== id))
   }
 
-  // Read file as data URL
   const readFileAsDataUrl = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
@@ -124,7 +106,6 @@ export default function GeneratePage() {
     })
   }
 
-  // Resize image for upload
   const resizeImage = (dataUrl: string, maxDim: number, maxSizeKB: number): Promise<string> => {
     return new Promise((resolve) => {
       const img = new Image()
@@ -168,7 +149,6 @@ export default function GeneratePage() {
     setIsGenerating(true)
     const modelsToGenerate = Array.from(selectedModels)
     
-    // Create placeholders for all generations
     const placeholders: GeneratedImage[] = []
     for (const modelKey of modelsToGenerate) {
       for (let i = 0; i < batchSize; i++) {
@@ -187,7 +167,6 @@ export default function GeneratePage() {
     
     setGeneratedImages(prev => [...placeholders, ...prev])
     
-    // Process generations with concurrency limit
     const MAX_CONCURRENT = 3
     const DELAY_MS = 500
     let completed = 0
@@ -198,7 +177,6 @@ export default function GeneratePage() {
         const params = modelParams[placeholder.modelKey] || {}
         const payload = model.buildPayload(placeholder.prompt, placeholder.aspectRatio, params)
         
-        // Add reference images if applicable
         if (referenceImages.length > 0 && model.refImages) {
           const refData = referenceImages.slice(0, model.refImages.max).map(r => r.dataUrl)
           if (model.refImages.format === 'single') {
@@ -208,7 +186,6 @@ export default function GeneratePage() {
           }
         }
         
-        // Create prediction
         const createRes = await fetch('/api/replicate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -225,7 +202,6 @@ export default function GeneratePage() {
           throw new Error(prediction.error || 'Failed to create prediction')
         }
         
-        // Poll for completion
         const pollUrl = prediction.urls?.get
         if (!pollUrl) throw new Error('No poll URL returned')
         
@@ -281,7 +257,6 @@ export default function GeneratePage() {
       }
     }
     
-    // Start generations with staggering
     for (let i = 0; i < placeholders.length; i++) {
       while (activeGenerations >= MAX_CONCURRENT) {
         await new Promise(r => setTimeout(r, 100))
@@ -294,7 +269,6 @@ export default function GeneratePage() {
     }
   }
 
-  // Toggle favorite
   const toggleFavorite = (id: string) => {
     setFavorites(prev => {
       const newFavorites = new Set(prev)
@@ -307,12 +281,10 @@ export default function GeneratePage() {
     })
   }
 
-  // Delete image
   const deleteImage = (id: string) => {
     setGeneratedImages(prev => prev.filter(img => img.id !== id))
   }
 
-  // Download image
   const downloadImage = async (image: GeneratedImage) => {
     try {
       const response = await fetch(image.imageUrl)
@@ -328,398 +300,351 @@ export default function GeneratePage() {
     }
   }
 
-  // Filter images
-  const filteredImages = generatedImages.filter(img => {
-    if (filterTab === 'favorites' && !favorites.has(img.id)) return false
-    if (searchQuery && !img.prompt.toLowerCase().includes(searchQuery.toLowerCase()) && 
-        !img.modelName.toLowerCase().includes(searchQuery.toLowerCase())) return false
-    return true
-  })
-
   return (
-    <div className="flex h-[calc(100vh-64px)]">
-      {/* Sidebar */}
-      <aside className="w-[340px] bg-[#0a0a0a] border-r border-gray-900 flex flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          {/* Prompt */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-gray-500 mb-2">
-              Prompt
-            </label>
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the image you want to generate..."
-              className="w-full bg-black border border-gray-800 rounded-lg p-3 text-white text-sm resize-none focus:outline-none focus:border-[#ffab00] min-h-[100px]"
-            />
-          </div>
+    <div className="min-h-[calc(100vh-72px)] bg-black">
+      {/* Subtle glow */}
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(255,171,0,0.05)_0%,transparent_70%)] pointer-events-none" />
 
-          {/* Reference Images */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-[10px] uppercase tracking-wider text-gray-500">
-                Reference Images {maxRefImages > 0 && `(max ${maxRefImages})`}
-              </label>
-              <span className="text-xs text-gray-600">{referenceImages.length}/{maxRefImages || '∞'}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
+      {/* Hero Section */}
+      <section className="pt-24 pb-16 text-center">
+        <h1 className="text-5xl md:text-6xl font-semibold text-white tracking-tight mb-6" style={{ letterSpacing: '-2px' }}>
+          Create the universe.
+        </h1>
+        <p className="text-gray-500 text-lg max-w-xl mx-auto">
+          High-fidelity generative tools for the next frontier of human creativity.
+        </p>
+      </section>
+
+      {/* Prompt Section */}
+      <section className="max-w-[800px] mx-auto px-6 mb-24">
+        <div className={`bg-[#0a0a0a] border rounded-3xl p-6 transition-all duration-300 ${
+          prompt ? 'border-[#ffab00] shadow-[0_0_30px_rgba(255,171,0,0.1)]' : 'border-[#222]'
+        }`}>
+          {/* Reference Images Row */}
+          {referenceImages.length > 0 && (
+            <div className="flex gap-2 mb-4 flex-wrap">
               {referenceImages.map(img => (
-                <div key={img.id} className="relative w-16 h-16 rounded-lg overflow-hidden group">
+                <div key={img.id} className="relative w-14 h-14 rounded-lg overflow-hidden group">
                   <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
                   <button
                     onClick={() => removeRefImage(img.id)}
-                    className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+                    className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xl transition-opacity cursor-pointer"
                   >
                     ×
                   </button>
                 </div>
               ))}
-              {(maxRefImages === 0 || referenceImages.length < maxRefImages) && (
-                <label className="w-16 h-16 border border-dashed border-gray-700 rounded-lg flex items-center justify-center cursor-pointer hover:border-gray-500 transition-colors">
-                  <span className="text-2xl text-gray-600">+</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleRefImageUpload}
-                    className="hidden"
-                  />
-                </label>
-              )}
-            </div>
-          </div>
-
-          {/* Models */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-gray-500 mb-2">
-              Models
-            </label>
-            <div className="space-y-2">
-              {MODEL_ORDER.map(modelKey => {
-                const model = IMAGE_MODELS[modelKey]
-                const isSelected = selectedModels.has(modelKey)
-                const isExpanded = expandedModels.has(modelKey)
-                const isCompatible = isAspectCompatible(modelKey, selectedAspect)
-                
-                return (
-                  <div
-                    key={modelKey}
-                    className={`border rounded-lg transition-all ${
-                      isSelected 
-                        ? 'border-[#ffab00] bg-[#ffab00]/5' 
-                        : 'border-gray-800 hover:border-gray-700'
-                    } ${!isCompatible ? 'opacity-50' : ''}`}
-                  >
-                    <div className="flex items-center p-3">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleModel(modelKey)}
-                        className="w-4 h-4 rounded border-gray-600 bg-transparent text-[#ffab00] focus:ring-[#ffab00] focus:ring-offset-0"
-                      />
-                      <div className="ml-3 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-white font-medium">{model.name}</span>
-                          <span className="text-xs text-green-500">${model.cost.toFixed(2)}</span>
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          {model.family} • {model.refImages?.max || 0} refs
-                        </div>
-                      </div>
-                      {isSelected && Object.keys(model.params).length > 0 && (
-                        <button
-                          onClick={() => toggleModelExpanded(modelKey)}
-                          className="text-gray-500 hover:text-white transition-colors"
-                        >
-                          {isExpanded ? '▲' : '▼'}
-                        </button>
-                      )}
-                    </div>
-                    
-                    {/* Model Parameters */}
-                    {isSelected && isExpanded && Object.keys(model.params).length > 0 && (
-                      <div className="px-3 pb-3 pt-0 border-t border-gray-800 space-y-3">
-                        {Object.entries(model.params).map(([paramKey, param]) => (
-                          <div key={paramKey}>
-                            <label className="block text-xs text-gray-500 mb-1">{param.label}</label>
-                            {param.type === 'bool' ? (
-                              <label className="flex items-center gap-2 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={(modelParams[modelKey]?.[paramKey] as boolean) ?? param.default}
-                                  onChange={(e) => updateModelParam(modelKey, paramKey, e.target.checked)}
-                                  className="w-4 h-4 rounded border-gray-600 bg-transparent"
-                                />
-                                <span className="text-xs text-gray-400">Enabled</span>
-                              </label>
-                            ) : param.type === 'enum' ? (
-                              <select
-                                value={(modelParams[modelKey]?.[paramKey] as string) ?? param.default}
-                                onChange={(e) => updateModelParam(modelKey, paramKey, e.target.value)}
-                                className="w-full bg-black border border-gray-800 rounded px-2 py-1 text-sm text-white"
-                              >
-                                {param.options?.map(opt => (
-                                  <option key={opt} value={opt}>{opt}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type="number"
-                                value={(modelParams[modelKey]?.[paramKey] as number) ?? param.default}
-                                onChange={(e) => updateModelParam(modelKey, paramKey, Number(e.target.value))}
-                                min={param.min}
-                                max={param.max}
-                                step={param.step || 1}
-                                className="w-full bg-black border border-gray-800 rounded px-2 py-1 text-sm text-white"
-                              />
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Aspect Ratio */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-gray-500 mb-2">
-              Aspect Ratio
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(ASPECT_RATIOS).map(([ratio, info]) => {
-                const isCompatibleWithSelected = Array.from(selectedModels).every(m => 
-                  isAspectCompatible(m, ratio)
-                )
-                return (
-                  <button
-                    key={ratio}
-                    onClick={() => setSelectedAspect(ratio)}
-                    disabled={!isCompatibleWithSelected && selectedModels.size > 0}
-                    className={`px-3 py-1.5 rounded text-sm transition-all ${
-                      selectedAspect === ratio
-                        ? 'bg-white text-black'
-                        : isCompatibleWithSelected || selectedModels.size === 0
-                        ? 'bg-transparent border border-gray-800 text-gray-400 hover:border-gray-600'
-                        : 'bg-transparent border border-gray-900 text-gray-700 cursor-not-allowed'
-                    }`}
-                  >
-                    {ratio}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Batch Size */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-gray-500 mb-2">
-              Images per Model
-            </label>
-            <div className="flex gap-2">
-              {[1, 2, 3, 4].map(size => (
-                <button
-                  key={size}
-                  onClick={() => setBatchSize(size)}
-                  className={`flex-1 py-2 rounded text-sm font-medium transition-all ${
-                    batchSize === size
-                      ? 'bg-white text-black'
-                      : 'bg-transparent border border-gray-800 text-gray-400 hover:border-gray-600'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Generate Button */}
-        <div className="p-4 border-t border-gray-900">
-          <button
-            onClick={generateImages}
-            disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
-            className={`w-full py-4 rounded-xl font-semibold text-base transition-all flex items-center justify-center gap-2 ${
-              isGenerating
-                ? 'bg-[#ffab00]/20 text-[#ffab00] cursor-wait'
-                : 'bg-white text-black hover:opacity-90'
-            } disabled:opacity-50 disabled:cursor-not-allowed`}
-          >
-            {isGenerating ? (
-              <>
-                <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                Generating...
-              </>
-            ) : (
-              `Generate (${selectedModels.size * batchSize} images)`
-            )}
-          </button>
-          <div className="text-center mt-2 text-sm text-[#ffab00]">
-            Estimated: ${totalCost.toFixed(2)}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Gallery Area */}
-      <main className="flex-1 flex flex-col overflow-hidden bg-black">
-        {/* Gallery Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-900">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setFilterTab('all')}
-              className={`text-sm font-medium transition-colors ${
-                filterTab === 'all' ? 'text-white' : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => setFilterTab('favorites')}
-              className={`text-sm font-medium transition-colors ${
-                filterTab === 'favorites' ? 'text-white' : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Favorites
-            </button>
-          </div>
-          
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search prompts..."
-            className="bg-transparent border border-gray-800 rounded-full px-4 py-1.5 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-gray-600 w-64"
-          />
-        </div>
-
-        {/* Gallery Grid */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {filteredImages.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-gray-600">
-              {generatedImages.length === 0 
-                ? 'Enter a prompt and select models to generate images'
-                : 'No images match your search'}
-            </div>
-          ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
-              {filteredImages.map(image => (
-                <div
-                  key={image.id}
-                  className="group relative bg-[#0a0a0a] rounded-xl overflow-hidden"
-                  style={{ aspectRatio: image.aspectRatio.replace(':', '/') }}
-                >
-                  {image.status === 'generating' ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-gray-900 to-gray-800">
-                      <svg className="animate-spin h-8 w-8 text-[#ffab00]" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                      <span className="text-sm text-gray-400">{image.modelName}</span>
-                    </div>
-                  ) : image.status === 'failed' ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-red-500/10">
-                      <span className="text-2xl">❌</span>
-                      <span className="text-sm text-red-400">Failed</span>
-                      <button
-                        onClick={() => deleteImage(image.id)}
-                        className="text-xs text-gray-500 hover:text-white"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <img
-                        src={image.imageUrl}
-                        alt={image.prompt}
-                        className="w-full h-full object-cover cursor-pointer transition-transform duration-500 group-hover:scale-105"
-                        onClick={() => setLightboxImage(image)}
-                      />
-                      
-                      {/* Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs bg-white/10 backdrop-blur px-2 py-1 rounded">
-                            {image.modelName}
-                          </span>
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => toggleFavorite(image.id)}
-                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                                favorites.has(image.id) 
-                                  ? 'bg-[#ffc832] text-black' 
-                                  : 'bg-white/10 backdrop-blur text-white hover:bg-white/20'
-                              }`}
-                            >
-                              ⭐
-                            </button>
-                            <button
-                              onClick={() => downloadImage(image)}
-                              className="w-8 h-8 rounded-full bg-white/10 backdrop-blur flex items-center justify-center text-white hover:bg-white/20"
-                            >
-                              📥
-                            </button>
-                            <button
-                              onClick={() => deleteImage(image.id)}
-                              className="w-8 h-8 rounded-full bg-white/10 backdrop-blur flex items-center justify-center text-white hover:bg-red-500/50"
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-xs text-gray-300 line-clamp-2">{image.prompt}</p>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
             </div>
           )}
+
+          {/* Textarea */}
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Imagine something impossible..."
+            className="w-full bg-transparent text-white text-lg resize-none outline-none min-h-[100px] placeholder:text-[#333]"
+          />
+          
+          {/* Footer */}
+          <div className="flex items-center justify-between mt-5 pt-5 border-t border-[#1a1a1a]">
+            <div className="flex gap-3 flex-wrap">
+              {/* Model Picker */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowModelPicker(!showModelPicker); setShowAspectPicker(false); setShowBatchPicker(false) }}
+                  className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                >
+                  {selectedModelName}
+                </button>
+                
+                {showModelPicker && (
+                  <div className="absolute top-full left-0 mt-2 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[280px] z-50 shadow-2xl">
+                    <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Select Models</div>
+                    <div className="space-y-1 max-h-[300px] overflow-y-auto">
+                      {MODEL_ORDER.map(key => {
+                        const model = IMAGE_MODELS[key]
+                        const isSelected = selectedModels.has(key)
+                        return (
+                          <button
+                            key={key}
+                            onClick={() => toggleModel(key)}
+                            className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between transition-all cursor-pointer ${
+                              isSelected ? 'bg-[#ffab00]/10 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                          >
+                            <span className="text-sm">{model.name}</span>
+                            <span className="text-xs text-green-500">${model.cost.toFixed(2)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button
+                      onClick={() => setShowModelPicker(false)}
+                      className="w-full mt-3 py-2 bg-white text-black rounded-full text-sm font-medium cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Aspect Picker */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowAspectPicker(!showAspectPicker); setShowModelPicker(false); setShowBatchPicker(false) }}
+                  className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                >
+                  {selectedAspect}
+                </button>
+                
+                {showAspectPicker && (
+                  <div className="absolute top-full left-0 mt-2 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 min-w-[180px] z-50 shadow-2xl">
+                    <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Aspect Ratio</div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {Object.keys(ASPECT_RATIOS).map(ratio => (
+                        <button
+                          key={ratio}
+                          onClick={() => { setSelectedAspect(ratio); setShowAspectPicker(false) }}
+                          className={`px-2 py-1.5 rounded text-xs transition-all cursor-pointer ${
+                            selectedAspect === ratio
+                              ? 'bg-white text-black'
+                              : 'text-gray-400 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {ratio}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Batch Size Picker */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowBatchPicker(!showBatchPicker); setShowModelPicker(false); setShowAspectPicker(false) }}
+                  className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                >
+                  ×{batchSize}
+                </button>
+                
+                {showBatchPicker && (
+                  <div className="absolute top-full left-0 mt-2 bg-[#0a0a0a] border border-[#222] rounded-xl p-3 z-50 shadow-2xl">
+                    <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Images per model</div>
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4].map(n => (
+                        <button
+                          key={n}
+                          onClick={() => { setBatchSize(n); setShowBatchPicker(false) }}
+                          className={`w-10 h-10 rounded-lg text-sm transition-all cursor-pointer ${
+                            batchSize === n
+                              ? 'bg-white text-black font-medium'
+                              : 'text-gray-400 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Reference Image Upload */}
+              {maxRefImages > 0 && (
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer"
+                >
+                  + Ref Image
+                </button>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleRefImageUpload}
+                className="hidden"
+              />
+
+              {/* Cost Display */}
+              <span className="px-3 py-1.5 text-xs text-[#ffab00]">
+                ${totalCost.toFixed(2)}
+              </span>
+            </div>
+
+            {/* Generate Button */}
+            <button
+              onClick={generateImages}
+              disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
+              className={`px-8 py-3 rounded-full text-base font-bold transition-all cursor-pointer ${
+                isGenerating
+                  ? 'bg-[#ffab00]/20 text-[#ffab00]'
+                  : 'bg-white text-black hover:scale-[1.02] hover:opacity-90'
+              } disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              {isGenerating ? (
+                <span className="flex items-center gap-2">
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  Generating...
+                </span>
+              ) : (
+                'Generate Image'
+              )}
+            </button>
+          </div>
         </div>
-      </main>
+      </section>
+
+      {/* Results Section */}
+      {generatedImages.length > 0 && (
+        <section className="max-w-[1400px] mx-auto px-10 pb-24">
+          <div className="flex items-center justify-between mb-10 pb-5 border-b border-[#222]">
+            <h2 className="text-xl font-medium text-white">Recent generations</h2>
+            <div className="flex gap-3">
+              <button className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer">
+                Download All
+              </button>
+              <button className="px-3 py-1.5 border border-[#1a1a1a] rounded-full text-xs text-gray-400 hover:border-[#333] hover:text-white transition-all cursor-pointer">
+                View History
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(400px,1fr))] gap-6">
+            {generatedImages.map(image => (
+              <div
+                key={image.id}
+                className="relative bg-[#0a0a0a] rounded-xl overflow-hidden group"
+                style={{ aspectRatio: '1' }}
+              >
+                {image.status === 'generating' ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                    <svg className="animate-spin h-10 w-10 text-[#ffab00]" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    <span className="text-sm text-gray-500">{image.modelName}</span>
+                  </div>
+                ) : image.status === 'failed' ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-red-500/5">
+                    <span className="text-3xl">❌</span>
+                    <span className="text-sm text-red-400">Generation failed</span>
+                    <button
+                      onClick={() => deleteImage(image.id)}
+                      className="text-xs text-gray-500 hover:text-white mt-2 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <img
+                      src={image.imageUrl}
+                      alt={image.prompt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 cursor-pointer"
+                      onClick={() => setLightboxImage(image)}
+                    />
+                    
+                    {/* Hover Overlay */}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-6">
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => downloadImage(image)}
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+                        >
+                          📥
+                        </button>
+                        <button
+                          onClick={() => setLightboxImage(image)}
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+                        >
+                          🔍
+                        </button>
+                        <button
+                          onClick={() => toggleFavorite(image.id)}
+                          className={`w-10 h-10 rounded-full backdrop-blur border border-white/10 flex items-center justify-center transition-colors cursor-pointer ${
+                            favorites.has(image.id) ? 'bg-[#ffab00] text-black' : 'bg-white/10 text-white hover:bg-white/20'
+                          }`}
+                        >
+                          ⭐
+                        </button>
+                        <button
+                          onClick={() => deleteImage(image.id)}
+                          className="w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center text-white hover:bg-red-500/50 transition-colors cursor-pointer"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Empty State */}
+      {generatedImages.length === 0 && (
+        <section className="max-w-[1400px] mx-auto px-10 pb-24">
+          <div className="flex items-center justify-between mb-10 pb-5 border-b border-[#222]">
+            <h2 className="text-xl font-medium text-white">Recent generations</h2>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(400px,1fr))] gap-6">
+            {[1, 2, 3, 4].map(i => (
+              <div
+                key={i}
+                className="bg-[#0a0a0a] rounded-xl aspect-square flex items-center justify-center"
+              >
+                <span className="text-gray-800 text-sm">Your creations will appear here</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Lightbox */}
       {lightboxImage && (
         <div
-          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-8"
+          className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-8"
           onClick={() => setLightboxImage(null)}
         >
           <div
-            className="max-w-4xl max-h-full flex flex-col"
+            className="max-w-5xl max-h-full flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             <img
               src={lightboxImage.imageUrl}
               alt={lightboxImage.prompt}
-              className="max-h-[70vh] object-contain rounded-lg"
+              className="max-h-[75vh] object-contain rounded-xl"
             />
-            <div className="mt-4 text-center">
-              <span className="text-sm text-gray-400">{lightboxImage.modelName} • {lightboxImage.aspectRatio}</span>
-              <p className="text-white mt-2 max-w-2xl mx-auto">{lightboxImage.prompt}</p>
-              <div className="flex justify-center gap-3 mt-4">
+            <div className="mt-6 text-center max-w-2xl">
+              <span className="text-sm text-gray-500">{lightboxImage.modelName} • {lightboxImage.aspectRatio}</span>
+              <p className="text-white mt-3 text-lg">{lightboxImage.prompt}</p>
+              <div className="flex justify-center gap-4 mt-6">
                 <button
                   onClick={() => {
                     setPrompt(lightboxImage.prompt)
                     setLightboxImage(null)
                   }}
-                  className="px-4 py-2 bg-white text-black rounded-full text-sm font-medium hover:opacity-90"
+                  className="px-5 py-2.5 bg-white text-black rounded-full text-sm font-semibold hover:opacity-90 cursor-pointer"
                 >
                   Use This Prompt
                 </button>
                 <button
                   onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)}
-                  className="px-4 py-2 border border-gray-700 text-white rounded-full text-sm hover:border-gray-500"
+                  className="px-5 py-2.5 border border-[#333] text-white rounded-full text-sm hover:border-white cursor-pointer"
                 >
                   Copy Prompt
                 </button>
                 <button
                   onClick={() => downloadImage(lightboxImage)}
-                  className="px-4 py-2 border border-gray-700 text-white rounded-full text-sm hover:border-gray-500"
+                  className="px-5 py-2.5 border border-[#333] text-white rounded-full text-sm hover:border-white cursor-pointer"
                 >
                   Download
                 </button>
@@ -728,11 +653,19 @@ export default function GeneratePage() {
           </div>
           <button
             onClick={() => setLightboxImage(null)}
-            className="absolute top-6 right-6 text-3xl text-gray-500 hover:text-white"
+            className="absolute top-8 right-8 text-4xl text-gray-600 hover:text-white transition-colors cursor-pointer"
           >
             ×
           </button>
         </div>
+      )}
+
+      {/* Click outside to close dropdowns */}
+      {(showModelPicker || showAspectPicker || showBatchPicker) && (
+        <div
+          className="fixed inset-0 z-40"
+          onClick={() => { setShowModelPicker(false); setShowAspectPicker(false); setShowBatchPicker(false) }}
+        />
       )}
     </div>
   )
