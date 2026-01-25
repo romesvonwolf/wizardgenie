@@ -368,100 +368,91 @@ export default function GeneratePage() {
       )}
 
       <main className="relative z-10">
-        {/* Hero Section */}
-        <section className="pt-[140px] pb-12 max-w-[1000px] mx-auto text-center px-6">
-          <h1 className="text-[48px] font-semibold text-white tracking-[-2px] leading-[1.1] mb-4">
-            Create the universe.
-          </h1>
-          <p className="text-[#666] text-base max-w-[500px] mx-auto">
-            High-fidelity generative tools for the next frontier of human creativity.
-          </p>
-        </section>
-
         {/* Workspace Section */}
-        <section className="max-w-[900px] mx-auto px-6 mb-16">
-          
-          {/* Prompt Box */}
-          <div className="bg-[#0a0a0a] border border-[#222] rounded-2xl p-5 mb-6">
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the image you want to create..."
-              className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[80px] placeholder:text-[#444]"
-            />
-          </div>
-
-          {/* Reference Images Drop Zone */}
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-2xl p-4 mb-6 transition-all cursor-pointer ${
-              isDraggingOver 
-                ? 'border-[#ffab00] bg-[#ffab00]/5' 
-                : referenceImages.length > 0 
-                  ? 'border-[#222] bg-[#0a0a0a]' 
-                  : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]/50'
-            }`}
-          >
-            {referenceImages.length > 0 ? (
-              <div className="flex gap-3 flex-wrap">
-                {referenceImages.map((img, idx) => (
-                  <div 
-                    key={img.id} 
-                    className={`relative w-16 h-16 rounded-xl overflow-hidden group ${
-                      maxRefImages > 0 && idx >= maxRefImages ? 'opacity-40 ring-2 ring-red-500/50' : ''
-                    }`}
-                  >
-                    <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
-                    <button
-                      onClick={(e) => { e.stopPropagation(); removeRefImage(img.id) }}
-                      className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
-                    >
-                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                      </svg>
-                    </button>
-                    {maxRefImages > 0 && idx >= maxRefImages && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-red-500/20">
-                        <span className="text-[8px] text-red-400 font-bold">EXCESS</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <div className="w-16 h-16 rounded-xl border border-dashed border-[#333] flex items-center justify-center text-[#555] hover:border-[#555] hover:text-[#888] transition-colors">
-                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                  </svg>
-                </div>
+        <section className="max-w-[1100px] mx-auto px-6 pt-[120px] mb-10">
+          {/* Prompt + Reference Row */}
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_260px] gap-4 mb-6">
+            {/* Prompt Box */}
+            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Describe the image you want to create..."
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[70px] placeholder:text-[#444]"
+              />
+              <div className="mt-3 text-[11px] text-[#444]">
+                Tip: Drag a generated image into refs to reuse it.
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-4 text-center">
-                <svg className="w-8 h-8 text-[#444] mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            </div>
+
+            {/* Compact Reference Drop Zone */}
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border border-dashed rounded-xl p-3 transition-all cursor-pointer ${
+                isDraggingOver
+                  ? 'border-[#ffab00] bg-[#ffab00]/5'
+                  : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-[#666] text-xs mb-2">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                   <circle cx="8.5" cy="8.5" r="1.5"></circle>
                   <polyline points="21 15 16 10 5 21"></polyline>
                 </svg>
-                <span className="text-[#555] text-sm font-medium">Drop reference images here or click to upload</span>
-                <span className="text-[#333] text-xs mt-1">Drag generated images from below to use as references</span>
+                Drop refs or click
               </div>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleRefImageUpload}
-              className="hidden"
-            />
+
+              {referenceImages.length > 0 ? (
+                <div className="flex gap-2 flex-wrap">
+                  {referenceImages.map((img, idx) => (
+                    <div
+                      key={img.id}
+                      className={`relative w-12 h-12 rounded-lg overflow-hidden group ${
+                        maxRefImages > 0 && idx >= maxRefImages ? 'opacity-40 ring-2 ring-red-500/50' : ''
+                      }`}
+                    >
+                      <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
+                      <button
+                        onClick={(e) => { e.stopPropagation(); removeRefImage(img.id) }}
+                        className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+                      >
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <line x1="18" y1="6" x2="6" y2="18"></line>
+                          <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                      </button>
+                      {maxRefImages > 0 && idx >= maxRefImages && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-red-500/20">
+                          <span className="text-[7px] text-red-400 font-bold">EXCESS</span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11px] text-[#444]">
+                  Drag generated images here too.
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleRefImageUpload}
+                className="hidden"
+              />
+            </div>
           </div>
 
           {/* Ref limit indicator */}
           {referenceImages.length > 0 && (
-            <div className={`text-center text-[11px] font-medium mb-6 ${refImagesExceedLimit ? 'text-red-400' : 'text-[#555]'}`}>
+            <div className={`text-[11px] font-medium mb-6 ${refImagesExceedLimit ? 'text-red-400' : 'text-[#555]'}`}>
               {referenceImages.length} / {maxRefImages > 0 ? maxRefImages : '∞'} reference images
               {refImagesExceedLimit && ' — extra images will be ignored'}
             </div>
@@ -481,8 +472,8 @@ export default function GeneratePage() {
                   <div
                     key={key}
                     className={`rounded-xl overflow-hidden transition-all ${
-                      isSelected 
-                        ? 'bg-[#ffab00]/10 ring-1 ring-[#ffab00]' 
+                      isSelected
+                        ? 'bg-[#ffab00]/10 ring-1 ring-[#ffab00]'
                         : 'bg-[#0a0a0a] ring-1 ring-[#1a1a1a] hover:ring-[#333]'
                     }`}
                   >
@@ -529,7 +520,7 @@ export default function GeneratePage() {
                     
                     {/* Params Panel */}
                     {isSelected && isExpanded && hasParams && (
-                      <div className="px-3 pb-3 pt-1 border-t border-[#1a1a1a] space-y-3">
+                      <div className="px-3 pb-3 pt-2 border-t border-[#1a1a1a] space-y-3 max-h-[190px] overflow-y-auto custom-scrollbar">
                         {Object.entries(model.params).map(([pKey, p]) => (
                           <div key={pKey} className="space-y-1">
                             <label className="text-[9px] text-[#555] uppercase tracking-wider">{p.label}</label>
@@ -575,7 +566,7 @@ export default function GeneratePage() {
           </div>
 
           {/* Bottom Row: Aspect, Batch, Generate */}
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#0a0a0a] rounded-2xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#0a0a0a] rounded-xl p-4">
             <div className="flex items-center gap-4">
               {/* Aspect Ratio */}
               <div>
@@ -627,7 +618,7 @@ export default function GeneratePage() {
               <button
                 onClick={generateImages}
                 disabled={!prompt.trim() || selectedModels.size === 0 || isGenerating}
-                className={`px-8 py-3.5 rounded-xl text-[15px] font-bold transition-all cursor-pointer ${
+                className={`px-8 py-3 rounded-lg text-[14px] font-bold transition-all cursor-pointer ${
                   isGenerating 
                     ? 'bg-[#ffab00]/20 text-[#ffab00]' 
                     : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
