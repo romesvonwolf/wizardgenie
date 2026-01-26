@@ -52,14 +52,12 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     refImages: { max: 8, param: 'input_images', format: 'array', transport: 'data_url' },
     params: {
       safety_tolerance: { label: 'Safety (1=strict, 5=off)', type: 'int', default: 5, min: 1, max: 5 },
-      prompt_upsampling: { label: 'Prompt Upsampling', type: 'bool', default: false },
       output_quality: { label: 'Output Quality', type: 'int', default: 100, min: 1, max: 100 },
     },
     buildPayload: (prompt, aspect, params) => ({
       prompt,
       aspect_ratio: aspect,
       safety_tolerance: params.safety_tolerance ?? 5,
-      prompt_upsampling: params.prompt_upsampling ?? false,
       output_quality: params.output_quality ?? 100,
     }),
   },
@@ -73,14 +71,12 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     refImages: { max: 1, param: 'image_prompt', format: 'single', transport: 'data_url' },
     params: {
       safety_tolerance: { label: 'Safety (1=strict, 6=off)', type: 'int', default: 6, min: 1, max: 6 },
-      prompt_upsampling: { label: 'Prompt Upsampling', type: 'bool', default: false },
       output_quality: { label: 'Output Quality', type: 'int', default: 100, min: 1, max: 100 },
     },
     buildPayload: (prompt, aspect, params) => ({
       prompt,
       aspect_ratio: aspect,
       safety_tolerance: params.safety_tolerance ?? 6,
-      prompt_upsampling: params.prompt_upsampling ?? false,
       output_quality: params.output_quality ?? 100,
     }),
   },

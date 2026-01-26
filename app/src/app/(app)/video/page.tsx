@@ -66,6 +66,31 @@ export default function VideoPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Helper: Get parameter description/tooltip
+  const getParamTooltip = (key: string): string | null => {
+    const tooltips: Record<string, string> = {
+      'sample_shift': 'Controls the sampling pattern. Higher values can add more variation and detail to the video.',
+      'interpolate_output': 'Generates additional frames between keyframes to create smoother motion and higher frame rates.',
+      'num_frames': 'Total number of frames to generate. Combined with FPS, this determines video length.',
+      'fps': 'Frames per second - how many frames play each second. Higher = smoother but shorter videos.',
+    }
+    return tooltips[key] || null
+  }
+
+  // Helper: Calculate video duration
+  const calculateVideoDuration = (): string | null => {
+    if (!expandedModel) return null
+    const params = modelParams[expandedModel] || {}
+    const numFrames = params['num_frames'] as number | undefined
+    const fps = params['fps'] as number | undefined
+    
+    if (numFrames && fps && fps > 0) {
+      const seconds = numFrames / fps
+      return `${seconds.toFixed(1)}s`
+    }
+    return null
+  }
+
   // Load profile, preferences, and videos on mount
   useEffect(() => {
     async function loadProfile() {
@@ -674,6 +699,14 @@ export default function VideoPage() {
                 </button>
               </div>
 
+              {/* Video Duration Calculator */}
+              {calculateVideoDuration() && (
+                <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
+                  <span className="text-[9px] text-[#888] uppercase tracking-wider">Video Length:</span>
+                  <span className="text-sm font-bold text-[#8fb4ff]">{calculateVideoDuration()}</span>
+                </div>
+              )}
+
               {!schema && (
                 <div className="text-[11px] text-[#666]">Loading settings…</div>
               )}
@@ -689,10 +722,13 @@ export default function VideoPage() {
                 }
 
                 const value = modelParams[expandedModel]?.[input.key] ?? input.default
+                const tooltip = getParamTooltip(input.key)
+                
                 if (input.enum) {
                   return (
                     <div key={input.key} className="space-y-1.5">
                       <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
                       <select
                         value={String(value ?? '')}
                         onChange={(e) => setModelParams((prev) => ({
@@ -714,6 +750,7 @@ export default function VideoPage() {
                   return (
                     <div key={input.key} className="space-y-1.5">
                       <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
                       <button
                         onClick={() => setModelParams((prev) => ({
                           ...prev,
@@ -741,6 +778,7 @@ export default function VideoPage() {
                   return (
                     <div key={input.key} className="space-y-1.5">
                       <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
                       <div className="flex items-center gap-3">
                         <input
                           type="range"
@@ -764,6 +802,7 @@ export default function VideoPage() {
                 return (
                   <div key={input.key} className="space-y-1.5">
                     <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
+                    {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
                     <input
                       type="text"
                       value={String(value ?? '')}
