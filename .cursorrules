@@ -1,0 +1,7 @@
+WizardGenie project rules:
+
+- Always persist generated media to Backblaze B2 and store the public URL + storage path in Supabase.
+- When adding new generators (image/video/other), implement save/load on refresh from Supabase.
+- Favorites must be persisted in the database and surfaced in a Favorites view or filter.
+- Reuse should restore prompt, model, aspect/size, params, and any reference media used.
+

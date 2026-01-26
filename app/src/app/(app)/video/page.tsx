@@ -28,6 +28,8 @@ interface GeneratedVideo {
   modelName: string
   prompt: string
   videoUrl: string
+  storagePath?: string | null
+  refImageUrls?: string[]
   status: 'generating' | 'completed' | 'failed'
   error?: string
 }
@@ -40,6 +42,7 @@ interface ReferenceImage {
 
 export default function VideoPage() {
   const supabase = createClient()
+  const [userId, setUserId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState('')
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set([VIDEO_MODELS[0].id]))
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
@@ -56,6 +59,7 @@ export default function VideoPage() {
 
   const [generatedVideos, setGeneratedVideos] = useState<GeneratedVideo[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
+  const [videoDims, setVideoDims] = useState<Record<string, { w: number; h: number }>>({})
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -83,6 +87,31 @@ export default function VideoPage() {
     VIDEO_MODELS.forEach((model) => {
       fetchSchema(model.id)
     })
+  }, [])
+
+  useEffect(() => {
+    async function loadUserAndVideos() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      setUserId(user.id)
+      const { data } = await supabase
+        .from('video_generations')
+        .select('*')
+        .order('created_at', { ascending: false })
+      if (data) {
+        setGeneratedVideos(data.map((v: any) => ({
+          id: v.id,
+          modelId: v.model_id,
+          modelName: v.model_name,
+          prompt: v.prompt || '',
+          videoUrl: v.video_url,
+          storagePath: v.storage_path,
+          refImageUrls: v.metadata?.ref_image_urls || [],
+          status: 'completed' as const
+        })))
+      }
+    }
+    loadUserAndVideos()
   }, [])
 
   const toggleModel = (modelId: string) => {
@@ -126,6 +155,53 @@ export default function VideoPage() {
 
   const addReferenceImageFromUrl = async (url: string) => {
     setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), dataUrl: url }])
+  }
+
+  const uploadStartImages = async () => {
+    if (!userId || referenceImages.length === 0) return []
+    const uploads = referenceImages.map(async (ref, idx) => {
+      if (ref.dataUrl.startsWith('http')) {
+        return { url: ref.dataUrl, key: null }
+      }
+      const res = await fetch('/api/b2/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileData: ref.dataUrl,
+          contentType: ref.file?.type || 'image/png',
+          filename: `video-ref-${idx + 1}.png`,
+          userId,
+          generationId: ref.id,
+          keyPrefix: 'video-references'
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error || !data.publicUrl) {
+        throw new Error(data.error || 'Reference upload failed')
+      }
+      return { url: data.publicUrl as string, key: data.key as string }
+    })
+    return Promise.all(uploads)
+  }
+
+  const uploadVideoToB2 = async (generationId: string, videoUrl: string) => {
+    if (!userId) throw new Error('User not found')
+    const res = await fetch('/api/b2/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageUrl: videoUrl,
+        userId,
+        generationId,
+        keyPrefix: 'videos',
+        filename: `${generationId}.mp4`
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok || data.error || !data.publicUrl) {
+      throw new Error(data.error || 'Video upload failed')
+    }
+    return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
   }
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -173,9 +249,16 @@ export default function VideoPage() {
   }
 
   const generateVideos = async () => {
-    if (!prompt.trim() || selectedModels.size === 0) return
+    if (selectedModels.size === 0 || referenceImages.length === 0) return
     setIsGenerating(true)
     const models = Array.from(selectedModels)
+
+    let refUploads: Array<{ url: string; key: string | null }> = []
+    try {
+      refUploads = await uploadStartImages()
+    } catch (error) {
+      console.error('Start image upload error:', error)
+    }
 
     const placeholders: GeneratedVideo[] = []
     for (const modelId of models) {
@@ -186,6 +269,7 @@ export default function VideoPage() {
           modelName: VIDEO_MODELS.find((m) => m.id === modelId)?.name || modelId,
           prompt,
           videoUrl: '',
+          refImageUrls: refUploads.map((r) => r.url),
           status: 'generating',
         })
       }
@@ -223,8 +307,30 @@ export default function VideoPage() {
           const result = await pollRes.json()
           if (result.status === 'succeeded') {
             const videoUrl = Array.isArray(result.output) ? result.output[0] : result.output
+            const uploaded = await uploadVideoToB2(placeholder.id, videoUrl)
+
+            const metadata = {
+              params: modelParams[placeholder.modelId] || {},
+              ref_image_urls: refUploads.map((r) => r.url),
+            }
+
+            await supabase.from('video_generations').insert({
+              id: placeholder.id,
+              user_id: userId,
+              model_id: placeholder.modelId,
+              model_name: placeholder.modelName,
+              prompt: placeholder.prompt,
+              video_url: uploaded.publicUrl,
+              storage_path: uploaded.storageKey,
+              metadata,
+            })
+
             setGeneratedVideos((prev) =>
-              prev.map((v) => (v.id === placeholder.id ? { ...v, videoUrl, status: 'completed' } : v))
+              prev.map((v) =>
+                v.id === placeholder.id
+                  ? { ...v, videoUrl: uploaded.publicUrl, storagePath: uploaded.storageKey, status: 'completed' }
+                  : v
+              )
             )
             break
           } else if (result.status === 'failed' || result.status === 'canceled') {
@@ -436,8 +542,16 @@ export default function VideoPage() {
             {generatedVideos.map((video) => (
               <div
                 key={video.id}
-                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden aspect-video"
+                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden"
+                style={{
+                  aspectRatio: videoDims[video.id]
+                    ? `${videoDims[video.id].w} / ${videoDims[video.id].h}`
+                    : '16 / 9',
+                }}
               >
+                <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                  {video.modelName}
+                </div>
                 {video.status === 'generating' ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 backdrop-blur-sm">
                     <div className="w-10 h-10 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
@@ -450,10 +564,20 @@ export default function VideoPage() {
                   </div>
                 ) : (
                   <>
-                    <video src={video.videoUrl} controls className="w-full h-full object-cover" />
-                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
-                      {video.modelName}
-                    </div>
+                    <video
+                      src={video.videoUrl}
+                      controls
+                      className="w-full h-full object-cover"
+                      onLoadedMetadata={(e) => {
+                        const el = e.currentTarget
+                        if (el.videoWidth && el.videoHeight) {
+                          setVideoDims((prev) => ({
+                            ...prev,
+                            [video.id]: { w: el.videoWidth, h: el.videoHeight },
+                          }))
+                        }
+                      }}
+                    />
                   </>
                 )}
               </div>

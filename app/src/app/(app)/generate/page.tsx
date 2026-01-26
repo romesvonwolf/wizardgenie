@@ -13,6 +13,10 @@ interface GeneratedImage {
   aspectRatio: string
   imageUrl: string
   storagePath?: string | null
+  refImageUrls?: string[]
+  refImagePaths?: string[]
+  isFavorite?: boolean
+  params?: Record<string, unknown>
   status: 'generating' | 'completed' | 'failed'
   error?: string
 }
@@ -50,6 +54,7 @@ export default function GeneratePage() {
   // UI state
   const [lightboxImage, setLightboxImage] = useState<GeneratedImage | null>(null)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
   const [aspectWarning, setAspectWarning] = useState<string | null>(null)
@@ -89,7 +94,7 @@ export default function GeneratePage() {
           .order('created_at', { ascending: false })
 
         if (generations) {
-          setGeneratedImages(generations.map((g: any) => ({
+          const loaded = generations.map((g: any) => ({
             id: g.id,
             modelKey: g.model_key,
             modelName: g.model_name,
@@ -97,8 +102,13 @@ export default function GeneratePage() {
             aspectRatio: g.aspect_ratio,
             imageUrl: g.image_url,
             storagePath: g.storage_path,
+            refImageUrls: g.metadata?.ref_image_urls || [],
+            params: g.metadata?.params || {},
+            isFavorite: g.is_favorite,
             status: 'completed' as const
-          })))
+          }))
+          setGeneratedImages(loaded)
+          setFavorites(new Set(loaded.filter((g: GeneratedImage) => g.isFavorite).map((g: GeneratedImage) => g.id)))
         }
       }
       setIsInitialized(true)
@@ -315,6 +325,30 @@ export default function GeneratePage() {
     return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
   }
 
+  const uploadReferenceImages = async (generationId: string) => {
+    if (!userId || referenceImages.length === 0) return []
+    const uploads = referenceImages.map(async (ref, idx) => {
+      const res = await fetch('/api/b2/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileData: ref.dataUrl,
+          contentType: ref.file?.type || 'image/png',
+          filename: `ref-${idx + 1}.png`,
+          userId,
+          generationId,
+          keyPrefix: 'references'
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error || !data.publicUrl) {
+        throw new Error(data.error || 'Reference upload failed')
+      }
+      return { url: data.publicUrl as string, key: data.key as string }
+    })
+    return Promise.all(uploads)
+  }
+
   const saveGeneration = async (image: GeneratedImage, imageUrl: string, storageKey?: string) => {
     if (!userId) return
     const model = IMAGE_MODELS[image.modelKey]
@@ -322,7 +356,8 @@ export default function GeneratePage() {
     const metadata = {
       params,
       refImages: referenceImages.length,
-      batchSize
+      batchSize,
+      ref_image_urls: image.refImageUrls || []
     }
 
     const { error } = await supabase.from('generations').insert({
@@ -427,11 +462,16 @@ export default function GeneratePage() {
             const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
             let finalUrl = imageUrl
             let storageKey: string | undefined
+            let refUploads: { url: string; key: string }[] = []
 
             try {
               const uploaded = await uploadToB2(placeholder, imageUrl)
               finalUrl = uploaded.publicUrl
               storageKey = uploaded.storageKey
+
+              if (referenceImages.length > 0) {
+                refUploads = await uploadReferenceImages(placeholder.id)
+              }
             } catch (err) {
               console.error('B2 upload failed:', err)
               throw new Error('Storage upload failed')
@@ -439,11 +479,11 @@ export default function GeneratePage() {
 
             setGeneratedImages(prev => prev.map(img => 
               img.id === placeholder.id 
-                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, status: 'completed' as const }
+                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, refImageUrls: refUploads.map(r => r.url), status: 'completed' as const }
                 : img
             ))
 
-            await saveGeneration(placeholder, finalUrl, storageKey)
+            await saveGeneration({ ...placeholder, refImageUrls: refUploads.map(r => r.url) }, finalUrl, storageKey)
             
             return
           } else if (result.status === 'failed' || result.status === 'canceled') {
@@ -483,16 +523,24 @@ export default function GeneratePage() {
     }
   }
 
-  const toggleFavorite = (id: string) => {
+  const toggleFavorite = async (id: string) => {
+    const isFav = favorites.has(id)
     setFavorites(prev => {
-      const newFavorites = new Set(prev)
-      if (newFavorites.has(id)) {
-        newFavorites.delete(id)
+      const next = new Set(prev)
+      if (isFav) {
+        next.delete(id)
       } else {
-        newFavorites.add(id)
+        next.add(id)
       }
-      return newFavorites
+      return next
     })
+    setGeneratedImages(prev => prev.map(img => img.id === id ? { ...img, isFavorite: !isFav } : img))
+
+    try {
+      await supabase.from('generations').update({ is_favorite: !isFav }).eq('id', id)
+    } catch (error) {
+      console.error('Favorite update error:', error)
+    }
   }
 
   const deleteImage = async (id: string) => {
@@ -531,10 +579,26 @@ export default function GeneratePage() {
     }
   }
 
-  const reuseImage = (image: GeneratedImage) => {
+  const reuseImage = async (image: GeneratedImage) => {
     setPrompt(image.prompt)
     setSelectedAspect(image.aspectRatio)
     setSelectedModels(new Set([image.modelKey]))
+    if (image.params) {
+      const params = image.params as Record<string, unknown>
+      setModelParams((prev) => ({ ...prev, [image.modelKey]: params }))
+    }
+    if (image.refImageUrls && image.refImageUrls.length > 0) {
+      setReferenceImages([])
+      for (const url of image.refImageUrls) {
+        try {
+          await addReferenceImageFromUrl(url)
+        } catch (err) {
+          console.error('Reuse ref error:', err)
+        }
+      }
+    } else {
+      setReferenceImages([])
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 

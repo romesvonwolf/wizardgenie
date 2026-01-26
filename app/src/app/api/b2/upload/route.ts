@@ -12,11 +12,21 @@ function getPublicUrl(key: string) {
   return `https://${B2_BUCKET_NAME}.s3.${B2_REGION}.backblazeb2.com/${key}`
 }
 
+function getExtension(contentType: string, fallback: string) {
+  if (contentType.includes('jpeg')) return 'jpg'
+  if (contentType.includes('png')) return 'png'
+  if (contentType.includes('webp')) return 'webp'
+  if (contentType.includes('gif')) return 'gif'
+  if (contentType.includes('mp4')) return 'mp4'
+  if (contentType.includes('quicktime')) return 'mov'
+  return fallback
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const { imageUrl, userId, generationId, modelKey } = await request.json()
+    const { imageUrl, fileData, contentType, filename, userId, generationId, keyPrefix } = await request.json()
 
-    if (!imageUrl || !userId || !generationId || !modelKey) {
+    if ((!imageUrl && !fileData) || !userId || !generationId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
@@ -24,17 +34,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Backblaze B2 is not configured' }, { status: 500 })
     }
 
-    const response = await fetch(imageUrl)
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Failed to download source image' }, { status: 400 })
+    let body: Buffer
+    let detectedContentType = contentType || 'application/octet-stream'
+
+    if (fileData) {
+      const base64Data = fileData.split(',')[1] || fileData
+      body = Buffer.from(base64Data, 'base64')
+      if (!contentType && fileData.startsWith('data:')) {
+        detectedContentType = fileData.split(';')[0].replace('data:', '') || detectedContentType
+      }
+    } else {
+      const response = await fetch(imageUrl)
+      if (!response.ok) {
+        return NextResponse.json({ error: 'Failed to download source image' }, { status: 400 })
+      }
+      detectedContentType = response.headers.get('content-type') || detectedContentType
+      const arrayBuffer = await response.arrayBuffer()
+      body = Buffer.from(arrayBuffer)
     }
 
-    const contentType = response.headers.get('content-type') || 'image/png'
-    const arrayBuffer = await response.arrayBuffer()
-    const body = Buffer.from(arrayBuffer)
-
-    const extension = contentType.includes('jpeg') ? 'jpg' : contentType.includes('webp') ? 'webp' : 'png'
-    const key = `generations/${userId}/${generationId}.${extension}`
+    const extension = getExtension(detectedContentType, 'bin')
+    const prefix = keyPrefix || 'generations'
+    const safeName = filename ? filename.replace(/[^a-zA-Z0-9._-]/g, '-') : `${generationId}.${extension}`
+    const key = `${prefix}/${userId}/${safeName}`
 
     const client = new S3Client({
       region: B2_REGION,
@@ -51,7 +73,7 @@ export async function POST(request: NextRequest) {
         Bucket: B2_BUCKET_NAME,
         Key: key,
         Body: body,
-        ContentType: contentType,
+        ContentType: detectedContentType,
         ACL: 'public-read',
       })
     )
