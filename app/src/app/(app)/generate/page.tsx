@@ -126,7 +126,7 @@ export default function GeneratePage() {
           const pending = loaded.filter((g: GeneratedImage) => g.status === 'generating' && g.pollUrl)
           if (pending.length > 0) {
             setIsGenerating(true)
-            pending.forEach((generation) => {
+            pending.forEach((generation: GeneratedImage) => {
               setActiveGenerations((prev) => prev + 1)
               startPolling(generation, generation.pollUrl!, generation.predictionId).finally(() => {
                 setActiveGenerations((prev) => {
