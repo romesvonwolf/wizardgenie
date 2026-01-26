@@ -4,9 +4,10 @@ import { NextRequest, NextResponse } from 'next/server'
 // POST - Add an item to a collection
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     
@@ -29,7 +30,7 @@ export async function POST(
     const { data: collection, error: collError } = await supabase
       .from('collections')
       .select('id')
-      .eq('id', params.id)
+      .eq('id', id)
       .eq('user_id', user.id)
       .single()
 
@@ -41,12 +42,12 @@ export async function POST(
     const { count } = await supabase
       .from('collection_items')
       .select('*', { count: 'exact', head: true })
-      .eq('collection_id', params.id)
+      .eq('collection_id', id)
 
     const { data, error } = await supabase
       .from('collection_items')
       .insert({
-        collection_id: params.id,
+        collection_id: id,
         generation_id,
         generation_type,
         sort_order: (count || 0) + 1,
@@ -72,9 +73,10 @@ export async function POST(
 // DELETE - Remove an item from a collection
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     
@@ -93,7 +95,7 @@ export async function DELETE(
     const { data: collection, error: collError } = await supabase
       .from('collections')
       .select('id')
-      .eq('id', params.id)
+      .eq('id', id)
       .eq('user_id', user.id)
       .single()
 
@@ -105,7 +107,7 @@ export async function DELETE(
       .from('collection_items')
       .delete()
       .eq('id', itemId)
-      .eq('collection_id', params.id)
+      .eq('collection_id', id)
 
     if (error) throw error
 
@@ -119,9 +121,10 @@ export async function DELETE(
 // PATCH - Update item sort order
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     
@@ -140,7 +143,7 @@ export async function PATCH(
     const { data: collection, error: collError } = await supabase
       .from('collections')
       .select('id')
-      .eq('id', params.id)
+      .eq('id', id)
       .eq('user_id', user.id)
       .single()
 
@@ -154,7 +157,7 @@ export async function PATCH(
         .from('collection_items')
         .update({ sort_order: item.sort_order })
         .eq('id', item.id)
-        .eq('collection_id', params.id)
+        .eq('collection_id', id)
     )
 
     await Promise.all(updates)
