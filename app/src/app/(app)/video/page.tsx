@@ -32,10 +32,13 @@ interface GeneratedVideo {
   videoUrl: string
   storagePath?: string | null
   refImageUrls?: string[]
+  refImagePaths?: string[]
   isFavorite?: boolean
   params?: Record<string, unknown>
   status: 'generating' | 'completed' | 'failed'
   error?: string
+  pollUrl?: string | null
+  predictionId?: string | null
 }
 
 interface ReferenceImage {
@@ -75,6 +78,7 @@ export default function VideoPage() {
   const [isLoadingCollection, setIsLoadingCollection] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const pollingIdsRef = useRef<Set<string>>(new Set())
 
   // Helper: Get parameter description/tooltip
   const getParamTooltip = (key: string): string | null => {
@@ -153,15 +157,27 @@ export default function VideoPage() {
           modelId: v.model_id,
           modelName: v.model_name,
           prompt: v.prompt || '',
-          videoUrl: v.video_url,
+          videoUrl: v.video_url || '',
           storagePath: v.storage_path,
           refImageUrls: v.metadata?.ref_image_urls || [],
+          refImagePaths: v.metadata?.ref_image_paths || [],
           isFavorite: v.is_favorite,
           params: v.metadata?.params || {},
-          status: 'completed' as const,
+          status: (v.status || 'completed') as GeneratedVideo['status'],
+          error: v.error || undefined,
+          pollUrl: v.poll_url || null,
+          predictionId: v.prediction_id || null,
         }))
         setGeneratedVideos(loaded)
         setFavorites(new Set(loaded.filter((v: GeneratedVideo) => v.isFavorite).map((v: GeneratedVideo) => v.id)))
+
+        const pending = loaded.filter((v: GeneratedVideo) => v.status === 'generating' && v.pollUrl)
+        if (pending.length > 0) {
+          setIsGenerating(true)
+          pending.forEach((generation) => {
+            startVideoPolling(generation, generation.pollUrl!, generation.predictionId)
+          })
+        }
       }
 
       setIsInitialized(true)
@@ -341,6 +357,123 @@ export default function VideoPage() {
     return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
   }
 
+  const upsertVideoGeneration = async (
+    video: GeneratedVideo,
+    {
+      videoUrl,
+      storageKey,
+      status,
+      error,
+      pollUrl,
+      predictionId,
+      refImageUrls,
+      refImagePaths,
+    }: {
+      videoUrl?: string
+      storageKey?: string | null
+      status?: GeneratedVideo['status']
+      error?: string | null
+      pollUrl?: string | null
+      predictionId?: string | null
+      refImageUrls?: string[]
+      refImagePaths?: string[]
+    } = {}
+  ) => {
+    if (!userId) return
+    const finalRefUrls = refImageUrls ?? video.refImageUrls ?? []
+    const finalRefPaths = refImagePaths ?? video.refImagePaths ?? []
+    const finalVideoUrl = videoUrl ?? video.videoUrl ?? ''
+
+    const metadata = {
+      params: video.params || {},
+      ref_image_urls: finalRefUrls,
+      ref_image_paths: finalRefPaths,
+    }
+
+    const { error: upsertError } = await supabase.from('video_generations').upsert(
+      {
+        id: video.id,
+        user_id: userId,
+        model_id: video.modelId,
+        model_name: video.modelName,
+        prompt: video.prompt || '',
+        video_url: finalVideoUrl || null,
+        storage_path: storageKey ?? video.storagePath ?? null,
+        metadata,
+        status: status ?? video.status ?? 'completed',
+        error: error ?? video.error ?? null,
+        poll_url: pollUrl ?? video.pollUrl ?? null,
+        prediction_id: predictionId ?? video.predictionId ?? null,
+      },
+      { onConflict: 'id' }
+    )
+
+    if (upsertError) {
+      console.error('Save video generation error:', upsertError)
+    }
+  }
+
+  const startVideoPolling = async (video: GeneratedVideo, pollUrl: string, predictionId?: string | null) => {
+    if (pollingIdsRef.current.has(video.id)) return
+    pollingIdsRef.current.add(video.id)
+    setIsGenerating(true)
+
+    let attempts = 0
+    const maxAttempts = 120
+
+    try {
+      while (attempts < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1000))
+        const pollRes = await fetch('/api/replicate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'poll', pollUrl }),
+        })
+        const result = await pollRes.json()
+        if (result.status === 'succeeded') {
+          const videoUrl = Array.isArray(result.output) ? result.output[0] : result.output
+          const uploaded = await uploadVideoToB2(video.id, videoUrl)
+
+          setGeneratedVideos((prev) =>
+            prev.map((v) =>
+              v.id === video.id
+                ? { ...v, videoUrl: uploaded.publicUrl, storagePath: uploaded.storageKey, status: 'completed' }
+                : v
+            )
+          )
+
+          await upsertVideoGeneration(video, {
+            videoUrl: uploaded.publicUrl,
+            storageKey: uploaded.storageKey,
+            status: 'completed',
+          })
+          return
+        } else if (result.status === 'failed' || result.status === 'canceled') {
+          throw new Error(result.error || 'Generation failed')
+        }
+        attempts++
+      }
+
+      throw new Error('Generation timed out')
+    } catch (err) {
+      const message = (err as Error).message
+      setGeneratedVideos((prev) =>
+        prev.map((v) => (v.id === video.id ? { ...v, status: 'failed', error: message } : v))
+      )
+      await upsertVideoGeneration(video, {
+        status: 'failed',
+        error: message,
+        pollUrl,
+        predictionId,
+      })
+    } finally {
+      pollingIdsRef.current.delete(video.id)
+      if (pollingIdsRef.current.size === 0) {
+        setIsGenerating(false)
+      }
+    }
+  }
+
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -461,6 +594,9 @@ export default function VideoPage() {
       console.error('Start image upload error:', error)
     }
 
+    const refUrls = refUploads.map((r) => r.url)
+    const refPaths = refUploads.map((r) => r.key).filter((key): key is string => Boolean(key))
+
     const placeholders: GeneratedVideo[] = []
     for (const modelId of models) {
       for (let i = 0; i < batchSize; i++) {
@@ -470,7 +606,9 @@ export default function VideoPage() {
           modelName: VIDEO_MODELS.find((m) => m.id === modelId)?.name || modelId,
           prompt,
           videoUrl: '',
-          refImageUrls: refUploads.map((r) => r.url),
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+          params: modelParams[modelId] || {},
           status: 'generating',
         })
       }
@@ -497,52 +635,39 @@ export default function VideoPage() {
         }
 
         const pollUrl = prediction.urls?.get
-        let attempts = 0
-        while (attempts < 120) {
-          await new Promise((r) => setTimeout(r, 1000))
-          const pollRes = await fetch('/api/replicate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'poll', pollUrl }),
-          })
-          const result = await pollRes.json()
-          if (result.status === 'succeeded') {
-            const videoUrl = Array.isArray(result.output) ? result.output[0] : result.output
-            const uploaded = await uploadVideoToB2(placeholder.id, videoUrl)
+        if (!pollUrl) throw new Error('No poll URL returned')
 
-            const metadata = {
-              params: modelParams[placeholder.modelId] || {},
-              ref_image_urls: refUploads.map((r) => r.url),
-            }
-
-            await supabase.from('video_generations').insert({
-              id: placeholder.id,
-              user_id: userId,
-              model_id: placeholder.modelId,
-              model_name: placeholder.modelName,
-              prompt: placeholder.prompt,
-              video_url: uploaded.publicUrl,
-              storage_path: uploaded.storageKey,
-              metadata,
-            })
-
-            setGeneratedVideos((prev) =>
-              prev.map((v) =>
-                v.id === placeholder.id
-                  ? { ...v, videoUrl: uploaded.publicUrl, storagePath: uploaded.storageKey, status: 'completed' }
-                  : v
-              )
-            )
-            break
-          } else if (result.status === 'failed' || result.status === 'canceled') {
-            throw new Error(result.error || 'Generation failed')
-          }
-          attempts++
+        const trackedVideo: GeneratedVideo = {
+          ...placeholder,
+          pollUrl,
+          predictionId: prediction.id,
         }
+
+        setGeneratedVideos((prev) =>
+          prev.map((v) =>
+            v.id === placeholder.id ? { ...v, pollUrl, predictionId: prediction.id } : v
+          )
+        )
+
+        await upsertVideoGeneration(trackedVideo, {
+          status: 'generating',
+          pollUrl,
+          predictionId: prediction.id,
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+        })
+
+        await startVideoPolling(trackedVideo, pollUrl, prediction.id)
       } catch (error) {
         setGeneratedVideos((prev) =>
           prev.map((v) => (v.id === placeholder.id ? { ...v, status: 'failed', error: (error as Error).message } : v))
         )
+        await upsertVideoGeneration(placeholder, {
+          status: 'failed',
+          error: (error as Error).message,
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+        })
       }
     }
 
@@ -1134,7 +1259,6 @@ export default function VideoPage() {
               )}
             </div>
           </div>
-        )
       )}
     </div>
   )

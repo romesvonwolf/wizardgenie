@@ -20,6 +20,8 @@ interface GeneratedImage {
   params?: Record<string, unknown>
   status: 'generating' | 'completed' | 'failed'
   error?: string
+  pollUrl?: string | null
+  predictionId?: string | null
 }
 
 interface ReferenceImage {
@@ -68,6 +70,7 @@ export default function GeneratePage() {
   const [gridColumns, setGridColumns] = useState(4)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const pollingIdsRef = useRef<Set<string>>(new Set())
 
   // 1. Fetch profile and preferences on mount
   useEffect(() => {
@@ -106,16 +109,34 @@ export default function GeneratePage() {
             modelName: g.model_name,
             prompt: g.prompt,
             aspectRatio: g.aspect_ratio,
-            imageUrl: g.image_url,
+            imageUrl: g.image_url || '',
             storagePath: g.storage_path,
             refImageUrls: g.metadata?.ref_image_urls || [],
             refImagePaths: g.metadata?.ref_image_paths || [],
             params: g.metadata?.params || {},
             isFavorite: g.is_favorite,
-            status: 'completed' as const
+            status: (g.status || 'completed') as GeneratedImage['status'],
+            error: g.error || undefined,
+            pollUrl: g.poll_url || null,
+            predictionId: g.prediction_id || null,
           }))
           setGeneratedImages(loaded)
           setFavorites(new Set(loaded.filter((g: GeneratedImage) => g.isFavorite).map((g: GeneratedImage) => g.id)))
+
+          const pending = loaded.filter((g: GeneratedImage) => g.status === 'generating' && g.pollUrl)
+          if (pending.length > 0) {
+            setIsGenerating(true)
+            pending.forEach((generation) => {
+              setActiveGenerations((prev) => prev + 1)
+              startPolling(generation, generation.pollUrl!, generation.predictionId).finally(() => {
+                setActiveGenerations((prev) => {
+                  const next = Math.max(0, prev - 1)
+                  if (next === 0) setIsGenerating(false)
+                  return next
+                })
+              })
+            })
+          }
         }
       }
       setIsInitialized(true)
@@ -396,33 +417,135 @@ export default function GeneratePage() {
     return Promise.all(uploads)
   }
 
-  const saveGeneration = async (image: GeneratedImage, imageUrl: string, storageKey?: string) => {
+  const upsertGeneration = async (
+    image: GeneratedImage,
+    {
+      imageUrl,
+      storageKey,
+      status,
+      error,
+      pollUrl,
+      predictionId,
+      refImageUrls,
+      refImagePaths,
+    }: {
+      imageUrl?: string
+      storageKey?: string | null
+      status?: GeneratedImage['status']
+      error?: string | null
+      pollUrl?: string | null
+      predictionId?: string | null
+      refImageUrls?: string[]
+      refImagePaths?: string[]
+    } = {}
+  ) => {
     if (!userId) return
     const model = IMAGE_MODELS[image.modelKey]
-    const params = modelParams[image.modelKey] || {}
+    const params = image.params ?? modelParams[image.modelKey] ?? {}
+    const finalRefUrls = refImageUrls ?? image.refImageUrls ?? []
+    const finalRefPaths = refImagePaths ?? image.refImagePaths ?? []
+    const finalImageUrl = imageUrl ?? image.imageUrl ?? ''
+
     const metadata = {
       params,
-      refImages: referenceImages.length,
+      refImages: finalRefUrls.length,
       batchSize,
-      ref_image_urls: image.refImageUrls || [],
-      ref_image_paths: image.refImagePaths || []
+      ref_image_urls: finalRefUrls,
+      ref_image_paths: finalRefPaths,
     }
 
-    const { error } = await supabase.from('generations').insert({
-      id: image.id,
-      user_id: userId,
-      model_key: image.modelKey,
-      model_name: image.modelName,
-      prompt: image.prompt,
-      aspect_ratio: image.aspectRatio,
-      image_url: imageUrl,
-      storage_path: storageKey ?? null,
-      cost: model?.cost ?? 0,
-      metadata
-    })
+    const { error: upsertError } = await supabase.from('generations').upsert(
+      {
+        id: image.id,
+        user_id: userId,
+        model_key: image.modelKey,
+        model_name: image.modelName,
+        prompt: image.prompt,
+        aspect_ratio: image.aspectRatio,
+        image_url: finalImageUrl || null,
+        storage_path: storageKey ?? image.storagePath ?? null,
+        cost: model?.cost ?? 0,
+        metadata,
+        status: status ?? image.status ?? 'completed',
+        error: error ?? image.error ?? null,
+        poll_url: pollUrl ?? image.pollUrl ?? null,
+        prediction_id: predictionId ?? image.predictionId ?? null,
+      },
+      { onConflict: 'id' }
+    )
 
-    if (error) {
-      console.error('Save generation error:', error)
+    if (upsertError) {
+      console.error('Save generation error:', upsertError)
+    }
+  }
+
+  const startPolling = async (image: GeneratedImage, pollUrl: string, predictionId?: string | null) => {
+    if (pollingIdsRef.current.has(image.id)) return
+    pollingIdsRef.current.add(image.id)
+
+    let attempts = 0
+    const maxAttempts = 120
+
+    try {
+      while (attempts < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1000))
+
+        const pollRes = await fetch('/api/replicate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'poll',
+            pollUrl,
+          }),
+        })
+
+        const result = await pollRes.json()
+
+        if (result.status === 'succeeded') {
+          const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
+          const uploaded = await uploadToB2(image, imageUrl)
+
+          setGeneratedImages((prev) =>
+            prev.map((img) =>
+              img.id === image.id
+                ? {
+                    ...img,
+                    imageUrl: uploaded.publicUrl,
+                    storagePath: uploaded.storageKey,
+                    status: 'completed' as const,
+                  }
+                : img
+            )
+          )
+
+          await upsertGeneration(image, {
+            imageUrl: uploaded.publicUrl,
+            storageKey: uploaded.storageKey,
+            status: 'completed',
+          })
+          return
+        } else if (result.status === 'failed' || result.status === 'canceled') {
+          throw new Error(result.error || 'Generation failed')
+        }
+
+        attempts++
+      }
+
+      throw new Error('Generation timed out')
+    } catch (err) {
+      const message = (err as Error).message
+      console.error('Generation error:', err)
+      setGeneratedImages((prev) =>
+        prev.map((img) => (img.id === image.id ? { ...img, status: 'failed' as const, error: message } : img))
+      )
+      await upsertGeneration(image, {
+        status: 'failed',
+        error: message,
+        pollUrl,
+        predictionId,
+      })
+    } finally {
+      pollingIdsRef.current.delete(image.id)
     }
   }
 
@@ -443,7 +566,8 @@ export default function GeneratePage() {
           prompt,
           aspectRatio: selectedAspect,
           imageUrl: '',
-          status: 'generating'
+          status: 'generating',
+          params: modelParams[modelKey] || {},
         }
         placeholders.push(placeholder)
       }
@@ -456,9 +580,11 @@ export default function GeneratePage() {
     let completed = 0
     
     const processGeneration = async (placeholder: GeneratedImage) => {
+      let refUrls: string[] = []
+      let refPaths: string[] = []
       try {
         const model = IMAGE_MODELS[placeholder.modelKey]
-        const params = modelParams[placeholder.modelKey] || {}
+        const params = placeholder.params || {}
         const payload = model.buildPayload(placeholder.prompt, placeholder.aspectRatio, params)
         
         if (referenceImages.length > 0 && model.refImages) {
@@ -468,6 +594,12 @@ export default function GeneratePage() {
           } else {
             (payload as Record<string, unknown>)[model.refImages.param] = refData
           }
+        }
+
+        if (referenceImages.length > 0) {
+          const refUploads = await uploadReferenceImages(placeholder.id)
+          refUrls = refUploads.map((r) => r.url)
+          refPaths = refUploads.map((r) => r.key)
         }
         
         const createRes = await fetch('/api/replicate', {
@@ -488,63 +620,32 @@ export default function GeneratePage() {
         
         const pollUrl = prediction.urls?.get
         if (!pollUrl) throw new Error('No poll URL returned')
-        
-        let attempts = 0
-        const maxAttempts = 120
-        
-        while (attempts < maxAttempts) {
-          await new Promise(r => setTimeout(r, 1000))
-          
-          const pollRes = await fetch('/api/replicate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'poll',
-              pollUrl
-            })
-          })
-          
-          const result = await pollRes.json()
-          
-          if (result.status === 'succeeded') {
-            const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
-            let finalUrl = imageUrl
-            let storageKey: string | undefined
-            let refUploads: { url: string; key: string }[] = []
 
-            try {
-              const uploaded = await uploadToB2(placeholder, imageUrl)
-              finalUrl = uploaded.publicUrl
-              storageKey = uploaded.storageKey
-
-              if (referenceImages.length > 0) {
-                refUploads = await uploadReferenceImages(placeholder.id)
-              }
-            } catch (err) {
-              console.error('B2 upload failed:', err)
-              throw new Error('Storage upload failed')
-            }
-
-            const refUrls = refUploads.map(r => r.url)
-            const refPaths = refUploads.map(r => r.key)
-
-            setGeneratedImages(prev => prev.map(img => 
-              img.id === placeholder.id 
-                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, refImageUrls: refUrls, refImagePaths: refPaths, status: 'completed' as const }
-                : img
-            ))
-
-            await saveGeneration({ ...placeholder, refImageUrls: refUrls, refImagePaths: refPaths }, finalUrl, storageKey)
-            
-            return
-          } else if (result.status === 'failed' || result.status === 'canceled') {
-            throw new Error(result.error || 'Generation failed')
-          }
-          
-          attempts++
+        const trackedImage: GeneratedImage = {
+          ...placeholder,
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+          pollUrl,
+          predictionId: prediction.id,
         }
-        
-        throw new Error('Generation timed out')
+
+        setGeneratedImages((prev) =>
+          prev.map((img) =>
+            img.id === placeholder.id
+              ? { ...img, refImageUrls: refUrls, refImagePaths: refPaths, pollUrl, predictionId: prediction.id }
+              : img
+          )
+        )
+
+        await upsertGeneration(trackedImage, {
+          status: 'generating',
+          pollUrl,
+          predictionId: prediction.id,
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+        })
+
+        await startPolling(trackedImage, pollUrl, prediction.id)
         
       } catch (error) {
         console.error('Generation error:', error)
@@ -553,6 +654,15 @@ export default function GeneratePage() {
             ? { ...img, status: 'failed' as const, error: (error as Error).message }
             : img
         ))
+        await upsertGeneration(
+          { ...placeholder, refImageUrls: refUrls, refImagePaths: refPaths },
+          {
+            status: 'failed',
+            error: (error as Error).message,
+            refImageUrls: refUrls,
+            refImagePaths: refPaths,
+          }
+        )
       } finally {
         completed++
         setActiveGenerations(prev => Math.max(0, prev - 1))
@@ -1398,7 +1508,6 @@ export default function GeneratePage() {
               )}
             </div>
           </div>
-        )
       )}
     </div>
   )
