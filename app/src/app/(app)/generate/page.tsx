@@ -749,7 +749,10 @@ export default function GeneratePage() {
 
   const downloadImage = async (image: GeneratedImage) => {
     try {
-      const response = await fetch(image.imageUrl)
+      if (!image.imageUrl) return
+      const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(image.imageUrl)}`
+      const response = await fetch(proxyUrl)
+      if (!response.ok) throw new Error('Failed to download image')
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')

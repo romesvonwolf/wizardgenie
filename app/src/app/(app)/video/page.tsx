@@ -935,10 +935,10 @@ export default function VideoPage() {
                     />
                     
                     {/* Action buttons overlay */}
-                    <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-10">
+                    <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-10 pointer-events-none">
                       <button
                         onClick={() => reuseVideo(video)}
-                        className="w-9 h-9 rounded-full bg-black/60 backdrop-blur border border-white/10 flex items-center justify-center hover:bg-[#8fb4ff] hover:border-[#8fb4ff] hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                        className="w-9 h-9 rounded-full bg-black/60 backdrop-blur border border-white/10 flex items-center justify-center hover:bg-[#8fb4ff] hover:border-[#8fb4ff] hover:scale-110 active:scale-95 transition-all cursor-pointer pointer-events-auto"
                         title="Reuse"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -948,7 +948,7 @@ export default function VideoPage() {
                       </button>
                       <button
                         onClick={() => toggleFavorite(video.id)}
-                        className={`w-9 h-9 rounded-full backdrop-blur border flex items-center justify-center hover:scale-110 active:scale-95 transition-all cursor-pointer ${
+                        className={`w-9 h-9 rounded-full backdrop-blur border flex items-center justify-center hover:scale-110 active:scale-95 transition-all cursor-pointer pointer-events-auto ${
                           favorites.has(video.id)
                             ? 'bg-[#8fb4ff] border-[#8fb4ff] text-black'
                             : 'bg-black/60 border-white/10 hover:bg-[#8fb4ff] hover:border-[#8fb4ff]'
@@ -1239,10 +1239,10 @@ export default function VideoPage() {
                             }}
                           />
 
-                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2">
+                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 pointer-events-none">
                             <button
                               onClick={() => removeFromCollection(video.id)}
-                              className="rounded-full bg-black/60 backdrop-blur-xl border border-white/10 p-2 text-white hover:bg-red-500/60 transition-all cursor-pointer"
+                              className="rounded-full bg-black/60 backdrop-blur-xl border border-white/10 p-2 text-white hover:bg-red-500/60 transition-all cursor-pointer pointer-events-auto"
                               title="Remove from collection"
                             >
                               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
