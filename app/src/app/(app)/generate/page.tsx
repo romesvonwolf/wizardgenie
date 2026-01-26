@@ -56,6 +56,9 @@ export default function GeneratePage() {
   const [lightboxImage, setLightboxImage] = useState<GeneratedImage | null>(null)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
+  const [itemsInCollections, setItemsInCollections] = useState<Set<string>>(new Set())
+  const [openCollectionId, setOpenCollectionId] = useState<string | null>(null)
+  const [openCollectionName, setOpenCollectionName] = useState<string>('')
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
   const [aspectWarning, setAspectWarning] = useState<string | null>(null)
@@ -1013,12 +1016,18 @@ export default function GeneratePage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {(showFavoritesOnly ? generatedImages.filter(img => img.isFavorite) : generatedImages).map(image => (
+            {(showFavoritesOnly 
+              ? generatedImages.filter(img => img.isFavorite && !itemsInCollections.has(img.id)) 
+              : generatedImages
+            ).map(image => (
               <div
                 key={image.id}
-                draggable={image.status === 'completed'}
+                draggable={image.status === 'completed' && showFavoritesOnly}
                 onDragStart={(e) => {
-                  if (image.status === 'completed') {
+                  if (image.status === 'completed' && showFavoritesOnly) {
+                    e.dataTransfer.setData('application/x-wizardgenie-item', JSON.stringify(image))
+                    e.dataTransfer.effectAllowed = 'move'
+                  } else if (image.status === 'completed') {
                     e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
                     e.dataTransfer.setData('text/plain', image.imageUrl)
                     e.dataTransfer.effectAllowed = 'copy'
@@ -1147,8 +1156,10 @@ export default function GeneratePage() {
           {/* Collections Manager - only show when viewing favorites */}
           {showFavoritesOnly && (
             <CollectionsManager
-              onAddToCollection={async (collectionId, generationId, type) => {
-                // This will be used later for drag & drop
+              onItemsInCollectionsChange={setItemsInCollections}
+              onCollectionClick={(id, name) => {
+                setOpenCollectionId(id)
+                setOpenCollectionName(name)
               }}
               generationType="image"
             />
@@ -1253,6 +1264,133 @@ export default function GeneratePage() {
                   )}
                 </div>
               ))}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Collection Viewer Modal */}
+      {openCollectionId && (() => {
+        const [collectionItems, setCollectionItems] = useState<GeneratedImage[]>([])
+        const [isLoading, setIsLoading] = useState(true)
+
+        useEffect(() => {
+          const loadCollection = async () => {
+            try {
+              const res = await fetch(`/api/collections/${openCollectionId}`)
+              const data = await res.json()
+              if (data.collection) {
+                const itemIds = data.collection.collection_items
+                  .filter((item: any) => item.generation_type === 'image')
+                  .map((item: any) => item.generation_id)
+                const items = generatedImages.filter(img => itemIds.includes(img.id))
+                setCollectionItems(items)
+              }
+            } catch (error) {
+              console.error('Failed to load collection:', error)
+            }
+            setIsLoading(false)
+          }
+          loadCollection()
+        }, [openCollectionId])
+
+        const removeFromCollection = async (itemId: string) => {
+          try {
+            // Find the collection_item id
+            const res = await fetch(`/api/collections/${openCollectionId}`)
+            const data = await res.json()
+            const collectionItem = data.collection.collection_items.find(
+              (ci: any) => ci.generation_id === itemId && ci.generation_type === 'image'
+            )
+            
+            if (collectionItem) {
+              await fetch(`/api/collections/${openCollectionId}/items?itemId=${collectionItem.id}`, {
+                method: 'DELETE',
+              })
+              setCollectionItems(prev => prev.filter(img => img.id !== itemId))
+              // Force refresh of collections manager
+              window.dispatchEvent(new CustomEvent('collection-updated'))
+            }
+          } catch (error) {
+            console.error('Failed to remove from collection:', error)
+          }
+        }
+
+        return (
+          <div className="fixed inset-0 z-[3500] bg-black/90 backdrop-blur-sm" onClick={() => setOpenCollectionId(null)}>
+            <div
+              className="absolute inset-8 bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-8 overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
+                <h2 className="text-2xl font-bold text-white">{openCollectionName}</h2>
+                <button
+                  onClick={() => setOpenCollectionId(null)}
+                  className="text-[#555] hover:text-white transition-colors cursor-pointer"
+                >
+                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+
+              {/* Content */}
+              {isLoading ? (
+                <div className="flex items-center justify-center py-20">
+                  <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+                </div>
+              ) : collectionItems.length === 0 ? (
+                <div className="text-center py-20 text-[#555]">
+                  <p>No items in this collection yet.</p>
+                  <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
+                </div>
+              ) : (
+                <div
+                  className="grid gap-6"
+                  style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+                >
+                  {collectionItems.map(image => (
+                    <div
+                      key={image.id}
+                      className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
+                      style={{ aspectRatio: image.aspectRatio.replace(':', '/') }}
+                    >
+                      <a href={image.imageUrl} target="_blank" rel="noopener noreferrer" className="block w-full h-full">
+                        <img
+                          src={image.imageUrl}
+                          alt={image.prompt}
+                          className="w-full h-full object-cover"
+                          draggable={false}
+                        />
+                      </a>
+                      
+                      {/* Model badge */}
+                      <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                        {image.modelName}
+                      </div>
+
+                      {/* Action buttons */}
+                      <div
+                        className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2"
+                      >
+                        <button
+                          onClick={() => removeFromCollection(image.id)}
+                          className="rounded-full bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer"
+                          style={{ width: iconButtonSize, height: iconButtonSize }}
+                          title="Remove from collection"
+                        >
+                          <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )

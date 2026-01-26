@@ -18,21 +18,41 @@ interface Collection {
 }
 
 interface CollectionsManagerProps {
-  onAddToCollection: (collectionId: string, generationId: string, type: 'image' | 'video') => Promise<void>
+  onItemsInCollectionsChange: (itemIds: Set<string>) => void
+  onCollectionClick: (collectionId: string, collectionName: string) => void
   generationType: 'image' | 'video'
 }
 
-export default function CollectionsManager({ onAddToCollection, generationType }: CollectionsManagerProps) {
+export default function CollectionsManager({ onItemsInCollectionsChange, onCollectionClick, generationType }: CollectionsManagerProps) {
   const supabase = createClient()
   const [collections, setCollections] = useState<Collection[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [newCollectionName, setNewCollectionName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
 
   useEffect(() => {
     loadCollections()
+    
+    // Listen for collection updates
+    const handleUpdate = () => loadCollections()
+    window.addEventListener('collection-updated', handleUpdate)
+    return () => window.removeEventListener('collection-updated', handleUpdate)
   }, [])
+
+  useEffect(() => {
+    // Notify parent of which items are in collections
+    const itemsInCollections = new Set<string>()
+    collections.forEach(c => {
+      c.collection_items?.forEach(item => {
+        if (item.generation_type === generationType) {
+          itemsInCollections.add(item.generation_id)
+        }
+      })
+    })
+    onItemsInCollectionsChange(itemsInCollections)
+  }, [collections, generationType, onItemsInCollectionsChange])
 
   const loadCollections = async () => {
     try {
@@ -57,7 +77,7 @@ export default function CollectionsManager({ onAddToCollection, generationType }
       })
       const data = await res.json()
       if (data.collection) {
-        setCollections([data.collection, ...collections])
+        setCollections([...collections, data.collection])
         setNewCollectionName('')
         setShowCreateModal(false)
       }
@@ -94,6 +114,45 @@ export default function CollectionsManager({ onAddToCollection, generationType }
     }
   }
 
+  const handleDrop = async (e: React.DragEvent, collectionId: string) => {
+    e.preventDefault()
+    setDragOverId(null)
+
+    const itemData = e.dataTransfer.getData('application/x-wizardgenie-item')
+    if (!itemData) return
+
+    try {
+      const item = JSON.parse(itemData)
+      
+      // Add to collection
+      const res = await fetch(`/api/collections/${collectionId}/items`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generation_id: item.id,
+          generation_type: generationType,
+        }),
+      })
+
+      if (res.ok) {
+        // Reload collections to get updated counts
+        loadCollections()
+        window.dispatchEvent(new CustomEvent('collection-updated'))
+      }
+    } catch (error) {
+      console.error('Failed to add item to collection:', error)
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent, collectionId: string) => {
+    e.preventDefault()
+    setDragOverId(collectionId)
+  }
+
+  const handleDragLeave = () => {
+    setDragOverId(null)
+  }
+
   return (
     <div className="space-y-4 mt-8 border-t border-[#1a1a1a] pt-6">
       <div className="flex items-center justify-between">
@@ -108,70 +167,90 @@ export default function CollectionsManager({ onAddToCollection, generationType }
 
       {collections.length === 0 && (
         <p className="text-[11px] text-[#555] text-center py-8">
-          Create folders to organize your favorites
+          Create folders to organize your favorites.<br/>Drag favorites into folders to organize them.
         </p>
       )}
 
-      <div className="space-y-2">
+      {/* Grid of folder cards */}
+      <div className="grid grid-cols-4 gap-4">
         {collections.map((collection) => (
           <div
             key={collection.id}
-            className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-lg p-4 hover:border-[#2a2a2a] transition-colors group"
+            onDrop={(e) => handleDrop(e, collection.id)}
+            onDragOver={(e) => handleDragOver(e, collection.id)}
+            onDragLeave={handleDragLeave}
+            onClick={() => onCollectionClick(collection.id, collection.name)}
+            className={`relative bg-[#0a0a0a] border rounded-2xl aspect-square p-6 flex flex-col items-center justify-center cursor-pointer transition-all group ${
+              dragOverId === collection.id
+                ? 'border-[#8fb4ff] bg-[#8fb4ff]/10 scale-105'
+                : 'border-[#1a1a1a] hover:border-[#2a2a2a]'
+            }`}
           >
-            <div className="flex items-center justify-between">
-              {editingId === collection.id ? (
-                <input
-                  type="text"
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') updateCollection(collection.id, editingName)
-                    if (e.key === 'Escape') setEditingId(null)
-                  }}
-                  onBlur={() => {
-                    if (editingName.trim()) updateCollection(collection.id, editingName)
-                    else setEditingId(null)
-                  }}
-                  autoFocus
-                  className="flex-1 bg-black border border-[#8fb4ff] rounded px-2 py-1 text-sm text-white outline-none"
-                />
-              ) : (
-                <div className="flex items-center gap-3 flex-1">
-                  <svg className="w-4 h-4 text-[#8fb4ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  <span className="text-sm font-medium text-white">{collection.name}</span>
-                  <span className="text-[10px] text-[#555]">
-                    {collection.collection_items?.length || 0} items
-                  </span>
+            {editingId === collection.id ? (
+              <input
+                type="text"
+                value={editingName}
+                onChange={(e) => setEditingName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') updateCollection(collection.id, editingName)
+                  if (e.key === 'Escape') setEditingId(null)
+                  e.stopPropagation()
+                }}
+                onBlur={() => {
+                  if (editingName.trim()) updateCollection(collection.id, editingName)
+                  else setEditingId(null)
+                }}
+                onClick={(e) => e.stopPropagation()}
+                autoFocus
+                className="w-full bg-black border border-[#8fb4ff] rounded px-2 py-1 text-sm text-white outline-none text-center"
+              />
+            ) : (
+              <>
+                {/* Folder icon */}
+                <svg className="w-16 h-16 text-[#8fb4ff] mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                
+                {/* Folder name */}
+                <span className="text-sm font-medium text-white text-center mb-1">{collection.name}</span>
+                
+                {/* Item count */}
+                <span className="text-[10px] text-[#555] uppercase tracking-wider">
+                  {collection.collection_items?.filter(i => i.generation_type === generationType).length || 0} items
+                </span>
+
+                {/* Action buttons */}
+                <div className="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setEditingId(collection.id)
+                      setEditingName(collection.name)
+                    }}
+                    className="p-1.5 bg-black/60 hover:bg-black rounded-lg cursor-pointer"
+                    title="Rename"
+                  >
+                    <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      deleteCollection(collection.id)
+                    }}
+                    className="p-1.5 bg-black/60 hover:bg-red-500/80 rounded-lg cursor-pointer"
+                    title="Delete"
+                  >
+                    <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
                 </div>
-              )}
-              <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  onClick={() => {
-                    setEditingId(collection.id)
-                    setEditingName(collection.name)
-                  }}
-                  className="p-1.5 hover:bg-white/5 rounded cursor-pointer"
-                  title="Rename"
-                >
-                  <svg className="w-3.5 h-3.5 text-[#666]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                  </svg>
-                </button>
-                <button
-                  onClick={() => deleteCollection(collection.id)}
-                  className="p-1.5 hover:bg-red-500/10 rounded cursor-pointer"
-                  title="Delete"
-                >
-                  <svg className="w-3.5 h-3.5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
-              </div>
-            </div>
+              </>
+            )}
           </div>
         ))}
       </div>
