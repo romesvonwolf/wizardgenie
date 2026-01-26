@@ -227,7 +227,7 @@ export default function VideoPage() {
               pollUrl: v.poll_url || null,
               predictionId: v.prediction_id || null,
             }))
-            const byId = new Map(mapped.map((item) => [item.id, item]))
+            const byId = new Map(mapped.map((item: GeneratedVideo) => [item.id, item]))
             const ordered = itemIds.map((id: string) => byId.get(id)).filter(Boolean) as GeneratedVideo[]
             setCollectionItems(ordered)
           }

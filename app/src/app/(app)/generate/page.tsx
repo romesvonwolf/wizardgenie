@@ -169,8 +169,8 @@ export default function GeneratePage() {
         setGeneratedImages((prev) => {
           const merged = reset
             ? mapped
-            : [...prev, ...mapped.filter((item) => !prev.some((p) => p.id === item.id))]
-          setFavorites(new Set(merged.filter((g) => g.isFavorite).map((g) => g.id)))
+            : [...prev, ...mapped.filter((item: GeneratedImage) => !prev.some((p) => p.id === item.id))]
+          setFavorites(new Set(merged.filter((g: GeneratedImage) => g.isFavorite).map((g: GeneratedImage) => g.id)))
           return merged
         })
 
@@ -236,7 +236,7 @@ export default function GeneratePage() {
             .in('id', itemIds)
           if (items) {
             const mapped = items.map(mapGeneration)
-            const byId = new Map(mapped.map((item) => [item.id, item]))
+            const byId = new Map(mapped.map((item: GeneratedImage) => [item.id, item]))
             const ordered = itemIds.map((id: string) => byId.get(id)).filter(Boolean) as GeneratedImage[]
             setCollectionItems(ordered)
           }
