@@ -31,6 +31,8 @@ interface GeneratedVideo {
   videoUrl: string
   storagePath?: string | null
   refImageUrls?: string[]
+  isFavorite?: boolean
+  params?: Record<string, unknown>
   status: 'generating' | 'completed' | 'failed'
   error?: string
 }
@@ -63,6 +65,7 @@ export default function VideoPage() {
   const [generatedVideos, setGeneratedVideos] = useState<GeneratedVideo[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [videoDims, setVideoDims] = useState<Record<string, { w: number; h: number }>>({})
+  const [favorites, setFavorites] = useState<Set<string>>(new Set())
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -138,7 +141,7 @@ export default function VideoPage() {
         .select('*')
         .order('created_at', { ascending: false })
       if (videos) {
-        setGeneratedVideos(videos.map((v: any) => ({
+        const loaded = videos.map((v: any) => ({
           id: v.id,
           modelId: v.model_id,
           modelName: v.model_name,
@@ -146,8 +149,12 @@ export default function VideoPage() {
           videoUrl: v.video_url,
           storagePath: v.storage_path,
           refImageUrls: v.metadata?.ref_image_urls || [],
+          isFavorite: v.is_favorite,
+          params: v.metadata?.params || {},
           status: 'completed' as const,
-        })))
+        }))
+        setGeneratedVideos(loaded)
+        setFavorites(new Set(loaded.filter((v: GeneratedVideo) => v.isFavorite).map((v: GeneratedVideo) => v.id)))
       }
 
       setIsInitialized(true)
@@ -342,6 +349,48 @@ export default function VideoPage() {
     }
 
     return payload
+  }
+
+  const toggleFavorite = async (id: string) => {
+    const isFav = favorites.has(id)
+    setFavorites(prev => {
+      const next = new Set(prev)
+      if (isFav) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+    setGeneratedVideos(prev => prev.map(v => v.id === id ? { ...v, isFavorite: !isFav } : v))
+
+    try {
+      await supabase.from('video_generations').update({ is_favorite: !isFav }).eq('id', id)
+    } catch (error) {
+      console.error('Favorite update error:', error)
+    }
+  }
+
+  const reuseVideo = async (video: GeneratedVideo) => {
+    setPrompt(video.prompt || '')
+    setSelectedModels(new Set([video.modelId]))
+    if (video.params) {
+      setModelParams((prev) => ({ ...prev, [video.modelId]: video.params! }))
+    }
+    // Load start image if available
+    if (video.refImageUrls && video.refImageUrls.length > 0) {
+      setReferenceImages([])
+      for (const url of video.refImageUrls) {
+        try {
+          await addReferenceImageFromUrl(url)
+        } catch (err) {
+          console.error('Reuse ref error:', err)
+        }
+      }
+    } else {
+      setReferenceImages([])
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const generateVideos = async () => {
@@ -638,14 +687,14 @@ export default function VideoPage() {
             {generatedVideos.map((video) => (
               <div
                 key={video.id}
-                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden"
+                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
                 style={{
                   aspectRatio: videoDims[video.id]
                     ? `${videoDims[video.id].w} / ${videoDims[video.id].h}`
                     : '16 / 9',
                 }}
               >
-                <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest z-10">
                   {video.modelName}
                 </div>
                 {video.status === 'generating' ? (
@@ -674,6 +723,33 @@ export default function VideoPage() {
                         }
                       }}
                     />
+                    
+                    {/* Action buttons overlay */}
+                    <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-10">
+                      <button
+                        onClick={() => reuseVideo(video)}
+                        className="w-9 h-9 rounded-full bg-black/60 backdrop-blur border border-white/10 flex items-center justify-center hover:bg-[#8fb4ff] hover:border-[#8fb4ff] hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                        title="Reuse"
+                      >
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <polyline points="23 4 23 10 17 10"></polyline>
+                          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => toggleFavorite(video.id)}
+                        className={`w-9 h-9 rounded-full backdrop-blur border flex items-center justify-center hover:scale-110 active:scale-95 transition-all cursor-pointer ${
+                          favorites.has(video.id)
+                            ? 'bg-[#8fb4ff] border-[#8fb4ff] text-black'
+                            : 'bg-black/60 border-white/10 hover:bg-[#8fb4ff] hover:border-[#8fb4ff]'
+                        }`}
+                        title={favorites.has(video.id) ? 'Unfavorite' : 'Favorite'}
+                      >
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill={favorites.has(video.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5">
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                      </button>
+                    </div>
                   </>
                 )}
               </div>
