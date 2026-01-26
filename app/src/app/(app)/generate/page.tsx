@@ -103,6 +103,7 @@ export default function GeneratePage() {
             imageUrl: g.image_url,
             storagePath: g.storage_path,
             refImageUrls: g.metadata?.ref_image_urls || [],
+            refImagePaths: g.metadata?.ref_image_paths || [],
             params: g.metadata?.params || {},
             isFavorite: g.is_favorite,
             status: 'completed' as const
@@ -357,7 +358,8 @@ export default function GeneratePage() {
       params,
       refImages: referenceImages.length,
       batchSize,
-      ref_image_urls: image.refImageUrls || []
+      ref_image_urls: image.refImageUrls || [],
+      ref_image_paths: image.refImagePaths || []
     }
 
     const { error } = await supabase.from('generations').insert({
@@ -477,13 +479,16 @@ export default function GeneratePage() {
               throw new Error('Storage upload failed')
             }
 
+            const refUrls = refUploads.map(r => r.url)
+            const refPaths = refUploads.map(r => r.key)
+
             setGeneratedImages(prev => prev.map(img => 
               img.id === placeholder.id 
-                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, refImageUrls: refUploads.map(r => r.url), status: 'completed' as const }
+                ? { ...img, imageUrl: finalUrl, storagePath: storageKey, refImageUrls: refUrls, refImagePaths: refPaths, status: 'completed' as const }
                 : img
             ))
 
-            await saveGeneration({ ...placeholder, refImageUrls: refUploads.map(r => r.url) }, finalUrl, storageKey)
+            await saveGeneration({ ...placeholder, refImageUrls: refUrls, refImagePaths: refPaths }, finalUrl, storageKey)
             
             return
           } else if (result.status === 'failed' || result.status === 'canceled') {
@@ -968,6 +973,24 @@ export default function GeneratePage() {
                 />
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
+              <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold">
+                <button
+                  onClick={() => setShowFavoritesOnly(false)}
+                  className={`px-2 py-1 rounded-full border ${
+                    showFavoritesOnly ? 'border-[#222] text-[#666]' : 'border-[#8fb4ff]/50 text-[#8fb4ff]'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setShowFavoritesOnly(true)}
+                  className={`px-2 py-1 rounded-full border ${
+                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                  }`}
+                >
+                  Favorites
+                </button>
+              </div>
               <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{generatedImages.filter(i => i.status === 'completed').length} images</span>
             </div>
           </div>
@@ -976,7 +999,7 @@ export default function GeneratePage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {generatedImages.map(image => (
+            {(showFavoritesOnly ? generatedImages.filter(img => img.isFavorite) : generatedImages).map(image => (
               <div
                 key={image.id}
                 draggable={image.status === 'completed'}

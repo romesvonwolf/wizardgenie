@@ -64,9 +64,11 @@ export default function VideoPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    async function loadLibrary() {
+    async function loadLibraryAndVideos() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
+      setUserId(user.id)
+
       const { data } = await supabase
         .from('generations')
         .select('id, image_url, model_name')
@@ -79,8 +81,24 @@ export default function VideoPage() {
           modelName: g.model_name
         })))
       }
+
+      const { data: videos } = await supabase
+        .from('video_generations')
+        .select('*')
+        .order('created_at', { ascending: false })
+      if (videos) {
+        setGeneratedVideos(videos.map((v: any) => ({
+          id: v.id,
+          modelId: v.model_id,
+          modelName: v.model_name,
+          prompt: v.prompt || '',
+          videoUrl: v.video_url,
+          storagePath: v.storage_path,
+          status: 'completed' as const,
+        })))
+      }
     }
-    loadLibrary()
+    loadLibraryAndVideos()
   }, [])
 
   useEffect(() => {
