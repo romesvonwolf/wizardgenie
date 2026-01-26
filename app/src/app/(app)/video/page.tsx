@@ -47,6 +47,7 @@ export default function VideoPage() {
   const [expandedModel, setExpandedModel] = useState<string | null>(null)
   const [settingsPopoverOpen, setSettingsPopoverOpen] = useState(false)
   const [batchSize, setBatchSize] = useState(1)
+  const [gridColumns, setGridColumns] = useState(2)
 
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
   const [isDraggingOver, setIsDraggingOver] = useState(false)
@@ -406,23 +407,64 @@ export default function VideoPage() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#1a1a1a]">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">
             <h2 className="text-xl font-medium text-white tracking-tight">Recent videos</h2>
-            <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
-              {generatedVideos.filter((v) => v.status === 'completed').length} videos
-            </span>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
+                <span>Grid</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={4}
+                  step={1}
+                  value={gridColumns}
+                  onChange={(e) => setGridColumns(Number(e.target.value))}
+                  className="w-28 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                />
+                <span className="text-[#8fb4ff]">{gridColumns}</span>
+              </div>
+              <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
+                {generatedVideos.filter((v) => v.status === 'completed').length} videos
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
+          <div
+            className="grid gap-6 pb-20"
+            style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+          >
             {generatedVideos.map((video) => (
-              <div key={video.id} className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+              <div
+                key={video.id}
+                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden aspect-video"
+              >
                 {video.status === 'generating' ? (
-                  <div className="absolute inset-0 flex items-center justify-center text-[11px] text-[#666]">Generating…</div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 backdrop-blur-sm">
+                    <div className="w-10 h-10 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+                    <span className="text-[11px] font-bold text-[#555] uppercase tracking-[0.2em]">Generating</span>
+                  </div>
                 ) : video.status === 'failed' ? (
-                  <div className="absolute inset-0 flex items-center justify-center text-[11px] text-red-400">{video.error}</div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-6">
+                    <span className="text-[11px] text-red-400 font-semibold">Generation failed</span>
+                    <span className="text-[10px] text-[#555]">{video.error}</span>
+                  </div>
                 ) : (
-                  <video src={video.videoUrl} controls className="w-full h-full" />
+                  <>
+                    <video src={video.videoUrl} controls className="w-full h-full object-cover" />
+                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                      {video.modelName}
+                    </div>
+                  </>
                 )}
+              </div>
+            ))}
+
+            {generatedVideos.length === 0 && [1, 2].map((i) => (
+              <div
+                key={`empty-${i}`}
+                className="bg-[#0a0a0a] rounded-2xl aspect-video flex items-center justify-center border border-[#111]"
+              >
+                <div className="w-12 h-[1px] bg-white/5" />
               </div>
             ))}
           </div>
