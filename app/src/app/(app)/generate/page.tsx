@@ -59,6 +59,8 @@ export default function GeneratePage() {
   const [itemsInCollections, setItemsInCollections] = useState<Set<string>>(new Set())
   const [openCollectionId, setOpenCollectionId] = useState<string | null>(null)
   const [openCollectionName, setOpenCollectionName] = useState<string>('')
+  const [collectionItems, setCollectionItems] = useState<GeneratedImage[]>([])
+  const [isLoadingCollection, setIsLoadingCollection] = useState(false)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [refWarning, setRefWarning] = useState<string | null>(null)
   const [aspectWarning, setAspectWarning] = useState<string | null>(null)
@@ -120,6 +122,33 @@ export default function GeneratePage() {
     }
     loadProfile()
   }, [])
+
+  // Load collection items when a collection is opened
+  useEffect(() => {
+    if (!openCollectionId) {
+      setCollectionItems([])
+      return
+    }
+
+    const loadCollection = async () => {
+      setIsLoadingCollection(true)
+      try {
+        const res = await fetch(`/api/collections/${openCollectionId}`)
+        const data = await res.json()
+        if (data.collection) {
+          const itemIds = data.collection.collection_items
+            .filter((item: any) => item.generation_type === 'image')
+            .map((item: any) => item.generation_id)
+          const items = generatedImages.filter(img => itemIds.includes(img.id))
+          setCollectionItems(items)
+        }
+      } catch (error) {
+        console.error('Failed to load collection:', error)
+      }
+      setIsLoadingCollection(false)
+    }
+    loadCollection()
+  }, [openCollectionId, generatedImages])
 
   // 2. Debounced save preferences to Supabase
   const savePreferences = useCallback(
@@ -583,6 +612,28 @@ export default function GeneratePage() {
       setGeneratedImages(prev => prev.filter(img => img.id !== id))
     } catch (error) {
       console.error('Delete error:', error)
+    }
+  }
+
+  const removeFromCollection = async (itemId: string) => {
+    if (!openCollectionId) return
+    
+    try {
+      const res = await fetch(`/api/collections/${openCollectionId}`)
+      const data = await res.json()
+      const collectionItem = data.collection.collection_items.find(
+        (ci: any) => ci.generation_id === itemId && ci.generation_type === 'image'
+      )
+      
+      if (collectionItem) {
+        await fetch(`/api/collections/${openCollectionId}/items?itemId=${collectionItem.id}`, {
+          method: 'DELETE',
+        })
+        setCollectionItems(prev => prev.filter(img => img.id !== itemId))
+        window.dispatchEvent(new CustomEvent('collection-updated'))
+      }
+    } catch (error) {
+      console.error('Failed to remove from collection:', error)
     }
   }
 
@@ -1270,83 +1321,37 @@ export default function GeneratePage() {
       })()}
 
       {/* Collection Viewer Modal */}
-      {openCollectionId && (() => {
-        const [collectionItems, setCollectionItems] = useState<GeneratedImage[]>([])
-        const [isLoading, setIsLoading] = useState(true)
+      {openCollectionId && (
+        <div className="fixed inset-0 z-[3500] bg-black/90 backdrop-blur-sm" onClick={() => setOpenCollectionId(null)}>
+          <div
+            className="absolute inset-8 bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-8 overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
+              <h2 className="text-2xl font-bold text-white">{openCollectionName}</h2>
+              <button
+                onClick={() => setOpenCollectionId(null)}
+                className="text-[#555] hover:text-white transition-colors cursor-pointer"
+              >
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
 
-        useEffect(() => {
-          const loadCollection = async () => {
-            try {
-              const res = await fetch(`/api/collections/${openCollectionId}`)
-              const data = await res.json()
-              if (data.collection) {
-                const itemIds = data.collection.collection_items
-                  .filter((item: any) => item.generation_type === 'image')
-                  .map((item: any) => item.generation_id)
-                const items = generatedImages.filter(img => itemIds.includes(img.id))
-                setCollectionItems(items)
-              }
-            } catch (error) {
-              console.error('Failed to load collection:', error)
-            }
-            setIsLoading(false)
-          }
-          loadCollection()
-        }, [openCollectionId])
-
-        const removeFromCollection = async (itemId: string) => {
-          try {
-            // Find the collection_item id
-            const res = await fetch(`/api/collections/${openCollectionId}`)
-            const data = await res.json()
-            const collectionItem = data.collection.collection_items.find(
-              (ci: any) => ci.generation_id === itemId && ci.generation_type === 'image'
-            )
-            
-            if (collectionItem) {
-              await fetch(`/api/collections/${openCollectionId}/items?itemId=${collectionItem.id}`, {
-                method: 'DELETE',
-              })
-              setCollectionItems(prev => prev.filter(img => img.id !== itemId))
-              // Force refresh of collections manager
-              window.dispatchEvent(new CustomEvent('collection-updated'))
-            }
-          } catch (error) {
-            console.error('Failed to remove from collection:', error)
-          }
-        }
-
-        return (
-          <div className="fixed inset-0 z-[3500] bg-black/90 backdrop-blur-sm" onClick={() => setOpenCollectionId(null)}>
-            <div
-              className="absolute inset-8 bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-8 overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
-                <h2 className="text-2xl font-bold text-white">{openCollectionName}</h2>
-                <button
-                  onClick={() => setOpenCollectionId(null)}
-                  className="text-[#555] hover:text-white transition-colors cursor-pointer"
-                >
-                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                  </svg>
-                </button>
+            {/* Content */}
+            {isLoadingCollection ? (
+              <div className="flex items-center justify-center py-20">
+                <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
               </div>
-
-              {/* Content */}
-              {isLoading ? (
-                <div className="flex items-center justify-center py-20">
-                  <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
-                </div>
-              ) : collectionItems.length === 0 ? (
-                <div className="text-center py-20 text-[#555]">
-                  <p>No items in this collection yet.</p>
-                  <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
-                </div>
-              ) : (
+            ) : collectionItems.length === 0 ? (
+              <div className="text-center py-20 text-[#555]">
+                <p>No items in this collection yet.</p>
+                <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
+              </div>
+            ) : (
                 <div
                   className="grid gap-6"
                   style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
@@ -1394,7 +1399,7 @@ export default function GeneratePage() {
             </div>
           </div>
         )
-      })()}
+      )}
     </div>
   )
 }
