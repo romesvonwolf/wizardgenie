@@ -135,13 +135,13 @@ export default function VideoPage() {
       // Load library images
       const { data } = await supabase
         .from('generations')
-        .select('id, image_url, model_name')
+        .select('id, image_url, thumbnail_url, model_name')
         .order('created_at', { ascending: false })
         .limit(24)
       if (data) {
         setLibraryImages(data.map((g: any) => ({
           id: g.id,
-          url: g.image_url,
+          url: g.thumbnail_url || g.image_url,
           modelName: g.model_name
         })))
       }
@@ -201,8 +201,36 @@ export default function VideoPage() {
           const itemIds = data.collection.collection_items
             .filter((item: any) => item.generation_type === 'video')
             .map((item: any) => item.generation_id)
-          const items = generatedVideos.filter(vid => itemIds.includes(vid.id))
-          setCollectionItems(items)
+          if (itemIds.length === 0) {
+            setCollectionItems([])
+            setIsLoadingCollection(false)
+            return
+          }
+          const { data: items } = await supabase
+            .from('video_generations')
+            .select('*')
+            .in('id', itemIds)
+          if (items) {
+            const mapped = items.map((v: any) => ({
+              id: v.id,
+              modelId: v.model_id,
+              modelName: v.model_name,
+              prompt: v.prompt || '',
+              videoUrl: v.video_url || '',
+              storagePath: v.storage_path,
+              refImageUrls: v.metadata?.ref_image_urls || [],
+              refImagePaths: v.metadata?.ref_image_paths || [],
+              isFavorite: v.is_favorite,
+              params: v.metadata?.params || {},
+              status: (v.status || 'completed') as GeneratedVideo['status'],
+              error: v.error || undefined,
+              pollUrl: v.poll_url || null,
+              predictionId: v.prediction_id || null,
+            }))
+            const byId = new Map(mapped.map((item) => [item.id, item]))
+            const ordered = itemIds.map((id: string) => byId.get(id)).filter(Boolean) as GeneratedVideo[]
+            setCollectionItems(ordered)
+          }
         }
       } catch (error) {
         console.error('Failed to load collection:', error)
@@ -210,7 +238,7 @@ export default function VideoPage() {
       setIsLoadingCollection(false)
     }
     loadCollection()
-  }, [openCollectionId, generatedVideos])
+  }, [openCollectionId])
 
   useEffect(() => {
     VIDEO_MODELS.forEach((model) => {
@@ -674,6 +702,18 @@ export default function VideoPage() {
     setIsGenerating(false)
   }
 
+  const visibleVideos = openCollectionId
+    ? collectionItems
+    : showFavoritesOnly
+      ? generatedVideos.filter((v) => v.isFavorite && !itemsInCollections.has(v.id))
+      : generatedVideos
+
+  const resultsTitle = openCollectionId
+    ? openCollectionName
+    : showFavoritesOnly
+      ? 'Favorites'
+      : 'Recent videos'
+
   return (
     <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
       {/* Sidebar */}
@@ -840,12 +880,29 @@ export default function VideoPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">
-            <h2 className="text-xl font-medium text-white tracking-tight">Recent videos</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-medium text-white tracking-tight">{resultsTitle}</h2>
+              {openCollectionId && (
+                <button
+                  onClick={() => {
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
+                  className="text-[10px] font-bold uppercase tracking-widest text-[#8fb4ff] border border-[#8fb4ff]/40 rounded-full px-3 py-1 hover:bg-[#8fb4ff]/10 transition-all cursor-pointer"
+                >
+                  Back to Favorites
+                </button>
+              )}
+            </div>
             <div className="flex items-center gap-6">
               {/* Favorites Filter */}
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setShowFavoritesOnly(false)}
+                  onClick={() => {
+                    setShowFavoritesOnly(false)
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
                     !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
                   }`}
@@ -853,7 +910,11 @@ export default function VideoPage() {
                   All
                 </button>
                 <button
-                  onClick={() => setShowFavoritesOnly(true)}
+                  onClick={() => {
+                    setShowFavoritesOnly(true)
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
                     showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
                   }`}
@@ -875,7 +936,7 @@ export default function VideoPage() {
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
               <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
-                {(showFavoritesOnly ? generatedVideos.filter((v) => v.isFavorite) : generatedVideos).filter((v) => v.status === 'completed').length} videos
+                {visibleVideos.filter((v) => v.status === 'completed').length} videos
               </span>
             </div>
           </div>
@@ -884,10 +945,12 @@ export default function VideoPage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {(showFavoritesOnly 
-              ? generatedVideos.filter((v) => v.isFavorite && !itemsInCollections.has(v.id))
-              : generatedVideos
-            ).map((video) => (
+            {openCollectionId && isLoadingCollection ? (
+              <div className="col-span-full flex items-center justify-center py-16">
+                <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+              </div>
+            ) : (
+              visibleVideos.map((video) => (
               <div
                 key={video.id}
                 draggable={video.status === 'completed' && showFavoritesOnly}
@@ -963,9 +1026,10 @@ export default function VideoPage() {
                   </>
                 )}
               </div>
-            ))}
+              ))
+            )}
 
-            {generatedVideos.length === 0 && [1, 2].map((i) => (
+            {!openCollectionId && visibleVideos.length === 0 && [1, 2].map((i) => (
               <div
                 key={`empty-${i}`}
                 className="bg-[#0a0a0a] rounded-2xl aspect-video flex items-center justify-center border border-[#111]"
@@ -973,6 +1037,12 @@ export default function VideoPage() {
                 <div className="w-12 h-[1px] bg-white/5" />
               </div>
             ))}
+            {openCollectionId && !isLoadingCollection && visibleVideos.length === 0 && (
+              <div className="col-span-full text-center py-20 text-[#555]">
+                <p>No items in this collection yet.</p>
+                <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
+              </div>
+            )}
           </div>
 
           {/* Collections Manager - only show when viewing favorites */}
@@ -980,6 +1050,7 @@ export default function VideoPage() {
             <CollectionsManager
               onItemsInCollectionsChange={setItemsInCollections}
               onCollectionClick={(id, name) => {
+                setShowFavoritesOnly(true)
                 setOpenCollectionId(id)
                 setOpenCollectionName(name)
               }}
@@ -1165,101 +1236,7 @@ export default function VideoPage() {
         </div>
       )}
 
-      {/* Collection Viewer Modal */}
-      {openCollectionId && (
-        <div className="fixed inset-0 z-[3500] bg-black/90 backdrop-blur-sm" onClick={() => setOpenCollectionId(null)}>
-          <div
-            className="absolute inset-8 bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-8 overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
-              <h2 className="text-2xl font-bold text-white">{openCollectionName}</h2>
-              <button
-                onClick={() => setOpenCollectionId(null)}
-                className="text-[#555] hover:text-white transition-colors cursor-pointer"
-              >
-                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
 
-            {isLoadingCollection ? (
-              <div className="flex items-center justify-center py-20">
-                <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
-              </div>
-            ) : collectionItems.length === 0 ? (
-              <div className="text-center py-20 text-[#555]">
-                <p>No videos in this collection yet.</p>
-                <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
-              </div>
-            ) : (
-                <div
-                  className="grid gap-6"
-                  style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
-                >
-                  {collectionItems.map((video) => (
-                    <div
-                      key={video.id}
-                      className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
-                      style={{
-                        aspectRatio: videoDims[video.id]
-                          ? `${videoDims[video.id].w} / ${videoDims[video.id].h}`
-                          : '16 / 9',
-                      }}
-                    >
-                      <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest z-10">
-                        {video.modelName}
-                      </div>
-
-                      {video.status === 'generating' ? (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-                          <div className="w-12 h-12 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
-                        </div>
-                      ) : video.status === 'failed' ? (
-                        <div className="absolute inset-0 flex items-center justify-center bg-red-500/10 border border-red-500/20">
-                          <div className="text-center p-4">
-                            <p className="text-sm text-red-400 mb-2">Generation failed</p>
-                            {video.error && <p className="text-[10px] text-red-400/60">{video.error}</p>}
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <video
-                            src={video.videoUrl}
-                            controls
-                            className="w-full h-full object-contain bg-black"
-                            onLoadedMetadata={(e) => {
-                              const videoEl = e.currentTarget
-                              setVideoDims((prev) => ({
-                                ...prev,
-                                [video.id]: { w: videoEl.videoWidth, h: videoEl.videoHeight },
-                              }))
-                            }}
-                          />
-
-                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 pointer-events-none">
-                            <button
-                              onClick={() => removeFromCollection(video.id)}
-                              className="rounded-full bg-black/60 backdrop-blur-xl border border-white/10 p-2 text-white hover:bg-red-500/60 transition-all cursor-pointer pointer-events-auto"
-                              title="Remove from collection"
-                            >
-                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                <line x1="18" y1="6" x2="6" y2="18"></line>
-                                <line x1="6" y1="6" x2="18" y2="18"></line>
-                              </svg>
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-      )}
     </div>
   )
 }

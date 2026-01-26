@@ -13,7 +13,9 @@ interface GeneratedImage {
   prompt: string
   aspectRatio: string
   imageUrl: string
+  thumbnailUrl?: string | null
   storagePath?: string | null
+  thumbnailPath?: string | null
   refImageUrls?: string[]
   refImagePaths?: string[]
   isFavorite?: boolean
@@ -68,9 +70,36 @@ export default function GeneratePage() {
   const [aspectWarning, setAspectWarning] = useState<string | null>(null)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [gridColumns, setGridColumns] = useState(4)
+  const [hasMoreGenerations, setHasMoreGenerations] = useState(true)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [generationPage, setGenerationPage] = useState(0)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pollingIdsRef = useRef<Set<string>>(new Set())
+
+  const GENERATIONS_PAGE_SIZE = 24
+  const THUMBNAIL_SIZE = 500
+  const THUMBNAIL_QUALITY = 0.85
+
+  const mapGeneration = (g: any): GeneratedImage => ({
+    id: g.id,
+    modelKey: g.model_key,
+    modelName: g.model_name,
+    prompt: g.prompt,
+    aspectRatio: g.aspect_ratio,
+    imageUrl: g.image_url || '',
+    thumbnailUrl: g.thumbnail_url || null,
+    storagePath: g.storage_path,
+    thumbnailPath: g.thumbnail_path || null,
+    refImageUrls: g.metadata?.ref_image_urls || [],
+    refImagePaths: g.metadata?.ref_image_paths || [],
+    params: g.metadata?.params || {},
+    isFavorite: g.is_favorite,
+    status: (g.status || 'completed') as GeneratedImage['status'],
+    error: g.error || undefined,
+    pollUrl: g.poll_url || null,
+    predictionId: g.prediction_id || null,
+  })
 
   // 1. Fetch profile and preferences on mount
   useEffect(() => {
@@ -96,53 +125,89 @@ export default function GeneratePage() {
           if (prefs.gridColumns) setGridColumns(prefs.gridColumns)
         }
 
-        // Load recent generations
-        const { data: generations } = await supabase
-          .from('generations')
-          .select('*')
-          .order('created_at', { ascending: false })
-
-        if (generations) {
-          const loaded = generations.map((g: any) => ({
-            id: g.id,
-            modelKey: g.model_key,
-            modelName: g.model_name,
-            prompt: g.prompt,
-            aspectRatio: g.aspect_ratio,
-            imageUrl: g.image_url || '',
-            storagePath: g.storage_path,
-            refImageUrls: g.metadata?.ref_image_urls || [],
-            refImagePaths: g.metadata?.ref_image_paths || [],
-            params: g.metadata?.params || {},
-            isFavorite: g.is_favorite,
-            status: (g.status || 'completed') as GeneratedImage['status'],
-            error: g.error || undefined,
-            pollUrl: g.poll_url || null,
-            predictionId: g.prediction_id || null,
-          }))
-          setGeneratedImages(loaded)
-          setFavorites(new Set(loaded.filter((g: GeneratedImage) => g.isFavorite).map((g: GeneratedImage) => g.id)))
-
-          const pending = loaded.filter((g: GeneratedImage) => g.status === 'generating' && g.pollUrl)
-          if (pending.length > 0) {
-            setIsGenerating(true)
-            pending.forEach((generation: GeneratedImage) => {
-              setActiveGenerations((prev) => prev + 1)
-              startPolling(generation, generation.pollUrl!, generation.predictionId).finally(() => {
-                setActiveGenerations((prev) => {
-                  const next = Math.max(0, prev - 1)
-                  if (next === 0) setIsGenerating(false)
-                  return next
-                })
-              })
-            })
-          }
-        }
       }
       setIsInitialized(true)
     }
     loadProfile()
   }, [])
+
+  const resumePendingGenerations = (items: GeneratedImage[]) => {
+    const pending = items.filter((g) => g.status === 'generating' && g.pollUrl)
+    if (pending.length === 0) return
+    setIsGenerating(true)
+    pending.forEach((generation) => {
+      setActiveGenerations((prev) => prev + 1)
+      startPolling(generation, generation.pollUrl!, generation.predictionId).finally(() => {
+        setActiveGenerations((prev) => {
+          const next = Math.max(0, prev - 1)
+          if (next === 0) setIsGenerating(false)
+          return next
+        })
+      })
+    })
+  }
+
+  const fetchGenerations = useCallback(
+    async ({ reset = false }: { reset?: boolean } = {}) => {
+      if (!userId || isLoadingMore) return
+      setIsLoadingMore(true)
+
+      const page = reset ? 0 : generationPage
+      let query = supabase
+        .from('generations')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(page * GENERATIONS_PAGE_SIZE, page * GENERATIONS_PAGE_SIZE + GENERATIONS_PAGE_SIZE - 1)
+
+      if (showFavoritesOnly) {
+        query = query.eq('is_favorite', true)
+      }
+
+      const { data } = await query
+      if (data) {
+        const mapped = data.map(mapGeneration)
+        setGeneratedImages((prev) => {
+          const merged = reset
+            ? mapped
+            : [...prev, ...mapped.filter((item) => !prev.some((p) => p.id === item.id))]
+          setFavorites(new Set(merged.filter((g) => g.isFavorite).map((g) => g.id)))
+          return merged
+        })
+
+        if (reset) {
+          resumePendingGenerations(mapped)
+        }
+
+        setGenerationPage(page + 1)
+        setHasMoreGenerations(mapped.length === GENERATIONS_PAGE_SIZE)
+      } else if (reset) {
+        setGeneratedImages([])
+        setFavorites(new Set())
+        setHasMoreGenerations(false)
+      }
+      setIsLoadingMore(false)
+    },
+    [userId, isLoadingMore, generationPage, showFavoritesOnly]
+  )
+
+  useEffect(() => {
+    if (!userId || openCollectionId) return
+    setGenerationPage(0)
+    setHasMoreGenerations(true)
+    fetchGenerations({ reset: true })
+  }, [userId, showFavoritesOnly, openCollectionId, fetchGenerations])
+
+  useEffect(() => {
+    if (openCollectionId) return
+    const handleScroll = () => {
+      if (!hasMoreGenerations || isLoadingMore) return
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 600) {
+        fetchGenerations()
+      }
+    }
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [hasMoreGenerations, isLoadingMore, openCollectionId, fetchGenerations])
 
   // Load collection items when a collection is opened
   useEffect(() => {
@@ -160,8 +225,21 @@ export default function GeneratePage() {
           const itemIds = data.collection.collection_items
             .filter((item: any) => item.generation_type === 'image')
             .map((item: any) => item.generation_id)
-          const items = generatedImages.filter(img => itemIds.includes(img.id))
-          setCollectionItems(items)
+          if (itemIds.length === 0) {
+            setCollectionItems([])
+            setIsLoadingCollection(false)
+            return
+          }
+          const { data: items } = await supabase
+            .from('generations')
+            .select('*')
+            .in('id', itemIds)
+          if (items) {
+            const mapped = items.map(mapGeneration)
+            const byId = new Map(mapped.map((item) => [item.id, item]))
+            const ordered = itemIds.map((id: string) => byId.get(id)).filter(Boolean) as GeneratedImage[]
+            setCollectionItems(ordered)
+          }
         }
       } catch (error) {
         console.error('Failed to load collection:', error)
@@ -169,7 +247,7 @@ export default function GeneratePage() {
       setIsLoadingCollection(false)
     }
     loadCollection()
-  }, [openCollectionId, generatedImages])
+  }, [openCollectionId])
 
   // 2. Debounced save preferences to Supabase
   const savePreferences = useCallback(
@@ -393,6 +471,50 @@ export default function GeneratePage() {
     return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
   }
 
+  const createThumbnailDataUrl = async (sourceUrl: string) => {
+    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(sourceUrl)}`
+    const response = await fetch(proxyUrl)
+    if (!response.ok) {
+      throw new Error('Failed to fetch image for thumbnail')
+    }
+    const blob = await response.blob()
+
+    const bitmap = await createImageBitmap(blob)
+    const scale = Math.min(1, THUMBNAIL_SIZE / Math.max(bitmap.width, bitmap.height))
+    const targetWidth = Math.max(1, Math.round(bitmap.width * scale))
+    const targetHeight = Math.max(1, Math.round(bitmap.height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetWidth
+    canvas.height = targetHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Failed to create thumbnail context')
+
+    ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight)
+    return canvas.toDataURL('image/jpeg', THUMBNAIL_QUALITY)
+  }
+
+  const uploadThumbnail = async (generationId: string, thumbnailDataUrl: string) => {
+    if (!userId) throw new Error('User not found')
+    const res = await fetch('/api/b2/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileData: thumbnailDataUrl,
+        contentType: 'image/jpeg',
+        filename: `${generationId}.jpg`,
+        userId,
+        generationId,
+        keyPrefix: 'thumbnails',
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok || data.error || !data.publicUrl) {
+      throw new Error(data.error || 'Thumbnail upload failed')
+    }
+    return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
+  }
+
   const uploadReferenceImages = async (generationId: string) => {
     if (!userId || referenceImages.length === 0) return []
     const uploads = referenceImages.map(async (ref, idx) => {
@@ -428,6 +550,8 @@ export default function GeneratePage() {
       predictionId,
       refImageUrls,
       refImagePaths,
+      thumbnailUrl,
+      thumbnailPath,
     }: {
       imageUrl?: string
       storageKey?: string | null
@@ -437,6 +561,8 @@ export default function GeneratePage() {
       predictionId?: string | null
       refImageUrls?: string[]
       refImagePaths?: string[]
+      thumbnailUrl?: string | null
+      thumbnailPath?: string | null
     } = {}
   ) => {
     if (!userId) return
@@ -445,6 +571,8 @@ export default function GeneratePage() {
     const finalRefUrls = refImageUrls ?? image.refImageUrls ?? []
     const finalRefPaths = refImagePaths ?? image.refImagePaths ?? []
     const finalImageUrl = imageUrl ?? image.imageUrl ?? ''
+    const finalThumbnailUrl = thumbnailUrl ?? image.thumbnailUrl ?? null
+    const finalThumbnailPath = thumbnailPath ?? image.thumbnailPath ?? null
 
     const metadata = {
       params,
@@ -464,6 +592,8 @@ export default function GeneratePage() {
         aspect_ratio: image.aspectRatio,
         image_url: finalImageUrl || null,
         storage_path: storageKey ?? image.storagePath ?? null,
+        thumbnail_url: finalThumbnailUrl,
+        thumbnail_path: finalThumbnailPath,
         cost: model?.cost ?? 0,
         metadata,
         status: status ?? image.status ?? 'completed',
@@ -504,6 +634,13 @@ export default function GeneratePage() {
         if (result.status === 'succeeded') {
           const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
           const uploaded = await uploadToB2(image, imageUrl)
+          let thumbnailUpload: { publicUrl: string; storageKey: string } | null = null
+          try {
+            const thumbnailDataUrl = await createThumbnailDataUrl(uploaded.publicUrl)
+            thumbnailUpload = await uploadThumbnail(image.id, thumbnailDataUrl)
+          } catch (thumbError) {
+            console.error('Thumbnail upload failed:', thumbError)
+          }
 
           setGeneratedImages((prev) =>
             prev.map((img) =>
@@ -512,6 +649,8 @@ export default function GeneratePage() {
                     ...img,
                     imageUrl: uploaded.publicUrl,
                     storagePath: uploaded.storageKey,
+                    thumbnailUrl: thumbnailUpload?.publicUrl ?? img.thumbnailUrl ?? null,
+                    thumbnailPath: thumbnailUpload?.storageKey ?? img.thumbnailPath ?? null,
                     status: 'completed' as const,
                   }
                 : img
@@ -521,6 +660,8 @@ export default function GeneratePage() {
           await upsertGeneration(image, {
             imageUrl: uploaded.publicUrl,
             storageKey: uploaded.storageKey,
+            thumbnailUrl: thumbnailUpload?.publicUrl ?? null,
+            thumbnailPath: thumbnailUpload?.storageKey ?? null,
             status: 'completed',
           })
           return
@@ -843,6 +984,18 @@ export default function GeneratePage() {
     }
   }
 
+  const visibleImages = openCollectionId
+    ? collectionItems
+    : showFavoritesOnly
+      ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
+      : generatedImages
+
+  const resultsTitle = openCollectionId
+    ? openCollectionName
+    : showFavoritesOnly
+      ? 'Favorites'
+      : 'Recent generations'
+
   return (
     <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
       {/* Glow background effect */}
@@ -1139,7 +1292,20 @@ export default function GeneratePage() {
 
           {/* Results Section */}
           <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-4 border-b border-[#1a1a1a]">
-            <h2 className="text-xl font-medium text-white tracking-tight">Recent generations</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-medium text-white tracking-tight">{resultsTitle}</h2>
+              {openCollectionId && (
+                <button
+                  onClick={() => {
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
+                  className="text-[10px] font-bold uppercase tracking-widest text-[#8fb4ff] border border-[#8fb4ff]/40 rounded-full px-3 py-1 hover:bg-[#8fb4ff]/10 transition-all cursor-pointer"
+                >
+                  Back to Favorites
+                </button>
+              )}
+            </div>
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
                 <span>Grid</span>
@@ -1156,7 +1322,11 @@ export default function GeneratePage() {
               </div>
               <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold">
                 <button
-                  onClick={() => setShowFavoritesOnly(false)}
+                  onClick={() => {
+                    setShowFavoritesOnly(false)
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
                   className={`px-2 py-1 rounded-full border ${
                     showFavoritesOnly ? 'border-[#222] text-[#666]' : 'border-[#8fb4ff]/50 text-[#8fb4ff]'
                   }`}
@@ -1164,7 +1334,11 @@ export default function GeneratePage() {
                   All
                 </button>
                 <button
-                  onClick={() => setShowFavoritesOnly(true)}
+                  onClick={() => {
+                    setShowFavoritesOnly(true)
+                    setOpenCollectionId(null)
+                    setOpenCollectionName('')
+                  }}
                   className={`px-2 py-1 rounded-full border ${
                     showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
                   }`}
@@ -1172,7 +1346,7 @@ export default function GeneratePage() {
                   Favorites
                 </button>
               </div>
-              <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{generatedImages.filter(i => i.status === 'completed').length} images</span>
+              <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">{visibleImages.filter(i => i.status === 'completed').length} images</span>
             </div>
           </div>
 
@@ -1180,10 +1354,12 @@ export default function GeneratePage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {(showFavoritesOnly 
-              ? generatedImages.filter(img => img.isFavorite && !itemsInCollections.has(img.id)) 
-              : generatedImages
-            ).map(image => (
+            {openCollectionId && isLoadingCollection ? (
+              <div className="col-span-full flex items-center justify-center py-16">
+                <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+              </div>
+            ) : (
+              visibleImages.map(image => (
               <div
                 key={image.id}
                 draggable={image.status === 'completed' && showFavoritesOnly}
@@ -1234,7 +1410,7 @@ export default function GeneratePage() {
                       draggable={false}
                     >
                       <img
-                        src={image.imageUrl}
+                        src={image.thumbnailUrl || image.imageUrl}
                         alt={image.prompt}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                         draggable
@@ -1308,20 +1484,33 @@ export default function GeneratePage() {
                   </>
                 )}
               </div>
-            ))}
+              ))
+            )}
             
-            {generatedImages.length === 0 && [1, 2, 3, 4].map(i => (
+            {!openCollectionId && visibleImages.length === 0 && [1, 2, 3, 4].map(i => (
               <div key={i} className="bg-[#0a0a0a] rounded-2xl aspect-square flex items-center justify-center border border-[#111]">
                 <div className="w-12 h-[1px] bg-white/5" />
               </div>
             ))}
+            {openCollectionId && !isLoadingCollection && visibleImages.length === 0 && (
+              <div className="col-span-full text-center py-20 text-[#555]">
+                <p>No items in this collection yet.</p>
+                <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
+              </div>
+            )}
           </div>
+          {!openCollectionId && isLoadingMore && (
+            <div className="flex items-center justify-center pb-10">
+              <div className="w-6 h-6 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+            </div>
+          )}
 
           {/* Collections Manager - only show when viewing favorites */}
           {showFavoritesOnly && (
             <CollectionsManager
               onItemsInCollectionsChange={setItemsInCollections}
               onCollectionClick={(id, name) => {
+                setShowFavoritesOnly(true)
                 setOpenCollectionId(id)
                 setOpenCollectionName(name)
               }}
@@ -1433,85 +1622,7 @@ export default function GeneratePage() {
         )
       })()}
 
-      {/* Collection Viewer Modal */}
-      {openCollectionId && (
-        <div className="fixed inset-0 z-[3500] bg-black/90 backdrop-blur-sm" onClick={() => setOpenCollectionId(null)}>
-          <div
-            className="absolute inset-8 bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-8 overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#1a1a1a]">
-              <h2 className="text-2xl font-bold text-white">{openCollectionName}</h2>
-              <button
-                onClick={() => setOpenCollectionId(null)}
-                className="text-[#555] hover:text-white transition-colors cursor-pointer"
-              >
-                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
 
-            {/* Content */}
-            {isLoadingCollection ? (
-              <div className="flex items-center justify-center py-20">
-                <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
-              </div>
-            ) : collectionItems.length === 0 ? (
-              <div className="text-center py-20 text-[#555]">
-                <p>No items in this collection yet.</p>
-                <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
-              </div>
-            ) : (
-                <div
-                  className="grid gap-6"
-                  style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
-                >
-                  {collectionItems.map(image => (
-                    <div
-                      key={image.id}
-                      className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
-                      style={{ aspectRatio: image.aspectRatio.replace(':', '/') }}
-                    >
-                      <a href={image.imageUrl} target="_blank" rel="noopener noreferrer" className="block w-full h-full">
-                        <img
-                          src={image.imageUrl}
-                          alt={image.prompt}
-                          className="w-full h-full object-cover"
-                          draggable={false}
-                        />
-                      </a>
-                      
-                      {/* Model badge */}
-                      <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
-                        {image.modelName}
-                      </div>
-
-                      {/* Action buttons */}
-                      <div
-                        className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2"
-                      >
-                        <button
-                          onClick={() => removeFromCollection(image.id)}
-                          className="rounded-full bg-black/60 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-red-500/60 transition-all cursor-pointer"
-                          style={{ width: iconButtonSize, height: iconButtonSize }}
-                          title="Remove from collection"
-                        >
-                          <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-      )}
     </div>
   )
 }
