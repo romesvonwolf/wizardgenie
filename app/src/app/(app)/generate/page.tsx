@@ -1197,14 +1197,22 @@ export default function GeneratePage() {
                       {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
                   ) : p.type === 'bool' ? (
-                    <button
-                      onClick={() => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: !(prev[expandedModel]?.[pKey] ?? p.default) } }))}
-                      className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
-                        (modelParams[expandedModel]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
-                      }`}
-                    >
-                      {(modelParams[expandedModel]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}
-                    </button>
+                    <div className="space-y-1">
+                      <button
+                        onClick={() => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: !(prev[expandedModel]?.[pKey] ?? p.default) } }))}
+                        className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
+                          (modelParams[expandedModel]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                        }`}
+                      >
+                        <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-opacity-60">
+                          {(modelParams[expandedModel]?.[pKey] ?? p.default) ? 'ON' : 'OFF'}
+                        </div>
+                        <div>{(modelParams[expandedModel]?.[pKey] ?? p.default) ? 'ENABLED' : 'DISABLED'}</div>
+                      </button>
+                      <div className="text-[8px] text-[#555] text-center">
+                        {(modelParams[expandedModel]?.[pKey] ?? p.default) ? '✓ Currently active' : '○ Currently inactive'}
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex items-center gap-3">
                       <input

@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { VIDEO_MODELS } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
+import debounce from 'lodash/debounce'
 
 interface VideoSchema {
   refs: Array<{
@@ -43,6 +44,8 @@ interface ReferenceImage {
 export default function VideoPage() {
   const supabase = createClient()
   const [userId, setUserId] = useState<string | null>(null)
+  const [profile, setProfile] = useState<any>(null)
+  const [isInitialized, setIsInitialized] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set([VIDEO_MODELS[0].id]))
   const [modelParams, setModelParams] = useState<Record<string, Record<string, unknown>>>({})
@@ -63,12 +66,34 @@ export default function VideoPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Load profile, preferences, and videos on mount
   useEffect(() => {
-    async function loadLibraryAndVideos() {
+    async function loadProfile() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
       setUserId(user.id)
 
+      // Load profile and preferences
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single()
+      
+      if (profileData) {
+        setProfile(profileData)
+        const prefs = profileData.preferences || {}
+        
+        // Apply saved video preferences
+        if (prefs.videoSelectedModels && prefs.videoSelectedModels.length > 0) {
+          setSelectedModels(new Set(prefs.videoSelectedModels))
+        }
+        if (prefs.videoBatchSize) setBatchSize(prefs.videoBatchSize)
+        if (prefs.videoModelParams) setModelParams(prefs.videoModelParams)
+        if (prefs.videoGridColumns) setGridColumns(prefs.videoGridColumns)
+      }
+
+      // Load library images
       const { data } = await supabase
         .from('generations')
         .select('id, image_url, model_name')
@@ -82,6 +107,7 @@ export default function VideoPage() {
         })))
       }
 
+      // Load video generations
       const { data: videos } = await supabase
         .from('video_generations')
         .select('*')
@@ -94,11 +120,14 @@ export default function VideoPage() {
           prompt: v.prompt || '',
           videoUrl: v.video_url,
           storagePath: v.storage_path,
+          refImageUrls: v.metadata?.ref_image_urls || [],
           status: 'completed' as const,
         })))
       }
+
+      setIsInitialized(true)
     }
-    loadLibraryAndVideos()
+    loadProfile()
   }, [])
 
   useEffect(() => {
@@ -107,30 +136,33 @@ export default function VideoPage() {
     })
   }, [])
 
-  useEffect(() => {
-    async function loadUserAndVideos() {
+  // Debounced save preferences to Supabase
+  const savePreferences = useCallback(
+    debounce(async (newPrefs: any) => {
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      setUserId(user.id)
-      const { data } = await supabase
-        .from('video_generations')
-        .select('*')
-        .order('created_at', { ascending: false })
-      if (data) {
-        setGeneratedVideos(data.map((v: any) => ({
-          id: v.id,
-          modelId: v.model_id,
-          modelName: v.model_name,
-          prompt: v.prompt || '',
-          videoUrl: v.video_url,
-          storagePath: v.storage_path,
-          refImageUrls: v.metadata?.ref_image_urls || [],
-          status: 'completed' as const
-        })))
+      if (user) {
+        await supabase
+          .from('profiles')
+          .update({ preferences: newPrefs })
+          .eq('id', user.id)
       }
+    }, 2000),
+    []
+  )
+
+  // Watch for changes and save (only after initialization)
+  useEffect(() => {
+    if (!isInitialized) return
+    
+    const currentPrefs = {
+      ...profile?.preferences,
+      videoSelectedModels: Array.from(selectedModels),
+      videoBatchSize: batchSize,
+      videoModelParams: modelParams,
+      videoGridColumns: gridColumns,
     }
-    loadUserAndVideos()
-  }, [])
+    savePreferences(currentPrefs)
+  }, [selectedModels, batchSize, modelParams, gridColumns, isInitialized, profile?.preferences])
 
   const toggleModel = (modelId: string) => {
     const next = new Set(selectedModels)
@@ -641,6 +673,11 @@ export default function VideoPage() {
               )}
 
               {inputs.map((input) => {
+                // Filter out LoRA-related settings
+                if (input.key.toLowerCase().includes('lora')) {
+                  return null
+                }
+
                 const value = modelParams[expandedModel]?.[input.key] ?? input.default
                 if (input.enum) {
                   return (
@@ -672,12 +709,18 @@ export default function VideoPage() {
                           ...prev,
                           [expandedModel]: { ...prev[expandedModel], [input.key]: !boolVal },
                         }))}
-                        className={`w-full py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer border ${
+                        className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
                           boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
                         }`}
                       >
-                        {boolVal ? 'ENABLED' : 'DISABLED'}
+                        <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-opacity-60">
+                          {boolVal ? 'ON' : 'OFF'}
+                        </div>
+                        <div>{boolVal ? 'ENABLED' : 'DISABLED'}</div>
                       </button>
+                      <div className="text-[8px] text-[#555] text-center">
+                        {boolVal ? '✓ Currently active' : '○ Currently inactive'}
+                      </div>
                     </div>
                   )
                 }
