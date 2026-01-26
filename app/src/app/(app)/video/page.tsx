@@ -174,7 +174,7 @@ export default function VideoPage() {
         const pending = loaded.filter((v: GeneratedVideo) => v.status === 'generating' && v.pollUrl)
         if (pending.length > 0) {
           setIsGenerating(true)
-          pending.forEach((generation) => {
+          pending.forEach((generation: GeneratedVideo) => {
             startVideoPolling(generation, generation.pollUrl!, generation.predictionId)
           })
         }
