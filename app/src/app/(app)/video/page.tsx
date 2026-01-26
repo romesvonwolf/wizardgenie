@@ -139,30 +139,40 @@ export default function VideoPage() {
   // Debounced save preferences to Supabase
   const savePreferences = useCallback(
     debounce(async (newPrefs: any) => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        await supabase
-          .from('profiles')
-          .update({ preferences: newPrefs })
-          .eq('id', user.id)
+      if (!userId) return
+      
+      // Fetch current preferences to merge
+      const { data: currentProfile } = await supabase
+        .from('profiles')
+        .select('preferences')
+        .eq('id', userId)
+        .single()
+      
+      const merged = {
+        ...(currentProfile?.preferences || {}),
+        ...newPrefs
       }
-    }, 2000),
-    []
+      
+      await supabase
+        .from('profiles')
+        .update({ preferences: merged })
+        .eq('id', userId)
+    }, 500), // Reduced from 2000ms to 500ms
+    [userId]
   )
 
   // Watch for changes and save (only after initialization)
   useEffect(() => {
-    if (!isInitialized) return
+    if (!isInitialized || !userId) return
     
     const currentPrefs = {
-      ...profile?.preferences,
       videoSelectedModels: Array.from(selectedModels),
       videoBatchSize: batchSize,
       videoModelParams: modelParams,
       videoGridColumns: gridColumns,
     }
     savePreferences(currentPrefs)
-  }, [selectedModels, batchSize, modelParams, gridColumns, isInitialized, profile?.preferences])
+  }, [selectedModels, batchSize, modelParams, gridColumns, isInitialized, userId, savePreferences])
 
   const toggleModel = (modelId: string) => {
     const next = new Set(selectedModels)
