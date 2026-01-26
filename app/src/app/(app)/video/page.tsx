@@ -400,10 +400,10 @@ export default function VideoPage() {
           <div className="flex justify-end mb-10">
             <button
               onClick={generateVideos}
-              disabled={selectedModels.size === 0 || referenceImages.length === 0 || isGenerating}
+              disabled={selectedModels.size === 0 || referenceImages.length === 0}
               className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {isGenerating ? 'Generating…' : 'Generate Video'}
+              {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
             </button>
           </div>
 
