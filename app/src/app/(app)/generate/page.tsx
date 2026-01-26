@@ -72,11 +72,12 @@ export default function GeneratePage() {
   const [gridColumns, setGridColumns] = useState(4)
   const [hasMoreGenerations, setHasMoreGenerations] = useState(true)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
-  const [generationPage, setGenerationPage] = useState(0)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pollingIdsRef = useRef<Set<string>>(new Set())
   const isLoadingMoreRef = useRef(false)
+  const generationPageRef = useRef(0)
+  const showFavoritesOnlyRef = useRef(showFavoritesOnly)
 
   const GENERATIONS_PAGE_SIZE = 24
   const THUMBNAIL_SIZE = 500
@@ -148,20 +149,27 @@ export default function GeneratePage() {
     })
   }
 
+  // Keep ref in sync with state
+  useEffect(() => {
+    showFavoritesOnlyRef.current = showFavoritesOnly
+  }, [showFavoritesOnly])
+
   const fetchGenerations = useCallback(
     async ({ reset = false }: { reset?: boolean } = {}) => {
       if (!userId || isLoadingMoreRef.current) return
       isLoadingMoreRef.current = true
       setIsLoadingMore(true)
 
-      const page = reset ? 0 : generationPage
+      const page = reset ? 0 : generationPageRef.current
+      const favoritesOnly = showFavoritesOnlyRef.current
+      
       let query = supabase
         .from('generations')
         .select('*')
         .order('created_at', { ascending: false })
         .range(page * GENERATIONS_PAGE_SIZE, page * GENERATIONS_PAGE_SIZE + GENERATIONS_PAGE_SIZE - 1)
 
-      if (showFavoritesOnly) {
+      if (favoritesOnly) {
         query = query.eq('is_favorite', true)
       }
 
@@ -180,7 +188,7 @@ export default function GeneratePage() {
           resumePendingGenerations(mapped)
         }
 
-        setGenerationPage(page + 1)
+        generationPageRef.current = page + 1
         setHasMoreGenerations(mapped.length === GENERATIONS_PAGE_SIZE)
       } else if (reset) {
         setGeneratedImages([])
@@ -190,14 +198,16 @@ export default function GeneratePage() {
       isLoadingMoreRef.current = false
       setIsLoadingMore(false)
     },
-    [userId, generationPage, showFavoritesOnly]
+    [userId]
   )
 
   useEffect(() => {
     if (!userId || openCollectionId) return
-    setGenerationPage(0)
+    generationPageRef.current = 0
     setHasMoreGenerations(true)
     isLoadingMoreRef.current = false
+    // Update the ref before fetching so the callback has the latest value
+    showFavoritesOnlyRef.current = showFavoritesOnly
     fetchGenerations({ reset: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, showFavoritesOnly, openCollectionId])
