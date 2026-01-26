@@ -239,7 +239,18 @@ export default function VideoPage() {
   }
 
   const addReferenceImageFromUrl = async (url: string) => {
-    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), dataUrl: url }])
+    // Use proxy to avoid CORS issues with B2/external URLs
+    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`
+    const response = await fetch(proxyUrl)
+    if (!response.ok) throw new Error('Failed to download image')
+    const blob = await response.blob()
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+    setReferenceImages((prev) => [...prev, { id: crypto.randomUUID(), dataUrl, file: new File([blob], `ref-${Date.now()}.png`, { type: blob.type || 'image/png' }) }])
   }
 
   const uploadStartImages = async () => {

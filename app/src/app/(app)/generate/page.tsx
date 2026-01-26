@@ -242,7 +242,9 @@ export default function GeneratePage() {
   }
 
   const addReferenceImageFromUrl = async (url: string) => {
-    const response = await fetch(url)
+    // Use proxy to avoid CORS issues with B2/external URLs
+    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`
+    const response = await fetch(proxyUrl)
     if (!response.ok) throw new Error('Failed to download image')
     const blob = await response.blob()
     const dataUrl = await new Promise<string>((resolve, reject) => {
