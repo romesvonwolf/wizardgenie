@@ -66,6 +66,7 @@ export default function VideoPage() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [videoDims, setVideoDims] = useState<Record<string, { w: number; h: number }>>({})
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -661,6 +662,25 @@ export default function VideoPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">
             <h2 className="text-xl font-medium text-white tracking-tight">Recent videos</h2>
             <div className="flex items-center gap-6">
+              {/* Favorites Filter */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowFavoritesOnly(false)}
+                  className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                    !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setShowFavoritesOnly(true)}
+                  className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                  }`}
+                >
+                  Favorites
+                </button>
+              </div>
               <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
                 <span>Grid</span>
                 <input
@@ -675,7 +695,7 @@ export default function VideoPage() {
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
               <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
-                {generatedVideos.filter((v) => v.status === 'completed').length} videos
+                {(showFavoritesOnly ? generatedVideos.filter((v) => v.isFavorite) : generatedVideos).filter((v) => v.status === 'completed').length} videos
               </span>
             </div>
           </div>
@@ -684,7 +704,7 @@ export default function VideoPage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {generatedVideos.map((video) => (
+            {(showFavoritesOnly ? generatedVideos.filter((v) => v.isFavorite) : generatedVideos).map((video) => (
               <div
                 key={video.id}
                 className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
