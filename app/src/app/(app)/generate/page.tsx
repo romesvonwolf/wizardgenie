@@ -76,6 +76,7 @@ export default function GeneratePage() {
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pollingIdsRef = useRef<Set<string>>(new Set())
+  const isLoadingMoreRef = useRef(false)
 
   const GENERATIONS_PAGE_SIZE = 24
   const THUMBNAIL_SIZE = 500
@@ -149,7 +150,8 @@ export default function GeneratePage() {
 
   const fetchGenerations = useCallback(
     async ({ reset = false }: { reset?: boolean } = {}) => {
-      if (!userId || isLoadingMore) return
+      if (!userId || isLoadingMoreRef.current) return
+      isLoadingMoreRef.current = true
       setIsLoadingMore(true)
 
       const page = reset ? 0 : generationPage
@@ -185,29 +187,33 @@ export default function GeneratePage() {
         setFavorites(new Set())
         setHasMoreGenerations(false)
       }
+      isLoadingMoreRef.current = false
       setIsLoadingMore(false)
     },
-    [userId, isLoadingMore, generationPage, showFavoritesOnly]
+    [userId, generationPage, showFavoritesOnly]
   )
 
   useEffect(() => {
     if (!userId || openCollectionId) return
     setGenerationPage(0)
     setHasMoreGenerations(true)
+    isLoadingMoreRef.current = false
     fetchGenerations({ reset: true })
-  }, [userId, showFavoritesOnly, openCollectionId, fetchGenerations])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, showFavoritesOnly, openCollectionId])
 
   useEffect(() => {
     if (openCollectionId) return
     const handleScroll = () => {
-      if (!hasMoreGenerations || isLoadingMore) return
+      if (!hasMoreGenerations || isLoadingMoreRef.current) return
       if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 600) {
         fetchGenerations()
       }
     }
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [hasMoreGenerations, isLoadingMore, openCollectionId, fetchGenerations])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMoreGenerations, openCollectionId])
 
   // Load collection items when a collection is opened
   useEffect(() => {
