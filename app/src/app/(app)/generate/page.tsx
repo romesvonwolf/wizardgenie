@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, calculateCost, getMaxRefImages } from '@/lib/models'
 import { createClient } from '@/lib/supabase/client'
 import { debounce } from 'lodash'
+import CollectionsManager from '@/components/CollectionsManager'
 
 interface GeneratedImage {
   id: string
@@ -1142,6 +1143,16 @@ export default function GeneratePage() {
               </div>
             ))}
           </div>
+
+          {/* Collections Manager - only show when viewing favorites */}
+          {showFavoritesOnly && (
+            <CollectionsManager
+              onAddToCollection={async (collectionId, generationId, type) => {
+                // This will be used later for drag & drop
+              }}
+              generationType="image"
+            />
+          )}
         </section>
       </main>
 

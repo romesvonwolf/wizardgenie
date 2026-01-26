@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { VIDEO_MODELS } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
 import debounce from 'lodash/debounce'
+import CollectionsManager from '@/components/CollectionsManager'
 
 interface VideoSchema {
   refs: Array<{
@@ -784,6 +785,16 @@ export default function VideoPage() {
               </div>
             ))}
           </div>
+
+          {/* Collections Manager - only show when viewing favorites */}
+          {showFavoritesOnly && (
+            <CollectionsManager
+              onAddToCollection={async (collectionId, generationId, type) => {
+                // This will be used later for drag & drop
+              }}
+              generationType="video"
+            />
+          )}
         </section>
       </main>
 
