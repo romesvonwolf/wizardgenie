@@ -686,12 +686,19 @@ export default function GeneratePage() {
     pollingIdsRef.current.add(image.id)
     console.log(`[Poll] Started polling ${image.id}`)
 
-    let attempts = 0
-    const maxAttempts = 180  // 3 minutes max
+    const startTime = Date.now()
+    const MAX_POLL_TIME_MS = 10 * 60 * 1000  // 10 minutes max
+    const FAST_POLL_INTERVAL = 5000          // 5 seconds for first minute
+    const SLOW_POLL_INTERVAL = 30000         // 30 seconds after first minute
+    const FAST_POLL_DURATION = 60000         // First minute uses fast polling
 
     try {
-      while (attempts < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 1000))
+      while (true) {
+        const elapsed = Date.now() - startTime
+        
+        // Determine poll interval based on elapsed time
+        const pollInterval = elapsed < FAST_POLL_DURATION ? FAST_POLL_INTERVAL : SLOW_POLL_INTERVAL
+        await new Promise((r) => setTimeout(r, pollInterval))
 
         let pollRes: Response
         let result: Record<string, unknown>
@@ -708,19 +715,16 @@ export default function GeneratePage() {
           result = await pollRes.json()
         } catch (fetchError) {
           console.error(`[Poll] Fetch error for ${image.id}:`, fetchError)
-          attempts++
           continue  // Retry on network errors
         }
 
         if (!pollRes.ok) {
           console.error(`[Poll] HTTP error for ${image.id}: ${pollRes.status}`, result)
-          attempts++
           continue
         }
 
-        if (attempts % 10 === 0) {
-          console.log(`[Poll] ${image.id} status: ${result.status}, attempt ${attempts}`)
-        }
+        const elapsedSec = Math.round(elapsed / 1000)
+        console.log(`[Poll] ${image.id} status: ${result.status}, elapsed: ${elapsedSec}s`)
 
         if (result.status === 'succeeded' && result.output) {
           const output = result.output as string | string[]
@@ -782,11 +786,20 @@ export default function GeneratePage() {
           return
         } else if (result.status === 'failed' || result.status === 'canceled') {
           throw new Error((result.error as string) || 'Generation failed')
+        } else if (result.status === 'starting' || result.status === 'processing') {
+          // Job is still active - continue polling unless we've hit the max time
+          const elapsed = Date.now() - startTime
+          if (elapsed >= MAX_POLL_TIME_MS) {
+            throw new Error(`Generation timed out after 10 minutes (status: ${result.status})`)
+          }
+          // Continue polling - job is still in progress
+        } else {
+          // Unknown status - keep polling but log it
+          console.warn(`[Poll] ${image.id} unknown status: ${result.status}`)
         }
-
-        attempts++
       }
-
+      
+      // This line should never be reached due to the while(true) loop
       throw new Error('Generation timed out')
     } catch (err) {
       const message = (err as Error).message
