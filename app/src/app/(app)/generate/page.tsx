@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, getMaxRefImages, getModelCredits, CREDITS_PER_DOLLAR } from '@/lib/models'
+import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, getMaxRefImages, getModelCredits, calculateCredits, CREDITS_PER_DOLLAR } from '@/lib/models'
 import { createClient } from '@/lib/supabase/client'
 import { debounce } from 'lodash'
 import CollectionsManager from '@/components/CollectionsManager'
@@ -344,8 +344,8 @@ export default function GeneratePage() {
     savePreferences(currentPrefs)
   }, [selectedModels, selectedAspect, batchSize, modelParams, gridColumns, isInitialized, userId, savePreferences])
 
-  // Calculate cost and limits
-  const totalCost = calculateCost(Array.from(selectedModels), batchSize)
+  // Calculate credits and limits
+  const totalCredits = calculateCredits(Array.from(selectedModels), batchSize, modelParams)
   const maxRefImages = getMaxRefImages(Array.from(selectedModels))
   const refImagesExceedLimit = maxRefImages > 0 && referenceImages.length > maxRefImages
   const iconButtonSize = gridColumns >= 4 ? 34 : gridColumns === 3 ? 38 : 42
@@ -1341,7 +1341,7 @@ export default function GeneratePage() {
           <div className="px-5 py-4 border-t border-[#222] bg-[#0a0a0a]">
             <div className="flex items-center justify-between">
               <span className="text-xs text-[#888] uppercase tracking-wider font-medium">Estimated</span>
-              <span className="text-[#8fb4ff] font-bold text-lg tabular-nums">${totalCost.toFixed(2)}</span>
+              <span className="text-[#8fb4ff] font-bold text-lg tabular-nums">{totalCredits} credits</span>
             </div>
           </div>
         </div>
