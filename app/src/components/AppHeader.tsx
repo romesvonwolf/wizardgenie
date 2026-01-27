@@ -32,8 +32,8 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
       <div className="flex items-center justify-between px-8 py-2.5 max-w-[1400px] mx-auto relative">
         {/* Logo */}
         <div className="flex items-center gap-3">
-          <Link href="/generate" className="text-[18px] font-bold text-white tracking-tighter decoration-none">
-            WizardGenie
+          <Link href="/generate" className="decoration-none">
+            <img src="/logo.png" alt="WizardGenie" className="h-6" />
           </Link>
         </div>
 
