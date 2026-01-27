@@ -78,10 +78,18 @@ export default function GeneratePage() {
   const isLoadingMoreRef = useRef(false)
   const generationPageRef = useRef(0)
   const showFavoritesOnlyRef = useRef(showFavoritesOnly)
+  
+  // Queue system for rate limiting API calls
+  const generationQueueRef = useRef<GeneratedImage[]>([])
+  const activeGenerationsRef = useRef(0)
+  const isProcessingQueueRef = useRef(false)
+  const referenceImagesRef = useRef<ReferenceImage[]>([])
 
   const GENERATIONS_PAGE_SIZE = 24
   const THUMBNAIL_SIZE = 500
   const THUMBNAIL_QUALITY = 0.85
+  const MAX_CONCURRENT_API_CALLS = 2  // Max simultaneous API calls to Replicate
+  const API_CALL_DELAY_MS = 1000      // Delay between starting new API calls
 
   const mapGeneration = (g: any): GeneratedImage => ({
     id: g.id,
@@ -149,10 +157,14 @@ export default function GeneratePage() {
     })
   }
 
-  // Keep ref in sync with state
+  // Keep refs in sync with state
   useEffect(() => {
     showFavoritesOnlyRef.current = showFavoritesOnly
   }, [showFavoritesOnly])
+  
+  useEffect(() => {
+    referenceImagesRef.current = referenceImages
+  }, [referenceImages])
 
   const fetchGenerations = useCallback(
     async ({ reset = false }: { reset?: boolean } = {}) => {
@@ -525,9 +537,10 @@ export default function GeneratePage() {
     return { publicUrl: data.publicUrl as string, storageKey: data.key as string }
   }
 
-  const uploadReferenceImages = async (generationId: string) => {
-    if (!userId || referenceImages.length === 0) return []
-    const uploads = referenceImages.map(async (ref, idx) => {
+  const uploadReferenceImages = async (generationId: string, refImages?: ReferenceImage[]) => {
+    const imagesToUpload = refImages || referenceImages
+    if (!userId || imagesToUpload.length === 0) return []
+    const uploads = imagesToUpload.map(async (ref, idx) => {
       const res = await fetch('/api/b2/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -700,12 +713,154 @@ export default function GeneratePage() {
     }
   }
 
-  // Generate images
+  // Process a single generation from the queue
+  const processQueueItem = async (item: GeneratedImage & { refImages?: ReferenceImage[] }) => {
+    const refImages = item.refImages || []
+    let refUrls: string[] = []
+    let refPaths: string[] = []
+    
+    try {
+      const model = IMAGE_MODELS[item.modelKey]
+      const params = item.params || {}
+      const payload = model.buildPayload(item.prompt, item.aspectRatio, params)
+      
+      console.log(`[Generate] Model: ${model.name}, Params:`, params, 'Payload:', payload)
+      
+      // Add reference images to payload
+      if (refImages.length > 0 && model.refImages) {
+        const refData = refImages.slice(0, model.refImages.max).map(r => r.dataUrl)
+        if (model.refImages.format === 'single') {
+          (payload as Record<string, unknown>)[model.refImages.param] = refData[0]
+        } else {
+          (payload as Record<string, unknown>)[model.refImages.param] = refData
+        }
+      }
+
+      // Upload reference images to B2 for storage
+      if (refImages.length > 0) {
+        const refUploads = await uploadReferenceImages(item.id, refImages)
+        refUrls = refUploads.map((r) => r.url)
+        refPaths = refUploads.map((r) => r.key)
+      }
+      
+      const createRes = await fetch('/api/replicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          model: model.id,
+          input: payload
+        })
+      })
+      
+      const prediction = await createRes.json()
+      
+      if (!createRes.ok || prediction.error) {
+        throw new Error(prediction.error || 'Failed to create prediction')
+      }
+      
+      const pollUrl = prediction.urls?.get
+      if (!pollUrl) throw new Error('No poll URL returned')
+
+      const trackedImage: GeneratedImage = {
+        ...item,
+        refImageUrls: refUrls,
+        refImagePaths: refPaths,
+        pollUrl,
+        predictionId: prediction.id,
+      }
+
+      setGeneratedImages((prev) =>
+        prev.map((img) =>
+          img.id === item.id
+            ? { ...img, refImageUrls: refUrls, refImagePaths: refPaths, pollUrl, predictionId: prediction.id }
+            : img
+        )
+      )
+
+      await upsertGeneration(trackedImage, {
+        status: 'generating',
+        pollUrl,
+        predictionId: prediction.id,
+        refImageUrls: refUrls,
+        refImagePaths: refPaths,
+      })
+
+      // Start polling (this runs in background)
+      startPolling(trackedImage, pollUrl, prediction.id)
+      
+    } catch (error) {
+      console.error('Generation error:', error)
+      setGeneratedImages(prev => prev.map(img => 
+        img.id === item.id 
+          ? { ...img, status: 'failed' as const, error: (error as Error).message }
+          : img
+      ))
+      await upsertGeneration(
+        { ...item, refImageUrls: refUrls, refImagePaths: refPaths },
+        {
+          status: 'failed',
+          error: (error as Error).message,
+          refImageUrls: refUrls,
+          refImagePaths: refPaths,
+        }
+      )
+    } finally {
+      activeGenerationsRef.current = Math.max(0, activeGenerationsRef.current - 1)
+      setActiveGenerations(activeGenerationsRef.current)
+    }
+  }
+
+  // Queue processor - runs continuously when there are items
+  const processQueue = async () => {
+    if (isProcessingQueueRef.current) return
+    isProcessingQueueRef.current = true
+    
+    console.log(`[Queue] Starting processor, ${generationQueueRef.current.length} items in queue`)
+    
+    while (generationQueueRef.current.length > 0) {
+      // Wait if we're at max concurrent
+      while (activeGenerationsRef.current >= MAX_CONCURRENT_API_CALLS) {
+        await new Promise(r => setTimeout(r, 200))
+      }
+      
+      // Get next item from queue
+      const nextItem = generationQueueRef.current.shift()
+      if (!nextItem) break
+      
+      // Increment active count
+      activeGenerationsRef.current++
+      setActiveGenerations(activeGenerationsRef.current)
+      
+      console.log(`[Queue] Processing item, ${generationQueueRef.current.length} remaining, ${activeGenerationsRef.current} active`)
+      
+      // Process in background (don't await)
+      processQueueItem(nextItem)
+      
+      // Delay before starting next to avoid rate limits
+      if (generationQueueRef.current.length > 0) {
+        await new Promise(r => setTimeout(r, API_CALL_DELAY_MS))
+      }
+    }
+    
+    isProcessingQueueRef.current = false
+    console.log('[Queue] Processor finished')
+    
+    // Check if we should stop the generating state
+    if (activeGenerationsRef.current === 0) {
+      setIsGenerating(false)
+    }
+  }
+
+  // Generate images - adds to queue and starts processor
   const generateImages = async () => {
     if (!prompt.trim() || selectedModels.size === 0) return
     
     setIsGenerating(true)
     const modelsToGenerate = Array.from(selectedModels)
+    
+    // Capture current reference images for this batch
+    const currentRefImages = [...referenceImagesRef.current]
     
     const placeholders: GeneratedImage[] = []
     for (const modelKey of modelsToGenerate) {
@@ -724,117 +879,17 @@ export default function GeneratePage() {
       }
     }
     
+    // Add placeholders to UI immediately
     setGeneratedImages(prev => [...placeholders, ...prev])
     
-    const MAX_CONCURRENT = 3
-    const DELAY_MS = 500
-    let completed = 0
+    // Add to queue with captured reference images
+    const queueItems = placeholders.map(p => ({ ...p, refImages: currentRefImages }))
+    generationQueueRef.current.push(...queueItems)
     
-    const processGeneration = async (placeholder: GeneratedImage) => {
-      let refUrls: string[] = []
-      let refPaths: string[] = []
-      try {
-        const model = IMAGE_MODELS[placeholder.modelKey]
-        const params = placeholder.params || {}
-        const payload = model.buildPayload(placeholder.prompt, placeholder.aspectRatio, params)
-        
-        console.log(`[Generate] Model: ${model.name}, Params:`, params, 'Payload:', payload)
-        
-        if (referenceImages.length > 0 && model.refImages) {
-          const refData = referenceImages.slice(0, model.refImages.max).map(r => r.dataUrl)
-          if (model.refImages.format === 'single') {
-            (payload as Record<string, unknown>)[model.refImages.param] = refData[0]
-          } else {
-            (payload as Record<string, unknown>)[model.refImages.param] = refData
-          }
-        }
-
-        if (referenceImages.length > 0) {
-          const refUploads = await uploadReferenceImages(placeholder.id)
-          refUrls = refUploads.map((r) => r.url)
-          refPaths = refUploads.map((r) => r.key)
-        }
-        
-        const createRes = await fetch('/api/replicate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'create',
-            model: model.id,
-            input: payload
-          })
-        })
-        
-        const prediction = await createRes.json()
-        
-        if (!createRes.ok || prediction.error) {
-          throw new Error(prediction.error || 'Failed to create prediction')
-        }
-        
-        const pollUrl = prediction.urls?.get
-        if (!pollUrl) throw new Error('No poll URL returned')
-
-        const trackedImage: GeneratedImage = {
-          ...placeholder,
-          refImageUrls: refUrls,
-          refImagePaths: refPaths,
-          pollUrl,
-          predictionId: prediction.id,
-        }
-
-        setGeneratedImages((prev) =>
-          prev.map((img) =>
-            img.id === placeholder.id
-              ? { ...img, refImageUrls: refUrls, refImagePaths: refPaths, pollUrl, predictionId: prediction.id }
-              : img
-          )
-        )
-
-        await upsertGeneration(trackedImage, {
-          status: 'generating',
-          pollUrl,
-          predictionId: prediction.id,
-          refImageUrls: refUrls,
-          refImagePaths: refPaths,
-        })
-
-        await startPolling(trackedImage, pollUrl, prediction.id)
-        
-      } catch (error) {
-        console.error('Generation error:', error)
-        setGeneratedImages(prev => prev.map(img => 
-          img.id === placeholder.id 
-            ? { ...img, status: 'failed' as const, error: (error as Error).message }
-            : img
-        ))
-        await upsertGeneration(
-          { ...placeholder, refImageUrls: refUrls, refImagePaths: refPaths },
-          {
-            status: 'failed',
-            error: (error as Error).message,
-            refImageUrls: refUrls,
-            refImagePaths: refPaths,
-          }
-        )
-      } finally {
-        completed++
-        setActiveGenerations(prev => Math.max(0, prev - 1))
-        if (completed >= placeholders.length) {
-          setIsGenerating(false)
-        }
-      }
-    }
+    console.log(`[Queue] Added ${queueItems.length} items, total queue: ${generationQueueRef.current.length}`)
     
-    for (let i = 0; i < placeholders.length; i++) {
-      while (activeGenerations >= MAX_CONCURRENT) {
-        await new Promise(r => setTimeout(r, 100))
-      }
-      setActiveGenerations(prev => prev + 1)
-      processGeneration(placeholders[i])
-      if (i < placeholders.length - 1) {
-        await new Promise(r => setTimeout(r, DELAY_MS))
-      }
-    }
+    // Start processing queue (if not already running)
+    processQueue()
   }
 
   const toggleFavorite = async (id: string) => {
