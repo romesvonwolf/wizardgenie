@@ -72,6 +72,7 @@ export default function GeneratePage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [gridColumns, setGridColumns] = useState(4)
   const [hasMoreGenerations, setHasMoreGenerations] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -1109,13 +1110,18 @@ export default function GeneratePage() {
   }
 
   // Wait for collections to load before showing filtered favorites to avoid flicker
-  const visibleImages = openCollectionId
+  const baseImages = openCollectionId
     ? collectionItems
     : showFavoritesOnly
       ? (collectionsLoaded 
           ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
           : []) // Show empty until collections are loaded
       : generatedImages
+
+  // Apply search filter
+  const visibleImages = searchQuery.trim()
+    ? baseImages.filter((img) => img.prompt?.toLowerCase().includes(searchQuery.toLowerCase()))
+    : baseImages
 
   // Keyboard navigation for lightbox
   useEffect(() => {
@@ -1456,6 +1462,31 @@ export default function GeneratePage() {
               )}
             </div>
             <div className="flex items-center gap-6">
+              {/* Search */}
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search prompts..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="bg-[#111] border border-[#222] rounded-lg px-3 py-1.5 pl-8 text-xs text-white placeholder-[#555] w-44 focus:border-[#8fb4ff]/50 focus:outline-none transition-colors"
+                />
+                <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#555]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#555] hover:text-white transition-colors"
+                  >
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
                 <span>Grid</span>
                 <input
