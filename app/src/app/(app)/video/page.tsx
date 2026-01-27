@@ -12,9 +12,8 @@ function getModelCreditParams(model: VideoModel, modelParams: Record<string, Rec
   return {
     duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
     resolution: params.resolution || model.params.resolution?.default || '720p',
-    variant: params.interpolate_output ? 'interpolate' : 'base',
-    withAudio: params.with_audio ?? model.params.with_audio?.default ?? true,
-    ...params
+    interpolate_output: params.interpolate_output ?? false,
+    with_audio: params.with_audio ?? model.params.with_audio?.default ?? false,
   }
 }
 
@@ -1179,12 +1178,13 @@ export default function VideoPage() {
         </section>
       </main>
 
-      {/* Global settings popover */}
+      {/* Global settings popover - Uses VIDEO_MODELS params for consistency with credit calculation */}
       {settingsPopoverOpen && expandedModel && (() => {
-        const schema = modelSchemas[expandedModel]
-        if (!schema) return null
-        const inputs = (schema.inputs || []).filter((i) => !['prompt'].includes(i.key))
-          .filter((i) => !/(image|images|input_image|image_input|last_image|end_image|start_image)/i.test(i.key))
+        const videoModel = VIDEO_MODELS.find(m => m.id === expandedModel)
+        if (!videoModel) return null
+        const paramEntries = Object.entries(videoModel.params)
+        const currentCredits = getVideoCredits(expandedModel, getModelCreditParams(videoModel, modelParams))
+        
         return (
           <div className="fixed inset-0 z-[2500] flex items-center justify-center p-6" onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }}>
             <div
@@ -1192,51 +1192,40 @@ export default function VideoPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-bold text-white uppercase tracking-wider">Model Settings</span>
+                <span className="text-[10px] font-bold text-white uppercase tracking-wider">{videoModel.name} Settings</span>
                 <button onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }} className="text-[#999] hover:text-white cursor-pointer">
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
               </div>
 
-              {/* Video Duration Calculator */}
-              {calculateVideoDuration() && (
-                <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
-                  <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Video Length:</span>
-                  <span className="text-sm font-bold text-[#8fb4ff]">{calculateVideoDuration()}</span>
-                </div>
+              {/* Live Credit Display */}
+              <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
+                <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Estimated Cost:</span>
+                <span className="text-sm font-bold text-[#8fb4ff]">{currentCredits} credits</span>
+              </div>
+
+              {paramEntries.length === 0 && (
+                <div className="text-[11px] text-[#bbb]">No configurable settings for this model.</div>
               )}
 
-              {!schema && (
-                <div className="text-[11px] text-[#bbb]">Loading settings…</div>
-              )}
+              {paramEntries.map(([key, param]) => {
+                const value = modelParams[expandedModel]?.[key] ?? param.default
 
-              {schema && inputs.length === 0 && (
-                <div className="text-[11px] text-[#bbb]">No configurable settings found.</div>
-              )}
-
-              {inputs.map((input) => {
-                // Filter out LoRA-related settings
-                if (input.key.toLowerCase().includes('lora')) {
-                  return null
-                }
-
-                const value = modelParams[expandedModel]?.[input.key] ?? input.default
-                const tooltip = getParamTooltip(input.key)
-                
-                if (input.enum) {
+                // Enum type - dropdown
+                if (param.type === 'enum' && param.options) {
                   return (
-                    <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
+                    <div key={key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{param.label}</label>
+                      {param.description && <div className="text-[8px] text-[#999] leading-tight mb-1">{param.description}</div>}
                       <select
                         value={String(value ?? '')}
                         onChange={(e) => setModelParams((prev) => ({
                           ...prev,
-                          [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
+                          [expandedModel]: { ...prev[expandedModel], [key]: e.target.value },
                         }))}
                         className="w-full bg-black border border-[#333] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
                       >
-                        {input.enum.map((opt) => (
+                        {param.options.map((opt) => (
                           <option key={opt} value={opt}>{opt}</option>
                         ))}
                       </select>
@@ -1244,16 +1233,17 @@ export default function VideoPage() {
                   )
                 }
 
-                if (input.type === 'boolean') {
+                // Boolean type - toggle button
+                if (param.type === 'bool') {
                   const boolVal = Boolean(value)
                   return (
-                    <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
+                    <div key={key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{param.label}</label>
+                      {param.description && <div className="text-[8px] text-[#999] leading-tight mb-1">{param.description}</div>}
                       <button
                         onClick={() => setModelParams((prev) => ({
                           ...prev,
-                          [expandedModel]: { ...prev[expandedModel], [input.key]: !boolVal },
+                          [expandedModel]: { ...prev[expandedModel], [key]: !boolVal },
                         }))}
                         className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
                           boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#bbb] border-[#333]'
@@ -1264,55 +1254,41 @@ export default function VideoPage() {
                         </div>
                         <div>{boolVal ? 'ENABLED' : 'DISABLED'}</div>
                       </button>
-                      <div className="text-[8px] text-[#999] text-center">
-                        {boolVal ? '✓ Currently active' : '○ Currently inactive'}
-                      </div>
                     </div>
                   )
                 }
 
-                if (input.type === 'number' || input.type === 'integer') {
-                  const min = input.minimum ?? 0
-                  const max = input.maximum ?? 100
+                // Int/Float type - slider
+                if (param.type === 'int' || param.type === 'float') {
+                  const min = param.min ?? 0
+                  const max = param.max ?? 100
+                  const step = param.step ?? (param.type === 'float' ? 0.1 : 1)
                   return (
-                    <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
+                    <div key={key} className="space-y-1.5">
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{param.label}</label>
+                      {param.description && <div className="text-[8px] text-[#999] leading-tight mb-1">{param.description}</div>}
                       <div className="flex items-center gap-3">
                         <input
                           type="range"
                           min={min}
                           max={max}
-                          value={Number(value ?? min)}
+                          step={step}
+                          value={Number(value ?? param.default)}
                           onChange={(e) => setModelParams((prev) => ({
                             ...prev,
-                            [expandedModel]: { ...prev[expandedModel], [input.key]: Number(e.target.value) },
+                            [expandedModel]: { ...prev[expandedModel], [key]: Number(e.target.value) },
                           }))}
                           className="flex-1 accent-[#8fb4ff] h-1 bg-[#333] rounded-full appearance-none cursor-pointer"
                         />
-                        <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">
-                          {String(value ?? min)}
+                        <span className="text-[10px] font-mono text-[#8fb4ff] w-12 text-right font-bold">
+                          {String(value ?? param.default)}
                         </span>
                       </div>
                     </div>
                   )
                 }
 
-                return (
-                  <div key={input.key} className="space-y-1.5">
-                    <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
-                    {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
-                    <input
-                      type="text"
-                      value={String(value ?? '')}
-                      onChange={(e) => setModelParams((prev) => ({
-                        ...prev,
-                        [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
-                      }))}
-                      className="w-full bg-black border border-[#333] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff]"
-                    />
-                  </div>
-                )
+                return null
               })}
             </div>
           </div>
