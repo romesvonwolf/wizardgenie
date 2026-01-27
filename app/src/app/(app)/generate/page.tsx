@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, calculateCost, getMaxRefImages, getModelCost } from '@/lib/models'
+import { IMAGE_MODELS, MODEL_ORDER, ASPECT_RATIOS, isAspectCompatible, getMaxRefImages, getModelCredits, CREDITS_PER_DOLLAR } from '@/lib/models'
 import { createClient } from '@/lib/supabase/client'
 import { debounce } from 'lodash'
 import CollectionsManager from '@/components/CollectionsManager'
@@ -648,8 +648,8 @@ export default function GeneratePage() {
       metrics: metrics ?? image.metrics ?? null,
     }
 
-    // Calculate cost based on params for variable-price models
-    const calculatedCost = image.cost ?? getModelCost(image.modelKey, params)
+    // Calculate credits based on params for variable-price models (store as dollars for DB compatibility)
+    const calculatedCost = image.cost ?? (getModelCredits(image.modelKey, params) / CREDITS_PER_DOLLAR)
 
     const { error: upsertError } = await supabase.from('generations').upsert(
       {
@@ -1299,7 +1299,7 @@ export default function GeneratePage() {
                           {model.name}
                         </span>
                         <div className="flex items-center gap-1.5 text-[10px] text-[#777]">
-                          <span className="text-[#8fb4ff] font-semibold">${getModelCost(key, modelParams[key] || {}).toFixed(2)}</span>
+                          <span className="text-[#8fb4ff] font-semibold">{getModelCredits(key, modelParams[key] || {})} credits</span>
                           <span className="text-[#444]">•</span>
                           <span>{model.refImages?.max || 0} refs</span>
                         </div>
@@ -1372,7 +1372,7 @@ export default function GeneratePage() {
                     }`}
                   >
                     <div className="font-medium truncate">{model.name}</div>
-                    <div className="text-[9px] opacity-70 mt-0.5">${getModelCost(key, modelParams[key] || {}).toFixed(2)}</div>
+                    <div className="text-[9px] opacity-70 mt-0.5">{getModelCredits(key, modelParams[key] || {})} credits</div>
                   </button>
                 )
               })}
@@ -1715,9 +1715,9 @@ export default function GeneratePage() {
                       {IMAGE_MODELS[image.modelKey] && (
                         <div 
                           className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-emerald-400 font-semibold opacity-0 group-hover:opacity-100 transition-opacity" 
-                          title={`Cost: $${(image.cost ?? getModelCost(image.modelKey, image.params ?? {})).toFixed(3)} per image${image.metrics?.predict_time ? ` | Time: ${(image.metrics.predict_time as number).toFixed(2)}s` : ''}`}
+                          title={`Credits: ${image.cost ? Math.round(image.cost * CREDITS_PER_DOLLAR) : getModelCredits(image.modelKey, image.params ?? {})} per image${image.metrics?.predict_time ? ` | Time: ${(image.metrics.predict_time as number).toFixed(2)}s` : ''}`}
                         >
-                          ${(image.cost ?? getModelCost(image.modelKey, image.params ?? {})).toFixed(3)}
+                          {image.cost ? Math.round(image.cost * CREDITS_PER_DOLLAR) : getModelCredits(image.modelKey, image.params ?? {})}
                         </div>
                       )}
                     </div>

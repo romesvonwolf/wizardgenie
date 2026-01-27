@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { VIDEO_MODELS, getVideoCost } from '@/lib/video-models'
+import { VIDEO_MODELS, getVideoCredits } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
 import debounce from 'lodash/debounce'
 import CollectionsManager from '@/components/CollectionsManager'
@@ -762,7 +762,7 @@ export default function VideoPage() {
                         <div className="flex items-center gap-1.5 text-[10px] text-[#777]">
                           <span>{model.family}</span>
                           <span className="text-[#444]">•</span>
-                          <span className="text-[#8fb4ff] font-semibold">~${getVideoCost(model.id, { duration: 5 }).toFixed(2)}</span>
+                          <span className="text-[#8fb4ff] font-semibold">~{getVideoCredits(model.id, { duration: 5 })} credits</span>
                         </div>
                       </div>
                     </button>
