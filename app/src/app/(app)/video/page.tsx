@@ -721,7 +721,7 @@ export default function VideoPage() {
         <div className="h-full flex flex-col p-5 overflow-visible">
           <div className="flex items-center justify-between mb-6">
             <span className="text-[10px] text-[#999] uppercase tracking-[0.2em] font-bold">Select Models</span>
-            <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
+            <span className="text-[10px] text-[#888]">{selectedModels.size} selected</span>
           </div>
           <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
             {VIDEO_MODELS.map((model) => {
@@ -749,7 +749,7 @@ export default function VideoPage() {
                         <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
                           {model.name}
                         </span>
-                        <div className="flex items-center gap-2 text-[9px] text-[#444]">
+                        <div className="flex items-center gap-2 text-[9px] text-[#888]">
                           <span>{model.family}</span>
                           <span>•</span>
                           <span className="text-[#8fb4ff]/70 font-bold">{model.cost ? `$${model.cost}` : 'TBD'}</span>
@@ -815,7 +815,7 @@ export default function VideoPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="h-full flex items-center justify-center text-[10px] text-[#444]">
+                  <div className="h-full flex items-center justify-center text-[10px] text-[#888]">
                     Click to upload or drag image
                   </div>
                 )}
@@ -846,7 +846,7 @@ export default function VideoPage() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Describe what you want the image to do..."
-                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#888]"
               />
               <div className="mt-4 pt-4 border-t border-[#1a1a1a]">
                 <div className="text-[9px] text-[#999] uppercase tracking-wider mb-2 font-bold">Quantity</div>

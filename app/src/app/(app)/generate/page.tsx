@@ -1246,10 +1246,10 @@ export default function GeneratePage() {
                         )}
                       </div>
                       <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
+                        <span className={`text-[13px] truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
                           {model.name}
                         </span>
-                        <div className="flex items-center gap-2 text-[9px] text-[#444]">
+                        <div className="flex items-center gap-2 text-[9px] text-[#888]">
                           <span className="text-[#8fb4ff]/70 font-bold">${model.cost.toFixed(2)}</span>
                           <span>•</span>
                           <span>{model.refImages?.max || 0} refs</span>
@@ -1341,7 +1341,7 @@ export default function GeneratePage() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Describe the image you want to create..."
-                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
+                className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#888]"
               />
               
               {/* Aspect + Quantity Row - Bumped up under prompt */}
@@ -1363,7 +1363,7 @@ export default function GeneratePage() {
                           selectedAspect === ratio
                             ? 'bg-white text-black'
                             : allowed
-                              ? 'bg-[#111] text-[#777] hover:text-white border border-[#333]'
+                              ? 'bg-[#111] text-[#bbb] hover:text-white border border-[#333]'
                               : 'bg-[#0e0e0e] text-[#444] border border-[#1b1b1b] opacity-50 cursor-not-allowed'
                         }`}
                       >
@@ -1446,7 +1446,7 @@ export default function GeneratePage() {
                   </div>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-center px-4">
-                    <span className="text-[#333] text-[10px] leading-tight font-medium">Click to upload or drag images here</span>
+                    <span className="text-[#999] text-[10px] leading-tight font-medium">Click to upload or drag images here</span>
                   </div>
                 )}
               </div>
