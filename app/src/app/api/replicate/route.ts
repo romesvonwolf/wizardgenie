@@ -88,6 +88,60 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(data)
     }
 
+    // LIST: List recent predictions (to check for cost data)
+    if (action === 'list') {
+      const response = await fetch(`${REPLICATE_API_URL}/predictions`, {
+        method: 'GET',
+        headers,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        console.error(`[Replicate] List predictions error:`, data)
+        return NextResponse.json(
+          { error: data.detail || 'Failed to list predictions' },
+          { status: response.status }
+        )
+      }
+
+      // Log the first prediction to see all available fields
+      if (data.results && data.results.length > 0) {
+        console.log(`[Replicate] First prediction from list:`, JSON.stringify(data.results[0], null, 2))
+      }
+
+      return NextResponse.json(data)
+    }
+
+    // GET: Get a specific prediction by ID (to check for cost data)
+    if (action === 'get') {
+      const { predictionId } = body
+      if (!predictionId) {
+        return NextResponse.json(
+          { error: 'Prediction ID required' },
+          { status: 400 }
+        )
+      }
+
+      const response = await fetch(`${REPLICATE_API_URL}/predictions/${predictionId}`, {
+        method: 'GET',
+        headers,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        console.error(`[Replicate] Get prediction error:`, data)
+        return NextResponse.json(
+          { error: data.detail || 'Failed to get prediction' },
+          { status: response.status }
+        )
+      }
+
+      console.log(`[Replicate] Get prediction response:`, JSON.stringify(data, null, 2))
+      return NextResponse.json(data)
+    }
+
     // UPLOAD: Upload file to Replicate Files API
     if (action === 'upload') {
       const { fileData, filename, contentType } = body

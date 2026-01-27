@@ -1869,6 +1869,32 @@ export default function GeneratePage() {
                   </pre>
                 </div>
 
+                {/* Fetch fresh data from Replicate */}
+                {debugImage.predictionId && (
+                  <div>
+                    <button
+                      onClick={async () => {
+                        try {
+                          const res = await fetch('/api/replicate', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'get', predictionId: debugImage.predictionId }),
+                          })
+                          const data = await res.json()
+                          alert('Check browser console (F12) for full response!\n\nQuick summary:\n' + JSON.stringify(data, null, 2).slice(0, 500))
+                          console.log('[Debug] Full prediction from Replicate API:', data)
+                        } catch (err) {
+                          console.error('Failed to fetch:', err)
+                        }
+                      }}
+                      className="w-full py-2 px-4 bg-amber-500 text-black font-semibold rounded-lg hover:bg-amber-400 transition-colors"
+                    >
+                      🔍 Fetch Fresh Data from Replicate API
+                    </button>
+                    <p className="text-xs text-[#666] mt-2">This will query Replicate directly using the prediction ID to see ALL available fields including any cost data.</p>
+                  </div>
+                )}
+
                 <div className="text-xs text-[#666] mt-4">
                   <p>💡 Look for fields like <code className="text-amber-400">cost</code>, <code className="text-amber-400">billing</code>, <code className="text-amber-400">price</code>, or <code className="text-amber-400">credits</code> in the response above.</p>
                 </div>
