@@ -287,7 +287,8 @@ export default function VideoPage() {
   const toggleModel = (modelId: string) => {
     const next = new Set(selectedModels)
     if (next.has(modelId)) {
-      if (next.size > 1) next.delete(modelId)
+      // Allow unselecting even the last model
+      next.delete(modelId)
     } else {
       next.add(modelId)
     }
@@ -715,29 +716,38 @@ export default function VideoPage() {
       : 'Recent videos'
 
   return (
-    <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-[52px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-50 hidden md:block">
-        <div className="h-full flex flex-col p-5 overflow-visible">
-          <div className="flex items-center justify-between mb-6">
-            <span className="text-[10px] text-[#999] uppercase tracking-[0.2em] font-bold">Select Models</span>
-            <span className="text-[10px] text-[#888]">{selectedModels.size} selected</span>
+    <div className="min-h-screen bg-black flex flex-col md:flex-row">
+      {/* Sidebar - Matching ImageGen design */}
+      <aside className="fixed left-0 top-[64px] bottom-0 w-[280px] bg-[#0a0a0a] border-r border-[#222] z-50 hidden md:block">
+        <div className="h-full flex flex-col overflow-visible">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#222]">
+            <span className="text-xs text-white font-semibold uppercase tracking-wider">Select Models</span>
+            <span className="text-xs text-[#888] tabular-nums">{selectedModels.size} selected</span>
           </div>
-          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
-            {VIDEO_MODELS.map((model) => {
+
+          {/* Model List */}
+          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar">
+            {VIDEO_MODELS.map((model, index) => {
               const isSelected = selectedModels.has(model.id)
               const isExpanded = expandedModel === model.id
               return (
                 <div key={model.id} className="relative group/model">
-                  <div className={`flex items-center justify-between p-2 rounded-lg transition-all border ${
-                    isSelected ? 'bg-[#0f1626] border-[#8fb4ff]/30 ring-1 ring-[#8fb4ff]/20' : 'bg-transparent border-transparent hover:bg-white/5'
-                  }`}>
+                  <div 
+                    className={`flex items-center justify-between px-5 py-3 transition-all ${
+                      isSelected 
+                        ? 'bg-[#8fb4ff]/10' 
+                        : 'hover:bg-white/[0.03]'
+                    } ${index !== VIDEO_MODELS.length - 1 ? 'border-b border-[#1a1a1a]' : ''}`}
+                  >
                     <button
                       onClick={() => toggleModel(model.id)}
                       className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#999]'
+                      <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+                        isSelected 
+                          ? 'bg-[#8fb4ff] border-[#8fb4ff]' 
+                          : 'border-[#444] group-hover/model:border-[#666]'
                       }`}>
                         {isSelected && (
                           <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
@@ -745,14 +755,14 @@ export default function VideoPage() {
                           </svg>
                         )}
                       </div>
-                      <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
+                      <div className="flex flex-col overflow-hidden min-w-0">
+                        <span className={`text-sm font-semibold truncate ${isSelected ? 'text-white' : 'text-[#ccc]'}`}>
                           {model.name}
                         </span>
-                        <div className="flex items-center gap-2 text-[9px] text-[#888]">
+                        <div className="flex items-center gap-1.5 text-[10px] text-[#777]">
                           <span>{model.family}</span>
-                          <span>•</span>
-                          <span className="text-[#8fb4ff]/70 font-bold">{model.cost ? `$${model.cost}` : 'TBD'}</span>
+                          <span className="text-[#444]">•</span>
+                          <span className="text-[#8fb4ff] font-semibold">{model.cost ? `$${model.cost}` : 'TBD'}</span>
                         </div>
                       </div>
                     </button>
@@ -766,14 +776,16 @@ export default function VideoPage() {
                           openSettings(model.id)
                         }
                       }}
-                      className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                        isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#999] hover:text-white hover:bg-white/10'
+                      className={`ml-2 p-2 rounded-lg transition-all cursor-pointer ${
+                        isExpanded 
+                          ? 'bg-[#8fb4ff] text-black' 
+                          : 'text-[#666] hover:text-white hover:bg-white/10'
                       }`}
                       title="Settings"
                     >
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
                       </svg>
                     </button>
                   </div>
@@ -784,7 +796,7 @@ export default function VideoPage() {
         </div>
       </aside>
 
-      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-20 md:pt-20">
+      <main className="flex-1 md:ml-[280px] relative p-6 md:p-10 pt-20 md:pt-20">
         <section className="max-w-[1000px] mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 mb-6">
             <div
@@ -870,13 +882,22 @@ export default function VideoPage() {
           </div>
 
           <div className="flex justify-end mb-10">
-            <button
-              onClick={generateVideos}
-              disabled={selectedModels.size === 0 || referenceImages.length === 0}
-              className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
-            </button>
+            {selectedModels.size === 0 ? (
+              <button
+                disabled
+                className="px-10 py-3 rounded-xl text-sm font-bold bg-[#333] text-[#888] cursor-not-allowed"
+              >
+                Select a Model
+              </button>
+            ) : (
+              <button
+                onClick={generateVideos}
+                disabled={referenceImages.length === 0}
+                className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">
