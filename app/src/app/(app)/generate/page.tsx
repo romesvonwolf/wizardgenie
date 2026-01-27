@@ -484,8 +484,8 @@ export default function GeneratePage() {
         const ctx = canvas.getContext('2d')!
         ctx.drawImage(img, 0, 0, width, height)
         
-        // 85% quality JPEG - good balance of quality vs size
-        const result = canvas.toDataURL('image/jpeg', 0.85)
+        // 95% quality JPEG - high quality with reasonable size
+        const result = canvas.toDataURL('image/jpeg', 0.95)
         const newSize = Math.round(result.length / 1024)
         console.log(`[RefImage] Resized: ${Math.round(width)}x${Math.round(height)}, ~${newSize}KB (${Math.round((1 - newSize/originalSize) * 100)}% reduction)`)
         
