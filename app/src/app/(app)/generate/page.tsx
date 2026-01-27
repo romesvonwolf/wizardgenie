@@ -1527,14 +1527,20 @@ export default function GeneratePage() {
               visibleImages.map(image => (
               <div
                 key={image.id}
-                draggable={image.status === 'completed' && showFavoritesOnly}
+                draggable={image.status === 'completed'}
                 onDragStart={(e) => {
-                  if (image.status === 'completed' && showFavoritesOnly) {
+                  if (image.status !== 'completed') {
+                    e.preventDefault()
+                    return
+                  }
+                  // Always allow dragging for reference images
+                  e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
+                  e.dataTransfer.setData('text/plain', image.imageUrl)
+                  // In favorites, also set the item data for collection drops
+                  if (showFavoritesOnly) {
                     e.dataTransfer.setData('application/x-wizardgenie-item', JSON.stringify(image))
                     e.dataTransfer.effectAllowed = 'move'
-                  } else if (image.status === 'completed') {
-                    e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
-                    e.dataTransfer.setData('text/plain', image.imageUrl)
+                  } else {
                     e.dataTransfer.effectAllowed = 'copy'
                   }
                 }}
@@ -1567,39 +1573,27 @@ export default function GeneratePage() {
                   </div>
                 ) : (
                   <>
-                    <a 
-                      href={image.imageUrl} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      onClick={(e) => { e.preventDefault(); setLightboxImage(image) }}
+                    {/* Image - draggable=false so parent div handles drag */}
+                    <img
+                      src={image.thumbnailUrl || image.imageUrl}
+                      alt={image.prompt}
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                       draggable={false}
-                    >
-                      <img
-                        src={image.thumbnailUrl || image.imageUrl}
-                        alt={image.prompt}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData('application/x-wizardgenie-image', JSON.stringify(image))
-                          e.dataTransfer.setData('text/plain', image.imageUrl)
-                          e.dataTransfer.effectAllowed = 'copy'
-                        }}
-                      />
-                    </a>
+                    />
 
-                    {/* Model badge */}
-                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                    {/* Model badge - pointer-events-none to allow dragging */}
+                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest pointer-events-none">
                       {image.modelName}
                     </div>
                     
-                    {/* Hover Overlay */}
+                    {/* Hover Overlay - pointer-events-none allows dragging through it */}
                     <div
-                      className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between"
+                      className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-between pointer-events-none"
                       style={{ padding: overlayPadding }}
                     >
                       <div />
                       
-                      <div className="flex items-end justify-between">
+                      <div className="flex items-end justify-between pointer-events-auto">
                         <div className="flex gap-2.5">
                           <button
                             onClick={(e) => { e.stopPropagation(); downloadImage(image) }}
