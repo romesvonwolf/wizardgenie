@@ -633,29 +633,52 @@ export default function GeneratePage() {
   }
 
   const startPolling = async (image: GeneratedImage, pollUrl: string, predictionId?: string | null) => {
-    if (pollingIdsRef.current.has(image.id)) return
+    if (pollingIdsRef.current.has(image.id)) {
+      console.log(`[Poll] Already polling ${image.id}, skipping`)
+      return
+    }
     pollingIdsRef.current.add(image.id)
+    console.log(`[Poll] Started polling ${image.id}`)
 
     let attempts = 0
-    const maxAttempts = 120
+    const maxAttempts = 180  // 3 minutes max
 
     try {
       while (attempts < maxAttempts) {
         await new Promise((r) => setTimeout(r, 1000))
 
-        const pollRes = await fetch('/api/replicate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'poll',
-            pollUrl,
-          }),
-        })
+        let pollRes: Response
+        let result: Record<string, unknown>
+        
+        try {
+          pollRes = await fetch('/api/replicate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'poll',
+              pollUrl,
+            }),
+          })
+          result = await pollRes.json()
+        } catch (fetchError) {
+          console.error(`[Poll] Fetch error for ${image.id}:`, fetchError)
+          attempts++
+          continue  // Retry on network errors
+        }
 
-        const result = await pollRes.json()
+        if (!pollRes.ok) {
+          console.error(`[Poll] HTTP error for ${image.id}: ${pollRes.status}`, result)
+          attempts++
+          continue
+        }
 
-        if (result.status === 'succeeded') {
-          const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output
+        if (attempts % 10 === 0) {
+          console.log(`[Poll] ${image.id} status: ${result.status}, attempt ${attempts}`)
+        }
+
+        if (result.status === 'succeeded' && result.output) {
+          const output = result.output as string | string[]
+          const imageUrl = Array.isArray(output) ? output[0] : output
           const uploaded = await uploadToB2(image, imageUrl)
           let thumbnailUpload: { publicUrl: string; storageKey: string } | null = null
           try {
@@ -689,7 +712,7 @@ export default function GeneratePage() {
           })
           return
         } else if (result.status === 'failed' || result.status === 'canceled') {
-          throw new Error(result.error || 'Generation failed')
+          throw new Error((result.error as string) || 'Generation failed')
         }
 
         attempts++
@@ -743,6 +766,8 @@ export default function GeneratePage() {
         refPaths = refUploads.map((r) => r.key)
       }
       
+      console.log(`[Queue] Sending to Replicate: ${model.id}`)
+      
       const createRes = await fetch('/api/replicate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -755,12 +780,19 @@ export default function GeneratePage() {
       
       const prediction = await createRes.json()
       
+      console.log(`[Queue] Replicate response:`, { status: createRes.status, ok: createRes.ok, error: prediction.error, id: prediction.id })
+      
       if (!createRes.ok || prediction.error) {
-        throw new Error(prediction.error || 'Failed to create prediction')
+        throw new Error(prediction.error || prediction.detail || `API error: ${createRes.status}`)
       }
       
       const pollUrl = prediction.urls?.get
-      if (!pollUrl) throw new Error('No poll URL returned')
+      if (!pollUrl) {
+        console.error('[Queue] No poll URL in response:', prediction)
+        throw new Error('No poll URL returned')
+      }
+      
+      console.log(`[Queue] Starting poll for ${item.id}, pollUrl: ${pollUrl}`)
 
       const trackedImage: GeneratedImage = {
         ...item,
