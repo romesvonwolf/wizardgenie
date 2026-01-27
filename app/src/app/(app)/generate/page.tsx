@@ -142,19 +142,34 @@ export default function GeneratePage() {
   }, [])
 
   const resumePendingGenerations = (items: GeneratedImage[]) => {
-    const pending = items.filter((g) => g.status === 'generating' && g.pollUrl)
-    if (pending.length === 0) return
+    // Items with pollUrl: resume polling
+    const withPollUrl = items.filter((g) => g.status === 'generating' && g.pollUrl)
+    // Items without pollUrl: need to be re-queued
+    const withoutPollUrl = items.filter((g) => g.status === 'generating' && !g.pollUrl)
+    
+    if (withPollUrl.length === 0 && withoutPollUrl.length === 0) return
+    
     setIsGenerating(true)
-    pending.forEach((generation) => {
+    
+    // Resume polling for items that have poll URLs
+    withPollUrl.forEach((generation) => {
       setActiveGenerations((prev) => prev + 1)
       startPolling(generation, generation.pollUrl!, generation.predictionId).finally(() => {
         setActiveGenerations((prev) => {
           const next = Math.max(0, prev - 1)
-          if (next === 0) setIsGenerating(false)
+          if (next === 0 && generationQueueRef.current.length === 0) setIsGenerating(false)
           return next
         })
       })
     })
+    
+    // Re-queue items that don't have poll URLs yet
+    if (withoutPollUrl.length > 0) {
+      console.log(`[Resume] Re-queuing ${withoutPollUrl.length} items without poll URLs`)
+      const queueItems = withoutPollUrl.map(p => ({ ...p, refImages: [] as ReferenceImage[] }))
+      generationQueueRef.current.push(...queueItems)
+      processQueue()
+    }
   }
 
   // Keep refs in sync with state
@@ -913,6 +928,15 @@ export default function GeneratePage() {
     
     // Add placeholders to UI immediately
     setGeneratedImages(prev => [...placeholders, ...prev])
+    
+    // Save all placeholders to database immediately so they persist on refresh
+    for (const placeholder of placeholders) {
+      await upsertGeneration(placeholder, {
+        status: 'generating',
+        refImageUrls: currentRefImages.length > 0 ? currentRefImages.map(r => r.dataUrl.substring(0, 100)) : [], // Store indicator that refs exist
+        refImagePaths: [],
+      })
+    }
     
     // Add to queue with captured reference images
     const queueItems = placeholders.map(p => ({ ...p, refImages: currentRefImages }))
