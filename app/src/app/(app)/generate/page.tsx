@@ -773,17 +773,51 @@ export default function GeneratePage() {
       
       console.log(`[Generate] Model: ${model.name}, Params:`, params, 'Payload:', payload)
       
-      // Add reference images to payload
+      // Upload reference images to Replicate Files API first, then use URLs in payload
+      // This avoids 413 Content Too Large errors from sending base64 in the request body
       if (refImages.length > 0 && model.refImages) {
-        const refData = refImages.slice(0, model.refImages.max).map(r => r.dataUrl)
+        const imagesToUpload = refImages.slice(0, model.refImages.max)
+        const replicateUrls: string[] = []
+        
+        console.log(`[Queue] Uploading ${imagesToUpload.length} reference images to Replicate Files API`)
+        
+        for (const ref of imagesToUpload) {
+          try {
+            const uploadRes = await fetch('/api/replicate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'upload',
+                fileData: ref.dataUrl,
+                filename: `ref-${Date.now()}.jpg`,
+                contentType: 'image/jpeg'
+              })
+            })
+            
+            if (!uploadRes.ok) {
+              const err = await uploadRes.json()
+              console.error('[Queue] Failed to upload ref image:', err)
+              throw new Error(err.error || 'Failed to upload reference image')
+            }
+            
+            const uploadData = await uploadRes.json()
+            console.log(`[Queue] Uploaded ref image: ${uploadData.publicUrl}`)
+            replicateUrls.push(uploadData.publicUrl)
+          } catch (err) {
+            console.error('[Queue] Ref image upload error:', err)
+            throw err
+          }
+        }
+        
+        // Add Replicate URLs to payload (not base64)
         if (model.refImages.format === 'single') {
-          (payload as Record<string, unknown>)[model.refImages.param] = refData[0]
+          (payload as Record<string, unknown>)[model.refImages.param] = replicateUrls[0]
         } else {
-          (payload as Record<string, unknown>)[model.refImages.param] = refData
+          (payload as Record<string, unknown>)[model.refImages.param] = replicateUrls
         }
       }
 
-      // Upload reference images to B2 for storage
+      // Upload reference images to B2 for storage (separate from Replicate upload)
       if (refImages.length > 0) {
         const refUploads = await uploadReferenceImages(item.id, refImages)
         refUrls = refUploads.map((r) => r.url)
