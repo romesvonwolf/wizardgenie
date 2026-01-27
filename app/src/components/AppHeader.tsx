@@ -28,7 +28,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-md border-b border-[#333]">
+    <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-md border-b border-[#333] pointer-events-auto">
       <div className="flex items-center justify-between px-8 h-16 max-w-[1400px] mx-auto">
         {/* Logo */}
         <div className="flex items-center gap-3 shrink-0">
