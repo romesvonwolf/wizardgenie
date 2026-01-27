@@ -362,11 +362,16 @@ export default function GeneratePage() {
   const toggleModel = (modelKey: string) => {
     const newSelected = new Set(selectedModels)
     if (newSelected.has(modelKey)) {
-      if (newSelected.size > 1) {
-        newSelected.delete(modelKey)
-      }
+      // Allow unselecting even the last model
+      newSelected.delete(modelKey)
     } else {
       newSelected.add(modelKey)
+    }
+    
+    // Skip aspect ratio check if no models selected
+    if (newSelected.size === 0) {
+      setSelectedModels(newSelected)
+      return
     }
 
     const compatibleAspect = getFirstCompatibleAspect(newSelected)
@@ -1206,18 +1211,20 @@ export default function GeneratePage() {
 
       {/* SIDEBAR - Desktop Models */}
       <aside 
-        className={`fixed left-0 top-[52px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-50 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed left-0 top-[64px] bottom-0 w-[280px] bg-[#0a0a0a] border-r border-[#222] z-50 transition-transform duration-300 md:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-full flex flex-col p-5 overflow-visible">
-          <div className="flex items-center justify-between mb-6">
-            <span className="text-[10px] text-[#999] uppercase tracking-[0.2em] font-bold">Select Models</span>
-            <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
+        <div className="h-full flex flex-col overflow-visible">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#222]">
+            <span className="text-xs text-white font-semibold uppercase tracking-wider">Select Models</span>
+            <span className="text-xs text-[#888] tabular-nums">{selectedModels.size} selected</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
-            {MODEL_ORDER.map(key => {
+          {/* Model List */}
+          <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar">
+            {MODEL_ORDER.map((key, index) => {
               const model = IMAGE_MODELS[key]
               const isSelected = selectedModels.has(key)
               const isExpanded = expandedModel === key
@@ -1226,18 +1233,20 @@ export default function GeneratePage() {
               return (
                 <div key={key} className="relative group/model">
                   <div 
-                    className={`flex items-center justify-between p-2 rounded-lg transition-all border ${
+                    className={`flex items-center justify-between px-5 py-3 transition-all ${
                       isSelected 
-                        ? 'bg-[#0f1626] border-[#8fb4ff]/30 ring-1 ring-[#8fb4ff]/20' 
-                        : 'bg-transparent border-transparent hover:bg-white/5'
-                    }`}
+                        ? 'bg-[#8fb4ff]/10' 
+                        : 'hover:bg-white/[0.03]'
+                    } ${index !== MODEL_ORDER.length - 1 ? 'border-b border-[#1a1a1a]' : ''}`}
                   >
                     <button
                       onClick={() => toggleModel(key)}
                       className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#999]'
+                      <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+                        isSelected 
+                          ? 'bg-[#8fb4ff] border-[#8fb4ff]' 
+                          : 'border-[#444] group-hover/model:border-[#666]'
                       }`}>
                         {isSelected && (
                           <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
@@ -1245,19 +1254,19 @@ export default function GeneratePage() {
                           </svg>
                         )}
                       </div>
-                      <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
+                      <div className="flex flex-col overflow-hidden min-w-0">
+                        <span className={`text-sm font-semibold truncate ${isSelected ? 'text-white' : 'text-[#ccc]'}`}>
                           {model.name}
                         </span>
-                        <div className="flex items-center gap-2 text-[9px] text-[#888]">
-                          <span className="text-[#8fb4ff]/70 font-bold">${model.cost.toFixed(2)}</span>
-                          <span>•</span>
+                        <div className="flex items-center gap-1.5 text-[10px] text-[#777]">
+                          <span className="text-[#8fb4ff] font-semibold">${model.cost.toFixed(2)}</span>
+                          <span className="text-[#444]">•</span>
                           <span>{model.refImages?.max || 0} refs</span>
                         </div>
                       </div>
                     </button>
 
-                    {/* ALWAYS show settings if they exist */}
+                    {/* Settings button */}
                     {hasParams && (
                       <button
                         onClick={(e) => {
@@ -1269,28 +1278,31 @@ export default function GeneratePage() {
                             openSettings(key, e.currentTarget)
                           }
                         }}
-                        className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                          isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#999] hover:text-white hover:bg-white/10'
+                        className={`ml-2 p-2 rounded-lg transition-all cursor-pointer ${
+                          isExpanded 
+                            ? 'bg-[#8fb4ff] text-black' 
+                            : 'text-[#666] hover:text-white hover:bg-white/10'
                         }`}
                         title="Settings"
                       >
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <circle cx="12" cy="12" r="3"></circle>
+                          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
                         </svg>
                       </button>
                     )}
                   </div>
-
-                  {/* Popover rendered globally to avoid clipping */}
                 </div>
               )
             })}
           </div>
 
-          <div className="pt-5 border-t border-[#1a1a1a] flex items-center justify-between text-[11px] font-medium">
-            <span className="text-[#999]">ESTIMATED</span>
-            <span className="text-[#8fb4ff] font-bold text-sm">${totalCost.toFixed(2)}</span>
+          {/* Footer - Estimated Cost */}
+          <div className="px-5 py-4 border-t border-[#222] bg-[#0a0a0a]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[#888] uppercase tracking-wider font-medium">Estimated</span>
+              <span className="text-[#8fb4ff] font-bold text-lg tabular-nums">${totalCost.toFixed(2)}</span>
+            </div>
           </div>
         </div>
       </aside>
@@ -1474,14 +1486,16 @@ export default function GeneratePage() {
               onClick={generateImages}
               disabled={!prompt.trim() || selectedModels.size === 0}
               className={`px-12 py-4 rounded-xl text-base font-bold transition-all cursor-pointer shadow-2xl ${
-                isGenerating 
-                  ? 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]' 
+                selectedModels.size === 0
+                  ? 'bg-[#333] text-[#888] cursor-not-allowed'
                   : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
               } disabled:opacity-40 disabled:cursor-not-allowed`}
             >
-              {isGenerating
-                ? `Queue ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
-                : `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+              {selectedModels.size === 0
+                ? 'Select a Model'
+                : isGenerating
+                  ? `Queue ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+                  : `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
               }
             </button>
           </div>
