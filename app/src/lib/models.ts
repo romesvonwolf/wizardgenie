@@ -22,12 +22,13 @@ export interface ImageModel {
   id: string
   name: string
   family: string
-  cost: number
+  cost: number // Base cost (used as default/fallback)
   quality?: string
   aspectRatios: string[]
   refImages?: ModelRefImages
   params: Record<string, ModelParam>
   buildPayload: (prompt: string, aspect: string, params: Record<string, unknown>) => Record<string, unknown>
+  getCost?: (params: Record<string, unknown>) => number // Calculate cost based on parameters
 }
 
 // Aspect Ratio definitions
@@ -47,7 +48,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'black-forest-labs/flux-2-pro',
     name: 'Flux 2 Pro',
     family: 'Flux',
-    cost: 0.04,
+    cost: 0.04, // ~$0.03 for 1MP + $0.01 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 8, param: 'input_images', format: 'array', transport: 'data_url' },
     params: {
@@ -66,7 +67,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'black-forest-labs/flux-1.1-pro',
     name: 'Flux 1.1 Pro',
     family: 'Flux',
-    cost: 0.04,
+    cost: 0.05, // $0.04 + $0.01 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 1, param: 'image_prompt', format: 'single', transport: 'data_url' },
     params: {
@@ -85,7 +86,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'bytedance/seedream-4.5',
     name: 'Seedream 4.5',
     family: 'Seedream',
-    cost: 0.04,
+    cost: 0.05, // $0.04 + $0.01 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 14, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -106,7 +107,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'bytedance/seedream-4',
     name: 'Seedream 4',
     family: 'Seedream',
-    cost: 0.03,
+    cost: 0.04, // $0.03 + $0.01 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 10, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -127,7 +128,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'google/nano-banana',
     name: 'Nano Banana',
     family: 'Nano Banana',
-    cost: 0.039,
+    cost: 0.05, // $0.039 + ~$0.011 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 3, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -144,7 +145,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'google/nano-banana-pro',
     name: 'Nano Banana Pro',
     family: 'Nano Banana',
-    cost: 0.15,
+    cost: 0.16, // Default for 1K/2K: $0.15 + $0.01 buffer
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 14, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -162,17 +163,22 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
       resolution: params.resolution ?? '2K',
       safety_filter_level: params.safety_filter_level ?? 'block_only_high',
     }),
+    getCost: (params) => {
+      // 1K/2K: $0.15, 4K: $0.30 + $0.01 buffer
+      const resolution = (params.resolution as string) ?? '2K'
+      return resolution === '4K' ? 0.31 : 0.16
+    },
   },
 
   'gpt-image-1.5': {
     id: 'openai/gpt-image-1.5',
     name: 'GPT Image 1.5',
     family: 'OpenAI',
-    cost: 0.05,
+    cost: 0.06, // Default for medium: $0.05 + $0.01 buffer
     aspectRatios: ['1:1', '3:2', '2:3'], // Limited aspect ratios
     refImages: { max: 4, param: 'input_images', format: 'array', transport: 'data_url' },
     params: {
-      quality: { label: 'Quality', type: 'enum', default: 'medium', options: ['low', 'medium', 'high', 'auto'] },
+      quality: { label: 'Quality', type: 'enum', default: 'medium', options: ['low', 'medium', 'high'] },
       input_fidelity: { label: 'Input Fidelity', type: 'enum', default: 'high', options: ['low', 'high'] },
       background: { label: 'Background', type: 'enum', default: 'opaque', options: ['auto', 'transparent', 'opaque'] },
       moderation: { label: 'Moderation', type: 'enum', default: 'low', options: ['auto', 'low'] },
@@ -185,6 +191,16 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
       background: params.background ?? 'opaque',
       moderation: params.moderation ?? 'low',
     }),
+    getCost: (params) => {
+      // Low: $0.013, Medium: $0.05, High: $0.136 + $0.01 buffer each
+      const quality = (params.quality as string) ?? 'medium'
+      switch (quality) {
+        case 'low': return 0.02 // $0.013 + buffer
+        case 'medium': return 0.06 // $0.05 + buffer
+        case 'high': return 0.15 // $0.136 + buffer
+        default: return 0.06
+      }
+    },
   },
 }
 
@@ -211,11 +227,21 @@ export function isAspectCompatible(modelKey: string, aspect: string): boolean {
 }
 
 // Calculate total cost for selected models and batch size
-export function calculateCost(selectedModels: string[], batchSize: number): number {
+export function calculateCost(selectedModels: string[], batchSize: number, modelParams?: Record<string, Record<string, unknown>>): number {
   return selectedModels.reduce((total, modelKey) => {
     const model = IMAGE_MODELS[modelKey]
-    return total + (model ? model.cost * batchSize : 0)
+    if (!model) return total
+    const params = modelParams?.[modelKey] ?? {}
+    const cost = model.getCost ? model.getCost(params) : model.cost
+    return total + cost * batchSize
   }, 0)
+}
+
+// Get cost for a single model with its parameters
+export function getModelCost(modelKey: string, params: Record<string, unknown> = {}): number {
+  const model = IMAGE_MODELS[modelKey]
+  if (!model) return 0
+  return model.getCost ? model.getCost(params) : model.cost
 }
 
 // Get max reference images across selected models
