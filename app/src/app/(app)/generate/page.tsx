@@ -1539,10 +1539,9 @@ export default function GeneratePage() {
                   // In favorites, also set the item data for collection drops
                   if (showFavoritesOnly) {
                     e.dataTransfer.setData('application/x-wizardgenie-item', JSON.stringify(image))
-                    e.dataTransfer.effectAllowed = 'move'
-                  } else {
-                    e.dataTransfer.effectAllowed = 'copy'
                   }
+                  // Allow both copy and move so reference drop and collection drop both work
+                  e.dataTransfer.effectAllowed = 'copyMove'
                 }}
                 onClick={(e) => {
                   if (image.status === 'completed') {
