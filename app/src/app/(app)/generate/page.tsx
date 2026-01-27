@@ -1200,7 +1200,7 @@ export default function GeneratePage() {
   return (
     <div className="min-h-screen bg-black flex flex-col md:flex-row overflow-x-hidden">
       {/* Glow background effect */}
-      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(120,160,255,0.08)_0%,transparent_70%)] pointer-events-none z-0" />
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(120,160,255,0.08)_0%,transparent_70%)] pointer-events-none -z-10" />
 
       {/* Warning Toast */}
       {refWarning && (
@@ -1342,7 +1342,7 @@ export default function GeneratePage() {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 md:ml-[280px] relative z-10 p-6 md:p-10 pt-20 md:pt-20">
+      <main className="flex-1 md:ml-[280px] relative p-6 md:p-10 pt-20 md:pt-20">
         <section className="max-w-[1000px] mx-auto">
           
           {/* Prompt + Reference Row */}
