@@ -1113,6 +1113,28 @@ export default function GeneratePage() {
       ? generatedImages.filter((img) => img.isFavorite)
       : generatedImages
 
+  // Keyboard navigation for lightbox
+  useEffect(() => {
+    if (!lightboxImage) return
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null)
+      } else if (e.key === 'ArrowLeft') {
+        const completedImages = visibleImages.filter(img => img.status === 'completed')
+        const currentIndex = completedImages.findIndex(img => img.id === lightboxImage.id)
+        if (currentIndex > 0) setLightboxImage(completedImages[currentIndex - 1])
+      } else if (e.key === 'ArrowRight') {
+        const completedImages = visibleImages.filter(img => img.status === 'completed')
+        const currentIndex = completedImages.findIndex(img => img.id === lightboxImage.id)
+        if (currentIndex < completedImages.length - 1) setLightboxImage(completedImages[currentIndex + 1])
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [lightboxImage, visibleImages])
+
   const resultsTitle = openCollectionId
     ? openCollectionName
     : showFavoritesOnly
@@ -1661,24 +1683,50 @@ export default function GeneratePage() {
 
       {/* Lightbox */}
       {lightboxImage && (
-        <div className="fixed inset-0 bg-black/95 z-[2000] flex items-center justify-center p-8 backdrop-blur-2xl" onClick={() => setLightboxImage(null)}>
-          <div className="max-w-6xl w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
-            <img src={lightboxImage.imageUrl} alt={lightboxImage.prompt} className="max-h-[75vh] object-contain rounded-2xl shadow-[0_0_100px_rgba(143,180,255,0.1)]" />
-            <div className="mt-8 text-center max-w-3xl">
-              <div className="flex items-center justify-center gap-3 mb-4">
-                <span className="text-[10px] font-bold text-[#8fb4ff] uppercase tracking-[0.2em] bg-[#8fb4ff]/10 px-3 py-1 rounded-full border border-[#8fb4ff]/20">{lightboxImage.modelName}</span>
-                <span className="text-[10px] font-bold text-[#555] uppercase tracking-[0.2em] bg-white/5 px-3 py-1 rounded-full border border-white/10">{lightboxImage.aspectRatio}</span>
+        <div className="fixed inset-0 bg-black/95 z-[2000] flex items-center justify-center backdrop-blur-2xl" onClick={() => setLightboxImage(null)}>
+          {/* Left arrow navigation */}
+          <button 
+            onClick={(e) => {
+              e.stopPropagation()
+              const completedImages = visibleImages.filter(img => img.status === 'completed')
+              const currentIndex = completedImages.findIndex(img => img.id === lightboxImage.id)
+              if (currentIndex > 0) setLightboxImage(completedImages[currentIndex - 1])
+            }}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#444] hover:text-white cursor-pointer p-4 transition-colors z-10"
+          >
+            <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          
+          {/* Right arrow navigation */}
+          <button 
+            onClick={(e) => {
+              e.stopPropagation()
+              const completedImages = visibleImages.filter(img => img.status === 'completed')
+              const currentIndex = completedImages.findIndex(img => img.id === lightboxImage.id)
+              if (currentIndex < completedImages.length - 1) setLightboxImage(completedImages[currentIndex + 1])
+            }}
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#444] hover:text-white cursor-pointer p-4 transition-colors z-10"
+          >
+            <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+
+          <div className="max-w-6xl w-full flex flex-col items-center px-16" onClick={(e) => e.stopPropagation()}>
+            <img src={lightboxImage.imageUrl} alt={lightboxImage.prompt} className="max-h-[80vh] object-contain rounded-xl shadow-[0_0_100px_rgba(143,180,255,0.1)]" />
+            <div className="mt-4 text-center w-full max-w-4xl">
+              <div className="flex items-center justify-center gap-2 mb-3">
+                <span className="text-[9px] font-bold text-[#8fb4ff] uppercase tracking-[0.15em] bg-[#8fb4ff]/10 px-2.5 py-0.5 rounded-full border border-[#8fb4ff]/20">{lightboxImage.modelName}</span>
+                <span className="text-[9px] font-bold text-[#555] uppercase tracking-[0.15em] bg-white/5 px-2.5 py-0.5 rounded-full border border-white/10">{lightboxImage.aspectRatio}</span>
               </div>
-              <p className="text-white text-lg font-medium leading-relaxed px-6">{lightboxImage.prompt}</p>
-              <div className="flex justify-center gap-4 mt-8">
-                <button onClick={() => { reuseImage(lightboxImage); setLightboxImage(null) }} className="px-8 py-3 bg-white text-black rounded-xl text-sm font-bold cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all">Use Prompt</button>
-                <button onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)} className="px-8 py-3 border border-[#333] text-white rounded-xl text-sm font-bold cursor-pointer hover:border-white transition-all">Copy</button>
-                <button onClick={() => downloadImage(lightboxImage)} className="px-8 py-3 border border-[#333] text-white rounded-xl text-sm font-bold cursor-pointer hover:border-white transition-all">Download</button>
+              <p className="text-[#888] text-xs leading-relaxed truncate px-4" title={lightboxImage.prompt}>{lightboxImage.prompt}</p>
+              <div className="flex justify-center gap-3 mt-4">
+                <button onClick={() => { reuseImage(lightboxImage); setLightboxImage(null) }} className="px-6 py-2 bg-white text-black rounded-lg text-xs font-bold cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all">Use Prompt</button>
+                <button onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)} className="px-6 py-2 border border-[#333] text-white rounded-lg text-xs font-bold cursor-pointer hover:border-white transition-all">Copy</button>
+                <button onClick={() => downloadImage(lightboxImage)} className="px-6 py-2 border border-[#333] text-white rounded-lg text-xs font-bold cursor-pointer hover:border-white transition-all">Download</button>
               </div>
             </div>
           </div>
-          <button onClick={() => setLightboxImage(null)} className="absolute top-10 right-10 text-[#444] hover:text-white cursor-pointer p-2 transition-colors">
-            <svg className="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <button onClick={() => setLightboxImage(null)} className="absolute top-6 right-6 text-[#444] hover:text-white cursor-pointer p-2 transition-colors">
+            <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
       )}
