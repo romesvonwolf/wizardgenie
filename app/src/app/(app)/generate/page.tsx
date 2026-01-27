@@ -1086,7 +1086,7 @@ export default function GeneratePage() {
   const visibleImages = openCollectionId
     ? collectionItems
     : showFavoritesOnly
-      ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
+      ? generatedImages.filter((img) => img.isFavorite)
       : generatedImages
 
   const resultsTitle = openCollectionId
@@ -1456,6 +1456,22 @@ export default function GeneratePage() {
             {openCollectionId && isLoadingCollection ? (
               <div className="col-span-full flex items-center justify-center py-16">
                 <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
+              </div>
+            ) : visibleImages.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center justify-center py-20 text-center">
+                <div className="text-[#333] mb-4">
+                  <svg className="w-16 h-16 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
+                </div>
+                <p className="text-[#555] text-sm">
+                  {showFavoritesOnly ? 'No favorites yet' : openCollectionId ? 'This collection is empty' : 'No generations yet'}
+                </p>
+                <p className="text-[#444] text-xs mt-2">
+                  {showFavoritesOnly ? 'Click the heart icon on any image to add it to favorites' : 'Generate some images to get started'}
+                </p>
               </div>
             ) : (
               visibleImages.map(image => (
