@@ -127,7 +127,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'google/nano-banana',
     name: 'Nano Banana',
     family: 'Nano Banana',
-    cost: 0.04,
+    cost: 0.039,
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 3, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {

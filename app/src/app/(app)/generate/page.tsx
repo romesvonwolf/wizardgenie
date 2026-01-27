@@ -1706,10 +1706,13 @@ export default function GeneratePage() {
                       <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
                         {image.modelName}
                       </div>
-                      {/* Metrics badge - shows on hover */}
-                      {image.metrics?.predict_time && (
-                        <div className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-emerald-400 font-semibold opacity-0 group-hover:opacity-100 transition-opacity" title={`Generation time: ${image.metrics.predict_time.toFixed(2)}s`}>
-                          {image.metrics.predict_time.toFixed(1)}s
+                      {/* Cost badge - shows on hover */}
+                      {IMAGE_MODELS[image.modelKey] && (
+                        <div 
+                          className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-emerald-400 font-semibold opacity-0 group-hover:opacity-100 transition-opacity" 
+                          title={`Cost: $${IMAGE_MODELS[image.modelKey].cost.toFixed(3)} per image${image.metrics?.predict_time ? ` | Time: ${(image.metrics.predict_time as number).toFixed(2)}s` : ''}`}
+                        >
+                          ${IMAGE_MODELS[image.modelKey].cost.toFixed(3)}
                         </div>
                       )}
                     </div>
