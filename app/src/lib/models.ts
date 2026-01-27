@@ -153,7 +153,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
         label: 'Safety Filter',
         type: 'enum',
         default: 'block_only_high',
-        options: ['block_low_and_above', 'block_medium_and_above', 'block_only_high', 'block_none'],
+        options: ['block_low_and_above', 'block_medium_and_above', 'block_only_high'],
       },
     },
     buildPayload: (prompt, aspect, params) => ({
