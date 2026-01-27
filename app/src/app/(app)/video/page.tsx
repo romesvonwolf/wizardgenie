@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { VIDEO_MODELS, getVideoCredits, type VideoModel } from '@/lib/video-models'
+import { VIDEO_MODELS, getVideoCredits, calculateVideoCredits, type VideoModel } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
 import debounce from 'lodash/debounce'
 import CollectionsManager from '@/components/CollectionsManager'
@@ -625,9 +625,18 @@ export default function VideoPage() {
   }
 
   const generateVideos = async () => {
-    if (selectedModels.size === 0 || referenceImages.length === 0) return
-    setIsGenerating(true)
+    if (selectedModels.size === 0 || !prompt.trim()) return
+    
+    // Check if any selected model requires an image (I2V only models)
     const models = Array.from(selectedModels)
+    const requiresImage = models.some(id => {
+      const model = VIDEO_MODELS.find(m => m.id === id)
+      return model && !model.supportsTextToVideo && model.supportsImageToVideo
+    })
+    
+    if (requiresImage && referenceImages.length === 0) return
+    
+    setIsGenerating(true)
 
     let refUploads: Array<{ url: string; key: string | null }> = []
     try {
@@ -920,32 +929,46 @@ export default function VideoPage() {
             </div>
           </div>
 
-          <div className="flex justify-end mb-10">
-            {selectedModels.size === 0 ? (
-              <button
-                disabled
-                className="px-10 py-3 rounded-xl text-sm font-bold bg-[#333] text-[#888] cursor-not-allowed"
-              >
-                Select a Model
-              </button>
-            ) : (() => {
-              // Check if any selected model requires an image (I2V only)
-              const requiresImage = Array.from(selectedModels).some(id => {
-                const model = VIDEO_MODELS.find(m => m.id === id)
-                return model && !model.supportsTextToVideo && model.supportsImageToVideo
-              })
-              const canGenerate = !requiresImage || referenceImages.length > 0
-              return (
-                <button
-                  onClick={generateVideos}
-                  disabled={!canGenerate || !prompt.trim()}
-                  className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
-                </button>
-              )
-            })()}
-          </div>
+          {/* Generate Button Section */}
+          {(() => {
+            const totalCredits = calculateVideoCredits(Array.from(selectedModels), batchSize, modelParams)
+            const requiresImage = Array.from(selectedModels).some(id => {
+              const model = VIDEO_MODELS.find(m => m.id === id)
+              return model && !model.supportsTextToVideo && model.supportsImageToVideo
+            })
+            const canGenerate = selectedModels.size > 0 && prompt.trim() && (!requiresImage || referenceImages.length > 0)
+            
+            return (
+              <div className="flex items-center justify-between gap-6 mb-10">
+                {/* Credits Display */}
+                <div className="flex items-center gap-4">
+                  <span className="text-xs text-[#888] uppercase tracking-wider font-medium">Estimated</span>
+                  <span className="text-[#8fb4ff] font-bold text-lg tabular-nums">{totalCredits} credits</span>
+                </div>
+                
+                {/* Generate Button */}
+                {selectedModels.size === 0 ? (
+                  <button
+                    disabled
+                    className="generate-button generate-button-disabled"
+                  >
+                    Select a Model
+                  </button>
+                ) : (
+                  <button
+                    onClick={generateVideos}
+                    disabled={!canGenerate}
+                    className="generate-button"
+                  >
+                    {isGenerating 
+                      ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` 
+                      : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`
+                    }
+                  </button>
+                )}
+              </div>
+            )
+          })()}
 
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">
             <div className="flex items-center gap-3">

@@ -88,3 +88,30 @@ body {
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
 }
+
+/* Generate Button - Shared styling for ImageGen and VideoGen */
+.generate-button {
+  padding: 0.75rem 2.5rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: white;
+  color: black;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.generate-button:hover:not(:disabled) {
+  transform: scale(1.02);
+}
+
+.generate-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.generate-button-disabled {
+  background: #333;
+  color: #888;
+  cursor: not-allowed;
+}

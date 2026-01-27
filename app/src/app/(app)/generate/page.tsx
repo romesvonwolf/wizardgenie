@@ -1520,16 +1520,21 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* GENERATE BUTTON - Full width on this section */}
-          <div className="flex justify-end mt-4 mb-16">
+          {/* GENERATE BUTTON SECTION */}
+          <div className="flex items-center justify-between gap-6 mt-4 mb-16">
+            {/* Credits Display */}
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-[#888] uppercase tracking-wider font-medium">Estimated</span>
+              <span className="text-[#8fb4ff] font-bold text-lg tabular-nums">{totalCredits} credits</span>
+            </div>
+            
+            {/* Generate Button */}
             <button
               onClick={generateImages}
               disabled={!prompt.trim() || selectedModels.size === 0}
-              className={`px-12 py-4 rounded-xl text-base font-bold transition-all cursor-pointer shadow-2xl ${
-                selectedModels.size === 0
-                  ? 'bg-[#333] text-[#888] cursor-not-allowed'
-                  : 'bg-white text-black hover:scale-[1.02] active:scale-[0.98]'
-              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              className={`generate-button ${
+                selectedModels.size === 0 ? 'generate-button-disabled' : ''
+              }`}
             >
               {selectedModels.size === 0
                 ? 'Select a Model'

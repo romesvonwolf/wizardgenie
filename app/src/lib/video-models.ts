@@ -146,6 +146,26 @@ export function getVideoCredits(modelId: string, params: VideoCostParams = {}): 
   return model.getCredits(params)
 }
 
+// Calculate total credits for selected models and batch size
+export function calculateVideoCredits(
+  selectedModels: string[], 
+  batchSize: number, 
+  modelParams?: Record<string, Record<string, unknown>>
+): number {
+  return selectedModels.reduce((total, modelId) => {
+    const model = VIDEO_MODELS.find(m => m.id === modelId)
+    if (!model) return total
+    const params = modelParams?.[modelId] ?? {}
+    const credits = model.getCredits({
+      duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
+      resolution: (params.resolution as string) || (model.params.resolution?.default as string) || '720p',
+      variant: params.interpolate_output ? 'interpolate' : 'base',
+      withAudio: Boolean(params.with_audio ?? (model.params.with_audio?.default === true ? true : true)),
+    })
+    return total + credits * batchSize
+  }, 0)
+}
+
 // Legacy alias for backwards compatibility (converts credits to dollars)
 export function getVideoCost(modelId: string, params: VideoCostParams = {}): number {
   return getVideoCredits(modelId, params) / CREDITS_PER_DOLLAR
