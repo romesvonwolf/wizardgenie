@@ -38,7 +38,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
         </div>
 
         {/* Center navigation - Exactly centered */}
-        <nav className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-8">
+        <nav className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-8 z-10">
           {tools.map((tool) => (
             <Link
               key={tool.name}
