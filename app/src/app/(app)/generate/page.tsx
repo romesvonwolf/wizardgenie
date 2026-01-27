@@ -29,6 +29,8 @@ interface GeneratedImage {
     input_token_count?: number
     output_token_count?: number
   } | null
+  // Debug: full Replicate response for cost analysis
+  replicateResponse?: Record<string, unknown> | null
 }
 
 interface ReferenceImage {
@@ -63,6 +65,7 @@ export default function GeneratePage() {
   
   // UI state
   const [lightboxImage, setLightboxImage] = useState<GeneratedImage | null>(null)
+  const [debugImage, setDebugImage] = useState<GeneratedImage | null>(null)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [itemsInCollections, setItemsInCollections] = useState<Set<string>>(new Set())
@@ -726,11 +729,25 @@ export default function GeneratePage() {
             console.error('Thumbnail upload failed:', thumbError)
           }
 
-          // Capture metrics from the Replicate response
+          // Capture metrics and full response from Replicate
           const metrics = result.metrics || null
-          if (metrics) {
-            console.log(`[Poll] ${image.id} metrics:`, metrics)
+          // Store relevant parts of the response for debugging (exclude large output data)
+          const replicateResponse = {
+            id: result.id,
+            status: result.status,
+            model: result.model,
+            version: result.version,
+            created_at: result.created_at,
+            completed_at: result.completed_at,
+            metrics: result.metrics,
+            // Check for any cost/billing fields
+            cost: result.cost,
+            billing: result.billing,
+            price: result.price,
+            credits: result.credits,
+            hardware: result.hardware,
           }
+          console.log(`[Poll] ${image.id} Replicate response:`, replicateResponse)
 
           setGeneratedImages((prev) =>
             prev.map((img) =>
@@ -743,6 +760,7 @@ export default function GeneratePage() {
                     thumbnailPath: thumbnailUpload?.storageKey ?? img.thumbnailPath ?? null,
                     status: 'completed' as const,
                     metrics,
+                    replicateResponse,
                   }
                 : img
             )
@@ -1739,6 +1757,15 @@ export default function GeneratePage() {
                           >
                             <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill={favorites.has(image.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                           </button>
+                          {/* Debug button - shows Replicate response */}
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDebugImage(image) }}
+                            title="Debug Info"
+                            className="rounded-full bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white hover:bg-amber-500 hover:text-black transition-all cursor-pointer"
+                            style={{ width: iconButtonSize, height: iconButtonSize }}
+                          >
+                            <svg style={{ width: iconSvgSize, height: iconSvgSize }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h.01"></path><path d="M8.5 14c-.3-1.3-.5-2.7-.5-4 0-2.8 1.8-5 4-5s4 2.2 4 5c0 1.3-.2 2.7-.5 4"></path><path d="M5 4h2"></path><path d="M4 8h3"></path><path d="M4 12h3"></path><path d="M17 4h2"></path><path d="M17 8h3"></path><path d="M17 12h3"></path></svg>
+                          </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); deleteImage(image.id) }}
                             title="Delete"
@@ -1793,6 +1820,64 @@ export default function GeneratePage() {
       </main>
 
       {/* Lightbox */}
+      {/* Debug Panel Modal */}
+      {debugImage && (
+        <div className="fixed inset-0 bg-black/90 z-[2000] flex items-center justify-center backdrop-blur-xl p-8" onClick={() => setDebugImage(null)}>
+          <div 
+            className="bg-[#111] border border-[#333] rounded-xl max-w-3xl w-full max-h-[80vh] overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#333]">
+              <h3 className="text-lg font-semibold text-white">Replicate API Response Debug</h3>
+              <button 
+                onClick={() => setDebugImage(null)}
+                className="text-[#888] hover:text-white transition-colors"
+              >
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto custom-scrollbar">
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-sm font-semibold text-[#8fb4ff] mb-2">Image Info</h4>
+                  <div className="bg-black/50 rounded-lg p-4 text-sm">
+                    <div className="grid grid-cols-2 gap-2 text-[#ccc]">
+                      <span className="text-[#888]">ID:</span>
+                      <span className="font-mono text-xs">{debugImage.id}</span>
+                      <span className="text-[#888]">Model:</span>
+                      <span>{debugImage.modelName}</span>
+                      <span className="text-[#888]">Status:</span>
+                      <span className={debugImage.status === 'completed' ? 'text-emerald-400' : 'text-amber-400'}>{debugImage.status}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <div>
+                  <h4 className="text-sm font-semibold text-emerald-400 mb-2">Metrics (from Replicate)</h4>
+                  <pre className="bg-black/50 rounded-lg p-4 text-xs text-[#ccc] overflow-x-auto font-mono">
+                    {debugImage.metrics ? JSON.stringify(debugImage.metrics, null, 2) : 'No metrics available'}
+                  </pre>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-semibold text-amber-400 mb-2">Full Replicate Response</h4>
+                  <pre className="bg-black/50 rounded-lg p-4 text-xs text-[#ccc] overflow-x-auto font-mono max-h-64">
+                    {debugImage.replicateResponse ? JSON.stringify(debugImage.replicateResponse, null, 2) : 'No response data (generate a new image to capture this)'}
+                  </pre>
+                </div>
+
+                <div className="text-xs text-[#666] mt-4">
+                  <p>💡 Look for fields like <code className="text-amber-400">cost</code>, <code className="text-amber-400">billing</code>, <code className="text-amber-400">price</code>, or <code className="text-amber-400">credits</code> in the response above.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {lightboxImage && (
         <div className="fixed inset-0 bg-black/95 z-[2000] flex items-center justify-center backdrop-blur-2xl" onClick={() => setLightboxImage(null)}>
           {/* Left arrow navigation */}
