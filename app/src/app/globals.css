@@ -97,12 +97,17 @@ body {
   font-weight: 700;
   background: white;
   color: black;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   cursor: pointer;
 }
 
 .generate-button:hover:not(:disabled) {
   transform: scale(1.02);
+}
+
+.generate-button:active:not(:disabled) {
+  transform: scale(0.95);
+  background: #e0e0e0;
 }
 
 .generate-button:disabled {

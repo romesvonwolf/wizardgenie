@@ -1538,9 +1538,7 @@ export default function GeneratePage() {
             >
               {selectedModels.size === 0
                 ? 'Select a Model'
-                : isGenerating
-                  ? `Queue ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
-                  : `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
+                : `Generate ${selectedModels.size * batchSize} Image${selectedModels.size * batchSize > 1 ? 's' : ''}`
               }
             </button>
           </div>

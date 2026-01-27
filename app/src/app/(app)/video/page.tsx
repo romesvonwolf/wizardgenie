@@ -960,10 +960,7 @@ export default function VideoPage() {
                     disabled={!canGenerate}
                     className="generate-button"
                   >
-                    {isGenerating 
-                      ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` 
-                      : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`
-                    }
+                    {`Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
                   </button>
                 )}
               </div>
