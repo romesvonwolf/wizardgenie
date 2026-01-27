@@ -77,6 +77,11 @@ export async function POST(request: NextRequest) {
         )
       }
 
+      // Log metrics when prediction completes
+      if (data.status === 'succeeded' && data.metrics) {
+        console.log(`[Replicate] Prediction completed - Metrics:`, JSON.stringify(data.metrics, null, 2))
+      }
+
       return NextResponse.json(data)
     }
 

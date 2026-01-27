@@ -24,6 +24,11 @@ interface GeneratedImage {
   error?: string
   pollUrl?: string | null
   predictionId?: string | null
+  metrics?: {
+    predict_time?: number
+    input_token_count?: number
+    output_token_count?: number
+  } | null
 }
 
 interface ReferenceImage {
@@ -111,6 +116,7 @@ export default function GeneratePage() {
     error: g.error || undefined,
     pollUrl: g.poll_url || null,
     predictionId: g.prediction_id || null,
+    metrics: g.metadata?.metrics || null,
   })
 
   // 1. Fetch profile and preferences on mount
@@ -604,6 +610,7 @@ export default function GeneratePage() {
       refImagePaths,
       thumbnailUrl,
       thumbnailPath,
+      metrics,
     }: {
       imageUrl?: string
       storageKey?: string | null
@@ -615,6 +622,7 @@ export default function GeneratePage() {
       refImagePaths?: string[]
       thumbnailUrl?: string | null
       thumbnailPath?: string | null
+      metrics?: GeneratedImage['metrics']
     } = {}
   ) => {
     if (!userId) return
@@ -632,6 +640,7 @@ export default function GeneratePage() {
       batchSize,
       ref_image_urls: finalRefUrls,
       ref_image_paths: finalRefPaths,
+      metrics: metrics ?? image.metrics ?? null,
     }
 
     const { error: upsertError } = await supabase.from('generations').upsert(
@@ -717,6 +726,12 @@ export default function GeneratePage() {
             console.error('Thumbnail upload failed:', thumbError)
           }
 
+          // Capture metrics from the Replicate response
+          const metrics = result.metrics || null
+          if (metrics) {
+            console.log(`[Poll] ${image.id} metrics:`, metrics)
+          }
+
           setGeneratedImages((prev) =>
             prev.map((img) =>
               img.id === image.id
@@ -727,6 +742,7 @@ export default function GeneratePage() {
                     thumbnailUrl: thumbnailUpload?.publicUrl ?? img.thumbnailUrl ?? null,
                     thumbnailPath: thumbnailUpload?.storageKey ?? img.thumbnailPath ?? null,
                     status: 'completed' as const,
+                    metrics,
                   }
                 : img
             )
@@ -738,6 +754,7 @@ export default function GeneratePage() {
             thumbnailUrl: thumbnailUpload?.publicUrl ?? null,
             thumbnailPath: thumbnailUpload?.storageKey ?? null,
             status: 'completed',
+            metrics,
           })
           return
         } else if (result.status === 'failed' || result.status === 'canceled') {
@@ -1667,8 +1684,16 @@ export default function GeneratePage() {
                     />
 
                     {/* Model badge - pointer-events-none to allow dragging */}
-                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest pointer-events-none">
-                      {image.modelName}
+                    <div className="absolute top-4 left-4 flex items-center gap-2 pointer-events-none">
+                      <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-[#8fb4ff] font-bold uppercase tracking-widest">
+                        {image.modelName}
+                      </div>
+                      {/* Metrics badge - shows on hover */}
+                      {image.metrics?.predict_time && (
+                        <div className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] text-emerald-400 font-semibold opacity-0 group-hover:opacity-100 transition-opacity" title={`Generation time: ${image.metrics.predict_time.toFixed(2)}s`}>
+                          {image.metrics.predict_time.toFixed(1)}s
+                        </div>
+                      )}
                     </div>
                     
                     {/* Hover Overlay - pointer-events-none allows dragging through it */}
