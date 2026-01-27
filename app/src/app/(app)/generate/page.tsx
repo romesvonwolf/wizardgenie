@@ -373,7 +373,7 @@ export default function GeneratePage() {
 
   // Handle reference image upload
   const addReferenceImage = async (dataUrl: string, file?: File) => {
-    const resizedDataUrl = await resizeImage(dataUrl, 768, 200)
+    const resizedDataUrl = await resizeImageForReference(dataUrl, 1536)
     const newFile = file || new File([await (await fetch(dataUrl)).blob()], `ref-${Date.now()}.png`, { type: 'image/png' })
     
     setReferenceImages(prev => {
@@ -429,7 +429,8 @@ export default function GeneratePage() {
     })
   }
 
-  const resizeImage = (dataUrl: string, maxDim: number, maxSizeKB: number): Promise<string> => {
+  // Resize for reference images - max dimension with full quality, no file size limit
+  const resizeImageForReference = (dataUrl: string, maxDim: number): Promise<string> => {
     return new Promise((resolve) => {
       const img = new Image()
       img.onload = () => {
@@ -451,15 +452,8 @@ export default function GeneratePage() {
         const ctx = canvas.getContext('2d')!
         ctx.drawImage(img, 0, 0, width, height)
         
-        let quality = 0.85
-        let result = canvas.toDataURL('image/jpeg', quality)
-        
-        while (result.length > maxSizeKB * 1024 && quality > 0.3) {
-          quality -= 0.1
-          result = canvas.toDataURL('image/jpeg', quality)
-        }
-        
-        resolve(result)
+        // Full quality JPEG - no compression
+        resolve(canvas.toDataURL('image/jpeg', 1.0))
       }
       img.src = dataUrl
     })
