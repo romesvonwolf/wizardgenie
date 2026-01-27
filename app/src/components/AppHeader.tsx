@@ -1,9 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
 
 interface AppHeaderProps {
   userEmail?: string
@@ -18,39 +16,37 @@ const tools = [
 
 export default function AppHeader({ userEmail }: AppHeaderProps) {
   const pathname = usePathname()
-  const router = useRouter()
 
   const handleSignOut = async () => {
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/')
-    router.refresh()
+    window.location.href = '/'
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-md border-b border-[#333] pointer-events-auto">
+    <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-md border-b border-[#333]">
       <div className="flex items-center justify-between px-8 h-16 max-w-[1400px] mx-auto">
         {/* Logo */}
         <div className="flex items-center gap-3 shrink-0">
-          <Link href="/generate">
-            <img src="/logo.png" alt="WizardGenie" className="h-6" />
-          </Link>
+          <a href="/generate">
+            <img src="/logo.png" alt="WizardGenie" className="h-6 cursor-pointer" />
+          </a>
         </div>
 
         {/* Center navigation */}
         <nav className="hidden md:flex items-center gap-8">
           {tools.map((tool) => (
-            <Link
+            <a
               key={tool.name}
               href={tool.href}
-              className={`text-sm font-medium transition-colors ${
+              className={`text-sm font-medium transition-colors cursor-pointer ${
                 pathname === tool.href
                   ? 'text-white'
                   : 'text-[#d4d4d4] hover:text-white'
               }`}
             >
               {tool.name}
-            </Link>
+            </a>
           ))}
         </nav>
 
