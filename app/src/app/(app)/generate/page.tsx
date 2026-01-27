@@ -61,6 +61,7 @@ export default function GeneratePage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [itemsInCollections, setItemsInCollections] = useState<Set<string>>(new Set())
+  const [collectionsLoaded, setCollectionsLoaded] = useState(false)
   const [openCollectionId, setOpenCollectionId] = useState<string | null>(null)
   const [openCollectionName, setOpenCollectionName] = useState<string>('')
   const [collectionItems, setCollectionItems] = useState<GeneratedImage[]>([])
@@ -1107,10 +1108,13 @@ export default function GeneratePage() {
     }
   }
 
+  // Wait for collections to load before showing filtered favorites to avoid flicker
   const visibleImages = openCollectionId
     ? collectionItems
     : showFavoritesOnly
-      ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
+      ? (collectionsLoaded 
+          ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
+          : []) // Show empty until collections are loaded
       : generatedImages
 
   // Keyboard navigation for lightbox
@@ -1499,7 +1503,7 @@ export default function GeneratePage() {
             className="grid gap-6 pb-20"
             style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {openCollectionId && isLoadingCollection ? (
+            {(openCollectionId && isLoadingCollection) || (showFavoritesOnly && !collectionsLoaded) ? (
               <div className="col-span-full flex items-center justify-center py-16">
                 <div className="w-8 h-8 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
               </div>
@@ -1666,10 +1670,13 @@ export default function GeneratePage() {
             </div>
           )}
 
-          {/* Collections Manager - only show when viewing favorites */}
-          {showFavoritesOnly && (
+          {/* Collections Manager - always render to preload data, but only show when viewing favorites */}
+          <div className={showFavoritesOnly ? '' : 'hidden'}>
             <CollectionsManager
-              onItemsInCollectionsChange={setItemsInCollections}
+              onItemsInCollectionsChange={(items) => {
+                setItemsInCollections(items)
+                setCollectionsLoaded(true)
+              }}
               onCollectionClick={(id, name) => {
                 setShowFavoritesOnly(true)
                 setOpenCollectionId(id)
@@ -1677,7 +1684,7 @@ export default function GeneratePage() {
               }}
               generationType="image"
             />
-          )}
+          </div>
         </section>
       </main>
 
