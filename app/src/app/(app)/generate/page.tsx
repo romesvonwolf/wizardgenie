@@ -744,6 +744,8 @@ export default function GeneratePage() {
         const params = placeholder.params || {}
         const payload = model.buildPayload(placeholder.prompt, placeholder.aspectRatio, params)
         
+        console.log(`[Generate] Model: ${model.name}, Params:`, params, 'Payload:', payload)
+        
         if (referenceImages.length > 0 && model.refImages) {
           const refData = referenceImages.slice(0, model.refImages.max).map(r => r.dataUrl)
           if (model.refImages.format === 'single') {
