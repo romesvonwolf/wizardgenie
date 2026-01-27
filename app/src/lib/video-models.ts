@@ -124,14 +124,14 @@ export const VIDEO_MODELS: VideoModel[] = [
       with_audio: {
         label: 'Generate Audio',
         type: 'bool',
-        default: true,
-        description: 'Include AI-generated audio track'
+        default: false,
+        description: 'Include AI-generated audio track (costs more)'
       },
     },
     // Note: FPS is fixed at 24, aspect_ratio is only used for T2V (grayed out when image provided)
     getCredits: (params) => {
       const duration = Number(params.duration) || 5
-      const withAudio = params.with_audio ?? params.withAudio ?? true
+      const withAudio = params.with_audio ?? params.withAudio ?? false
       // With audio: ~5.2 credits/s, Without audio: ~2.6 credits/s + 3 buffer (includes +2 markup)
       const creditsPerSecond = withAudio ? 6 : 3
       return Math.ceil(creditsPerSecond * duration) + 3
@@ -156,11 +156,13 @@ export function calculateVideoCredits(
     const model = VIDEO_MODELS.find(m => m.id === modelId)
     if (!model) return total
     const params = modelParams?.[modelId] ?? {}
+    // Get default value for with_audio from model params, defaulting to false
+    const audioDefault = model.params.with_audio?.default === true
     const credits = model.getCredits({
       duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
       resolution: (params.resolution as string) || (model.params.resolution?.default as string) || '720p',
       variant: params.interpolate_output ? 'interpolate' : 'base',
-      withAudio: Boolean(params.with_audio ?? (model.params.with_audio?.default === true ? true : true)),
+      with_audio: params.with_audio !== undefined ? Boolean(params.with_audio) : audioDefault,
     })
     return total + credits * batchSize
   }, 0)
