@@ -60,7 +60,7 @@ export default function LoginPage() {
             <h1 className="text-4xl md:text-5xl font-semibold text-white tracking-tight mb-4">
               Create the universe.
             </h1>
-            <p className="text-[#a3a3a3] text-lg">
+            <p className="text-[#d4d4d4] text-lg">
               Sign in to access your AI creative studio.
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function LoginPage() {
             {/* Divider */}
             <div className="flex items-center gap-4">
               <div className="flex-1 h-px bg-[#333]" />
-              <span className="text-[#a3a3a3] text-sm">or</span>
+              <span className="text-[#d4d4d4] text-sm">or</span>
               <div className="flex-1 h-px bg-[#333]" />
             </div>
 
@@ -110,7 +110,7 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email"
                   required
-                  className="w-full bg-[#111] border border-[#333] text-white px-6 py-4 rounded-md text-base focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors placeholder:text-[#a3a3a3]"
+                  className="w-full bg-[#111] border border-[#333] text-white px-6 py-4 rounded-md text-base focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors placeholder:text-[#d4d4d4]"
                 />
               </div>
               <button
@@ -137,7 +137,7 @@ export default function LoginPage() {
           </div>
 
           {/* Terms */}
-          <p className="text-center text-[#a3a3a3] text-sm mt-8">
+          <p className="text-center text-[#d4d4d4] text-sm mt-8">
             By signing in, you agree to our{' '}
             <a href="#" className="text-white hover:underline transition-colors">
               Terms of Service
@@ -152,7 +152,7 @@ export default function LoginPage() {
 
       {/* Footer */}
       <footer className="py-6 text-center border-t border-[#333]">
-        <p className="text-[#a3a3a3] text-sm">© 2026 WizardGenie. All rights reserved.</p>
+        <p className="text-[#d4d4d4] text-sm">© 2026 WizardGenie. All rights reserved.</p>
       </footer>
     </div>
   )

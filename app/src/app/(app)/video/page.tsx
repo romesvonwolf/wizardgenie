@@ -720,7 +720,7 @@ export default function VideoPage() {
       <aside className="fixed left-0 top-[52px] bottom-0 w-[280px] bg-black/50 backdrop-blur-xl border-r border-[#1a1a1a] z-50 hidden md:block">
         <div className="h-full flex flex-col p-5 overflow-visible">
           <div className="flex items-center justify-between mb-6">
-            <span className="text-[10px] text-[#555] uppercase tracking-[0.2em] font-bold">Select Models</span>
+            <span className="text-[10px] text-[#999] uppercase tracking-[0.2em] font-bold">Select Models</span>
             <span className="text-[10px] text-[#444]">{selectedModels.size} selected</span>
           </div>
           <div className="flex-1 overflow-y-auto overflow-x-visible custom-scrollbar pr-2 space-y-2">
@@ -737,7 +737,7 @@ export default function VideoPage() {
                       className="flex-1 flex items-center gap-3 cursor-pointer text-left overflow-hidden"
                     >
                       <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#555]'
+                        isSelected ? 'bg-[#8fb4ff] border-[#8fb4ff]' : 'border-[#333] group-hover/model:border-[#999]'
                       }`}>
                         {isSelected && (
                           <svg className="w-3 h-3 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
@@ -746,7 +746,7 @@ export default function VideoPage() {
                         )}
                       </div>
                       <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#a3a3a3]'}`}>
+                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#d4d4d4]'}`}>
                           {model.name}
                         </span>
                         <div className="flex items-center gap-2 text-[9px] text-[#444]">
@@ -767,7 +767,7 @@ export default function VideoPage() {
                         }
                       }}
                       className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                        isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#555] hover:text-white hover:bg-white/10'
+                        isExpanded ? 'bg-[#8fb4ff] text-black' : 'text-[#999] hover:text-white hover:bg-white/10'
                       }`}
                       title="Settings"
                     >
@@ -795,7 +795,7 @@ export default function VideoPage() {
                 isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#333] hover:border-[#444] bg-[#111]'
               }`}
             >
-              <div className="text-[#666] text-xs mb-3">Start image</div>
+              <div className="text-[#bbb] text-xs mb-3">Start image</div>
               <div className="flex-1 overflow-y-auto custom-scrollbar">
                 {referenceImages.length > 0 ? (
                   <div className="flex gap-3 flex-wrap">
@@ -849,7 +849,7 @@ export default function VideoPage() {
                 className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#444]"
               />
               <div className="mt-4 pt-4 border-t border-[#1a1a1a]">
-                <div className="text-[9px] text-[#555] uppercase tracking-wider mb-2 font-bold">Quantity</div>
+                <div className="text-[9px] text-[#999] uppercase tracking-wider mb-2 font-bold">Quantity</div>
                 <div className="flex gap-1.5">
                   {[1, 2, 3, 4].map(n => (
                     <button
@@ -858,7 +858,7 @@ export default function VideoPage() {
                       className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                         batchSize === n
                           ? 'bg-white text-black'
-                          : 'bg-[#111] text-[#666] hover:text-white border border-[#333]'
+                          : 'bg-[#111] text-[#bbb] hover:text-white border border-[#333]'
                       }`}
                     >
                       {n}
@@ -904,7 +904,7 @@ export default function VideoPage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
-                    !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#666]'
+                    !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#bbb]'
                   }`}
                 >
                   All
@@ -916,13 +916,13 @@ export default function VideoPage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
-                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#666]'
+                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#bbb]'
                   }`}
                 >
                   Favorites
                 </button>
               </div>
-              <div className="flex items-center gap-3 text-[11px] text-[#555] uppercase tracking-widest font-bold">
+              <div className="flex items-center gap-3 text-[11px] text-[#999] uppercase tracking-widest font-bold">
                 <span>Grid</span>
                 <input
                   type="range"
@@ -935,7 +935,7 @@ export default function VideoPage() {
                 />
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
-              <span className="text-[11px] text-[#555] uppercase tracking-widest font-bold">
+              <span className="text-[11px] text-[#999] uppercase tracking-widest font-bold">
                 {visibleVideos.filter((v) => v.status === 'completed').length} videos
               </span>
             </div>
@@ -973,12 +973,12 @@ export default function VideoPage() {
                 {video.status === 'generating' ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 backdrop-blur-sm">
                     <div className="w-10 h-10 border-2 border-[#8fb4ff]/20 border-t-[#8fb4ff] rounded-full animate-spin" />
-                    <span className="text-[11px] font-bold text-[#555] uppercase tracking-[0.2em]">Generating</span>
+                    <span className="text-[11px] font-bold text-[#999] uppercase tracking-[0.2em]">Generating</span>
                   </div>
                 ) : video.status === 'failed' ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-6">
                     <span className="text-[11px] text-red-400 font-semibold">Generation failed</span>
-                    <span className="text-[10px] text-[#555]">{video.error}</span>
+                    <span className="text-[10px] text-[#999]">{video.error}</span>
                   </div>
                 ) : (
                   <>
@@ -1038,7 +1038,7 @@ export default function VideoPage() {
               </div>
             ))}
             {openCollectionId && !isLoadingCollection && visibleVideos.length === 0 && (
-              <div className="col-span-full text-center py-20 text-[#555]">
+              <div className="col-span-full text-center py-20 text-[#999]">
                 <p>No items in this collection yet.</p>
                 <p className="text-[10px] mt-2">Drag favorites here to add them.</p>
               </div>
@@ -1074,7 +1074,7 @@ export default function VideoPage() {
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[10px] font-bold text-white uppercase tracking-wider">Model Settings</span>
-                <button onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }} className="text-[#555] hover:text-white cursor-pointer">
+                <button onClick={() => { setExpandedModel(null); setSettingsPopoverOpen(false) }} className="text-[#999] hover:text-white cursor-pointer">
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
               </div>
@@ -1082,17 +1082,17 @@ export default function VideoPage() {
               {/* Video Duration Calculator */}
               {calculateVideoDuration() && (
                 <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
-                  <span className="text-[9px] text-[#a3a3a3] uppercase tracking-wider">Video Length:</span>
+                  <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Video Length:</span>
                   <span className="text-sm font-bold text-[#8fb4ff]">{calculateVideoDuration()}</span>
                 </div>
               )}
 
               {!schema && (
-                <div className="text-[11px] text-[#666]">Loading settings…</div>
+                <div className="text-[11px] text-[#bbb]">Loading settings…</div>
               )}
 
               {schema && inputs.length === 0 && (
-                <div className="text-[11px] text-[#666]">No configurable settings found.</div>
+                <div className="text-[11px] text-[#bbb]">No configurable settings found.</div>
               )}
 
               {inputs.map((input) => {
@@ -1107,8 +1107,8 @@ export default function VideoPage() {
                 if (input.enum) {
                   return (
                     <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
                       <select
                         value={String(value ?? '')}
                         onChange={(e) => setModelParams((prev) => ({
@@ -1129,15 +1129,15 @@ export default function VideoPage() {
                   const boolVal = Boolean(value)
                   return (
                     <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
                       <button
                         onClick={() => setModelParams((prev) => ({
                           ...prev,
                           [expandedModel]: { ...prev[expandedModel], [input.key]: !boolVal },
                         }))}
                         className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
-                          boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#333]'
+                          boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#bbb] border-[#333]'
                         }`}
                       >
                         <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-opacity-60">
@@ -1145,7 +1145,7 @@ export default function VideoPage() {
                         </div>
                         <div>{boolVal ? 'ENABLED' : 'DISABLED'}</div>
                       </button>
-                      <div className="text-[8px] text-[#555] text-center">
+                      <div className="text-[8px] text-[#999] text-center">
                         {boolVal ? '✓ Currently active' : '○ Currently inactive'}
                       </div>
                     </div>
@@ -1157,8 +1157,8 @@ export default function VideoPage() {
                   const max = input.maximum ?? 100
                   return (
                     <div key={input.key} className="space-y-1.5">
-                      <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
-                      {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
+                      <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
+                      {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
                       <div className="flex items-center gap-3">
                         <input
                           type="range"
@@ -1181,8 +1181,8 @@ export default function VideoPage() {
 
                 return (
                   <div key={input.key} className="space-y-1.5">
-                    <label className="text-[9px] text-[#666] uppercase tracking-wider font-bold">{input.title}</label>
-                    {tooltip && <div className="text-[8px] text-[#555] leading-tight mb-1">{tooltip}</div>}
+                    <label className="text-[9px] text-[#bbb] uppercase tracking-wider font-bold">{input.title}</label>
+                    {tooltip && <div className="text-[8px] text-[#999] leading-tight mb-1">{tooltip}</div>}
                     <input
                       type="text"
                       value={String(value ?? '')}
@@ -1206,7 +1206,7 @@ export default function VideoPage() {
           <div className="w-[640px] max-h-[70vh] bg-[#0b0f1a] border border-[#2a3350] rounded-xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <span className="text-[10px] font-bold text-white uppercase tracking-wider">Your Generated Images</span>
-              <button onClick={() => setLibraryOpen(false)} className="text-[#555] hover:text-white cursor-pointer">
+              <button onClick={() => setLibraryOpen(false)} className="text-[#999] hover:text-white cursor-pointer">
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
@@ -1227,7 +1227,7 @@ export default function VideoPage() {
                 </button>
               ))}
               {libraryImages.length === 0 && (
-                <div className="col-span-4 text-center text-[11px] text-[#666] py-10">
+                <div className="col-span-4 text-center text-[11px] text-[#bbb] py-10">
                   No generated images yet.
                 </div>
               )}

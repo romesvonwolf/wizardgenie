@@ -46,7 +46,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
               className={`text-sm font-medium transition-colors decoration-none ${
                 pathname === tool.href
                   ? 'text-white'
-                  : 'text-[#a3a3a3] hover:text-white'
+                  : 'text-[#d4d4d4] hover:text-white'
               }`}
             >
               {tool.name}
@@ -57,7 +57,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
         {/* Right side */}
         <div className="flex items-center gap-4">
           {/* Credits */}
-          <div className="text-sm font-medium text-[#a3a3a3] flex items-center gap-1.5">
+          <div className="text-sm font-medium text-[#d4d4d4] flex items-center gap-1.5">
             <span>2,450</span>
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline>
@@ -73,13 +73,13 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
             {/* Dropdown */}
             <div className="absolute right-0 top-full mt-2 w-48 bg-[#111] border border-[#333] rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[1001] p-1">
               <div className="p-3 border-b border-[#333]">
-                <p className="text-[10px] text-[#a3a3a3] uppercase tracking-widest mb-1">Account</p>
+                <p className="text-[10px] text-[#d4d4d4] uppercase tracking-widest mb-1">Account</p>
                 <p className="text-sm text-white truncate font-medium">{userEmail}</p>
               </div>
               <div className="py-1">
                 <button
                   onClick={handleSignOut}
-                  className="w-full text-left px-3 py-2 text-sm text-[#a3a3a3] hover:text-white hover:bg-[#333] rounded-md transition-colors cursor-pointer"
+                  className="w-full text-left px-3 py-2 text-sm text-[#d4d4d4] hover:text-white hover:bg-[#333] rounded-md transition-colors cursor-pointer"
                 >
                   Sign out
                 </button>
