@@ -1110,7 +1110,7 @@ export default function GeneratePage() {
   const visibleImages = openCollectionId
     ? collectionItems
     : showFavoritesOnly
-      ? generatedImages.filter((img) => img.isFavorite)
+      ? generatedImages.filter((img) => img.isFavorite && !itemsInCollections.has(img.id))
       : generatedImages
 
   // Keyboard navigation for lightbox
