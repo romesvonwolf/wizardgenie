@@ -29,21 +29,21 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[1000] bg-black/80 backdrop-blur-md border-b border-[#333]">
-      <div className="flex items-center justify-between px-8 h-16 max-w-[1400px] mx-auto relative">
+      <div className="flex items-center justify-between px-8 h-16 max-w-[1400px] mx-auto">
         {/* Logo */}
-        <div className="flex items-center gap-3">
-          <Link href="/generate" className="decoration-none">
+        <div className="flex items-center gap-3 shrink-0">
+          <Link href="/generate">
             <img src="/logo.png" alt="WizardGenie" className="h-6" />
           </Link>
         </div>
 
-        {/* Center navigation - Exactly centered */}
-        <nav className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-8 z-10">
+        {/* Center navigation */}
+        <nav className="hidden md:flex items-center gap-8">
           {tools.map((tool) => (
             <Link
               key={tool.name}
               href={tool.href}
-              className={`text-sm font-medium transition-colors decoration-none ${
+              className={`text-sm font-medium transition-colors ${
                 pathname === tool.href
                   ? 'text-white'
                   : 'text-[#d4d4d4] hover:text-white'
@@ -55,7 +55,7 @@ export default function AppHeader({ userEmail }: AppHeaderProps) {
         </nav>
 
         {/* Right side */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 shrink-0">
           {/* Credits */}
           <div className="text-sm font-medium text-[#d4d4d4] flex items-center gap-1.5">
             <span>2,450</span>
