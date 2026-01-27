@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Utils - Sorceress</title>
+    <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0f0f23 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #ff44ff, #44ffff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .utils-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        
+        .util-card {
+            background: rgba(30, 30, 50, 0.8);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .util-card:hover {
+            border-color: #ff44ff;
+            box-shadow: 0 0 20px rgba(255, 68, 255, 0.2);
+        }
+        
+        .util-card h3 {
+            color: #ff44ff;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .util-card h3 .icon {
+            font-size: 24px;
+        }
+        
+        .util-card .badge {
+            font-size: 9px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: auto;
+        }
+        
+        .badge.browser {
+            background: #44ff44;
+            color: #000;
+        }
+        
+        .badge.ffmpeg {
+            background: #ffaa00;
+            color: #000;
+        }
+        
+        .util-card p {
+            color: #888;
+            font-size: 13px;
+            margin-bottom: 15px;
+        }
+        
+        .drop-zone {
+            border: 2px dashed #444;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: rgba(0, 0, 0, 0.2);
+            margin-bottom: 15px;
+        }
+        
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #ff44ff;
+            background: rgba(255, 68, 255, 0.1);
+        }
+        
+        .drop-zone .icon {
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        
+        .drop-zone .text {
+            color: #888;
+            font-size: 12px;
+        }
+        
+        .file-list {
+            max-height: 150px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+        
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        
+        .file-item .name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .file-item .size {
+            color: #666;
+        }
+        
+        .file-item .remove {
+            color: #ff4444;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        
+        .options {
+            margin-bottom: 15px;
+        }
+        
+        .options label {
+            display: block;
+            color: #888;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        
+        .options select, .options input[type="number"] {
+            width: 100%;
+            padding: 8px 12px;
+            background: #1a1a2e;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 13px;
+        }
+        
+        .options input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+        
+        .option-value {
+            text-align: right;
+            color: #ff44ff;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-process {
+            background: linear-gradient(135deg, #ff44ff, #aa44ff);
+            color: #fff;
+        }
+        
+        .btn-process:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 68, 255, 0.4);
+        }
+        
+        .btn-process:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #222;
+            border-radius: 3px;
+            margin-top: 10px;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .progress-bar.active {
+            display: block;
+        }
+        
+        .progress-bar .fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff44ff, #44ffff);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .results {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(68, 255, 68, 0.1);
+            border: 1px solid #44ff44;
+            border-radius: 6px;
+            display: none;
+        }
+        
+        .results.show {
+            display: block;
+        }
+        
+        .results .title {
+            color: #44ff44;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        
+        .results .stats {
+            font-size: 11px;
+            color: #888;
+        }
+        
+        .results .download-all {
+            margin-top: 10px;
+            padding: 8px;
+            background: #44ff44;
+            color: #000;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            width: 100%;
+        }
+        
+        /* Server Status */
+        .server-status {
+            text-align: center;
+            padding: 15px;
+            background: rgba(30, 30, 50, 0.8);
+            border: 1px solid #333;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .server-status.connected {
+            border-color: #44ff44;
+        }
+        
+        .server-status.disconnected {
+            border-color: #ff4444;
+        }
+        
+        .server-status .indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .server-status.connected .indicator {
+            background: #44ff44;
+            box-shadow: 0 0 10px #44ff44;
+        }
+        
+        .server-status.disconnected .indicator {
+            background: #ff4444;
+        }
+        
+        .ffmpeg-required {
+            font-size: 10px;
+            color: #ffaa00;
+            margin-top: 10px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            color: #888;
+            margin: 30px 0 15px 0;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #333;
+        }
+        
+        .section-title .emoji {
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    
+    <div class="container">
+        <h1>🧰 Batch Processing Utils</h1>
+        
+        <div class="server-status disconnected" id="server-status">
+            <span class="indicator"></span>
+            <span id="server-status-text">Checking server connection...</span>
+        </div>
+        
+        <div class="section-title"><span class="emoji">🖼️</span>Image Utilities (Browser-based)</div>
+        
+        <div class="utils-grid">
+            <!-- Compress JPG -->
+            <div class="util-card" id="compress-jpg">
+                <h3>
+                    <span class="icon">📸</span>
+                    Compress JPG
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Reduce JPG file sizes with adjustable quality</p>
+                
+                <div class="drop-zone" data-util="compress-jpg" data-accept=".jpg,.jpeg">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop JPG files here or click to browse</div>
+                </div>
+                <div class="file-list" id="compress-jpg-files"></div>
+                
+                <div class="options">
+                    <label>Quality</label>
+                    <input type="range" id="compress-jpg-quality" min="10" max="100" value="75">
+                    <div class="option-value"><span id="compress-jpg-quality-val">75</span>%</div>
+                </div>
+                
+                <button class="btn btn-process" onclick="processCompressJpg()">Compress Images</button>
+                <div class="progress-bar" id="compress-jpg-progress"><div class="fill"></div></div>
+                <div class="results" id="compress-jpg-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="compress-jpg-stats"></div>
+                    <button class="download-all" onclick="downloadAll('compress-jpg')">Download All</button>
+                </div>
+            </div>
+            
+            <!-- PNG to JPG -->
+            <div class="util-card" id="png-to-jpg">
+                <h3>
+                    <span class="icon">🔄</span>
+                    PNG to JPG
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Convert PNG images to JPG format</p>
+                
+                <div class="drop-zone" data-util="png-to-jpg" data-accept=".png">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop PNG files here or click to browse</div>
+                </div>
+                <div class="file-list" id="png-to-jpg-files"></div>
+                
+                <div class="options">
+                    <label>Quality</label>
+                    <input type="range" id="png-to-jpg-quality" min="10" max="100" value="85">
+                    <div class="option-value"><span id="png-to-jpg-quality-val">85</span>%</div>
+                </div>
+                
+                <button class="btn btn-process" onclick="processPngToJpg()">Convert to JPG</button>
+                <div class="progress-bar" id="png-to-jpg-progress"><div class="fill"></div></div>
+                <div class="results" id="png-to-jpg-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="png-to-jpg-stats"></div>
+                    <button class="download-all" onclick="downloadAll('png-to-jpg')">Download All</button>
+                </div>
+            </div>
+            
+            <!-- Resize Images -->
+            <div class="util-card" id="resize-images">
+                <h3>
+                    <span class="icon">📐</span>
+                    Resize Images
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Scale images by percentage or fixed dimensions</p>
+                
+                <div class="drop-zone" data-util="resize-images" data-accept=".png,.jpg,.jpeg,.webp">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop images here or click to browse</div>
+                </div>
+                <div class="file-list" id="resize-images-files"></div>
+                
+                <div class="options">
+                    <label>Resize Mode</label>
+                    <select id="resize-mode" onchange="updateResizeOptions()">
+                        <option value="percent">Percentage</option>
+                        <option value="width">Fixed Width</option>
+                        <option value="height">Fixed Height</option>
+                        <option value="exact">Fixed Width & Height (stretch)</option>
+                    </select>
+                </div>
+                <div class="options" id="resize-value-container">
+                    <label id="resize-value-label">Scale (%)</label>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <input type="number" id="resize-value" min="1" max="10000" value="50" style="flex: 1;">
+                        <span id="resize-unit" style="color: #ff44ff; font-weight: bold;">%</span>
+                    </div>
+                </div>
+                <div class="options" id="resize-height-container" style="display: none;">
+                    <label>Height (px)</label>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <input type="number" id="resize-height" min="1" max="10000" value="720" style="flex: 1;">
+                        <span style="color: #ff44ff; font-weight: bold;">px</span>
+                    </div>
+                </div>
+                
+                <button class="btn btn-process" onclick="processResizeImages()">Resize Images</button>
+                <div class="progress-bar" id="resize-images-progress"><div class="fill"></div></div>
+                <div class="results" id="resize-images-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="resize-images-stats"></div>
+                    <button class="download-all" onclick="downloadAll('resize-images')">Download All</button>
+                </div>
+            </div>
+
+            <!-- YouTube Thumbnail Sizer -->
+            <div class="util-card" id="youtube-thumb">
+                <h3>
+                    <span class="icon">📺</span>
+                    YouTube Thumbnail Sizer
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Convert images into 1280×720 YouTube thumbnails (JPEG, 100% quality)</p>
+
+                <div class="drop-zone" data-util="youtube-thumb" data-accept=".png,.jpg,.jpeg,.webp">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop images here or click to browse</div>
+                </div>
+                <div class="file-list" id="youtube-thumb-files"></div>
+
+                <button class="btn btn-process" onclick="processYoutubeThumbs()">Create Thumbnails</button>
+                <div class="progress-bar" id="youtube-thumb-progress"><div class="fill"></div></div>
+                <div class="results" id="youtube-thumb-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="youtube-thumb-stats"></div>
+                    <button class="download-all" onclick="downloadAll('youtube-thumb')">Download All</button>
+                </div>
+            </div>
+            
+            <!-- Set PNG Bit Depth -->
+            <div class="util-card" id="set-bit-depth">
+                <h3>
+                    <span class="icon">🔢</span>
+                    Set PNG Bit Depth
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Convert PNG to specific bit depth (8-bit indexed, 24-bit RGB, 32-bit RGBA)</p>
+                
+                <div class="drop-zone" data-util="set-bit-depth" data-accept=".png">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop PNG files here or click to browse</div>
+                </div>
+                <div class="file-list" id="set-bit-depth-files"></div>
+                
+                <div class="options">
+                    <label>Bit Depth</label>
+                    <select id="bit-depth-value">
+                        <option value="32">32-bit RGBA (with transparency)</option>
+                        <option value="24">24-bit RGB (no transparency)</option>
+                        <option value="8">8-bit Indexed (256 colors)</option>
+                        <option value="4">4-bit Indexed (16 colors)</option>
+                        <option value="1">1-bit (black & white)</option>
+                    </select>
+                </div>
+                <div class="options" id="bg-color-option" style="display: none;">
+                    <label>Background Color (for transparency removal)</label>
+                    <input type="color" id="bg-color-value" value="#ffffff">
+                </div>
+                
+                <button class="btn btn-process" onclick="processSetBitDepth()">Convert Bit Depth</button>
+                <div class="progress-bar" id="set-bit-depth-progress"><div class="fill"></div></div>
+                <div class="results" id="set-bit-depth-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="set-bit-depth-stats"></div>
+                    <button class="download-all" onclick="downloadAll('set-bit-depth')">Download All</button>
+                </div>
+            </div>
+            
+            <!-- Reduce PNG Colors -->
+            <div class="util-card" id="reduce-colors">
+                <h3>
+                    <span class="icon">🎨</span>
+                    Reduce PNG Colors
+                    <span class="badge browser">Browser</span>
+                </h3>
+                <p>Reduce color palette while preserving transparency</p>
+                
+                <div class="drop-zone" data-util="reduce-colors" data-accept=".png">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop PNG files here or click to browse</div>
+                </div>
+                <div class="file-list" id="reduce-colors-files"></div>
+                
+                <div class="options">
+                    <label>Max Colors</label>
+                    <select id="reduce-colors-count">
+                        <option value="256">256 colors (best quality)</option>
+                        <option value="128">128 colors</option>
+                        <option value="64">64 colors</option>
+                        <option value="32">32 colors</option>
+                        <option value="16">16 colors (smallest)</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-process" onclick="processReduceColors()">Reduce Colors</button>
+                <div class="progress-bar" id="reduce-colors-progress"><div class="fill"></div></div>
+                <div class="results" id="reduce-colors-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="reduce-colors-stats"></div>
+                    <button class="download-all" onclick="downloadAll('reduce-colors')">Download All</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section-title"><span class="emoji">🎬</span>Audio/Video Utilities (Requires FFmpeg)</div>
+        
+        <div class="utils-grid">
+            <!-- Compress MP3 -->
+            <div class="util-card" id="compress-mp3">
+                <h3>
+                    <span class="icon">🎵</span>
+                    Compress MP3
+                    <span class="badge ffmpeg">FFmpeg</span>
+                </h3>
+                <p>Reduce MP3 file sizes with bitrate options</p>
+                
+                <div class="drop-zone" data-util="compress-mp3" data-accept=".mp3">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop MP3 files here or click to browse</div>
+                </div>
+                <div class="file-list" id="compress-mp3-files"></div>
+                
+                <div class="options">
+                    <label>Bitrate</label>
+                    <select id="compress-mp3-bitrate">
+                        <option value="192k-2">192 kbps Stereo (High)</option>
+                        <option value="160k-2">160 kbps Stereo</option>
+                        <option value="128k-2" selected>128 kbps Stereo (Standard)</option>
+                        <option value="128k-1">128 kbps Mono (Smaller)</option>
+                        <option value="96k-1">96 kbps Mono</option>
+                        <option value="64k-1">64 kbps Mono (Smallest)</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-process" onclick="processCompressMp3()">Compress Audio</button>
+                <div class="progress-bar" id="compress-mp3-progress"><div class="fill"></div></div>
+                <div class="results" id="compress-mp3-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="compress-mp3-stats"></div>
+                    <button class="download-all" onclick="downloadAll('compress-mp3')">Download All</button>
+                </div>
+                <div class="ffmpeg-required">⚠️ Requires FFmpeg installed on your computer</div>
+            </div>
+            
+            <!-- Resize Video -->
+            <div class="util-card" id="resize-video">
+                <h3>
+                    <span class="icon">🎥</span>
+                    Resize Video
+                    <span class="badge ffmpeg">FFmpeg</span>
+                </h3>
+                <p>Scale videos to specific resolutions</p>
+                
+                <div class="drop-zone" data-util="resize-video" data-accept=".mp4,.mov,.mkv,.avi,.webm">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop video files here or click to browse</div>
+                </div>
+                <div class="file-list" id="resize-video-files"></div>
+                
+                <div class="options">
+                    <label>Resolution</label>
+                    <select id="resize-video-res">
+                        <option value="1080">1080p (Full HD)</option>
+                        <option value="720">720p (HD)</option>
+                        <option value="480" selected>480p (SD)</option>
+                        <option value="360">360p</option>
+                        <option value="240">240p (Small)</option>
+                    </select>
+                </div>
+                <div class="options">
+                    <label>Quality (CRF - lower = better)</label>
+                    <input type="range" id="resize-video-crf" min="18" max="35" value="23">
+                    <div class="option-value">CRF <span id="resize-video-crf-val">23</span></div>
+                </div>
+                
+                <button class="btn btn-process" onclick="processResizeVideo()">Resize Videos</button>
+                <div class="progress-bar" id="resize-video-progress"><div class="fill"></div></div>
+                <div class="results" id="resize-video-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="resize-video-stats"></div>
+                    <button class="download-all" onclick="downloadAll('resize-video')">Download All</button>
+                </div>
+                <div class="ffmpeg-required">⚠️ Requires FFmpeg installed on your computer</div>
+            </div>
+            
+            <!-- Adjust Volume -->
+            <div class="util-card" id="adjust-volume">
+                <h3>
+                    <span class="icon">🔊</span>
+                    Adjust Volume
+                    <span class="badge ffmpeg">FFmpeg</span>
+                </h3>
+                <p>Increase or decrease audio volume in videos</p>
+                
+                <div class="drop-zone" data-util="adjust-volume" data-accept=".mp4,.mov,.mkv,.avi,.mp3">
+                    <div class="icon">📁</div>
+                    <div class="text">Drop media files here or click to browse</div>
+                </div>
+                <div class="file-list" id="adjust-volume-files"></div>
+                
+                <div class="options">
+                    <label>Volume Level</label>
+                    <input type="range" id="adjust-volume-level" min="0" max="200" value="50">
+                    <div class="option-value"><span id="adjust-volume-level-val">50</span>%</div>
+                </div>
+                
+                <button class="btn btn-process" onclick="processAdjustVolume()">Adjust Volume</button>
+                <div class="progress-bar" id="adjust-volume-progress"><div class="fill"></div></div>
+                <div class="results" id="adjust-volume-results">
+                    <div class="title">✓ Complete!</div>
+                    <div class="stats" id="adjust-volume-stats"></div>
+                    <button class="download-all" onclick="downloadAll('adjust-volume')">Download All</button>
+                </div>
+                <div class="ffmpeg-required">⚠️ Requires FFmpeg installed on your computer</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ============================================
+        // FILE STORAGE
+        // ============================================
+        const fileStorage = {};
+        const resultStorage = {};
+        
+        // ============================================
+        // SERVER CONNECTION
+        // ============================================
+        const SERVER_URL = localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+        let serverConnected = false;
+        let ffmpegAvailable = false;
+        
+        async function checkServer() {
+            const statusEl = document.getElementById('server-status');
+            const textEl = document.getElementById('server-status-text');
+            
+            try {
+                const response = await fetch(SERVER_URL + '/api/status', { method: 'GET' });
+                if (response.ok) {
+                    const data = await response.json();
+                    serverConnected = true;
+                    ffmpegAvailable = data.ffmpeg || false;
+                    
+                    statusEl.className = 'server-status connected';
+                    if (ffmpegAvailable) {
+                        textEl.textContent = '✓ Server connected, FFmpeg available';
+                    } else {
+                        textEl.textContent = '✓ Server connected (FFmpeg not found - video/audio utils disabled)';
+                    }
+                }
+            } catch (e) {
+                serverConnected = false;
+                statusEl.className = 'server-status disconnected';
+                textEl.innerHTML = '❌ Server not connected - <a href="settings.html" style="color: #ff44ff;">Configure server</a> for video/audio utils';
+            }
+        }
+        
+        // ============================================
+        // DROP ZONE HANDLING
+        // ============================================
+        document.querySelectorAll('.drop-zone').forEach(zone => {
+            const utilId = zone.dataset.util;
+            const accept = zone.dataset.accept.split(',');
+            
+            // Create hidden file input
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.multiple = true;
+            input.accept = accept.join(',');
+            input.style.display = 'none';
+            zone.appendChild(input);
+            
+            zone.addEventListener('click', () => input.click());
+            
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('dragover');
+            });
+            
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('dragover');
+            });
+            
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                handleFiles(utilId, e.dataTransfer.files, accept);
+            });
+            
+            input.addEventListener('change', () => {
+                handleFiles(utilId, input.files, accept);
+            });
+        });
+        
+        // Bit depth selector - show/hide background color option
+        document.getElementById('bit-depth-value').addEventListener('change', function() {
+            const bgOption = document.getElementById('bg-color-option');
+            if (this.value !== '32') {
+                bgOption.style.display = 'block';
+            } else {
+                bgOption.style.display = 'none';
+            }
+        });
+        
+        async function handleFiles(utilId, files, accept) {
+            if (!await requireSubscriptionForAction('use batch processing utilities')) return;
+            if (!fileStorage[utilId]) fileStorage[utilId] = [];
+            
+            for (const file of files) {
+                const ext = '.' + file.name.split('.').pop().toLowerCase();
+                if (accept.includes(ext)) {
+                    fileStorage[utilId].push(file);
+                }
+            }
+            
+            renderFileList(utilId);
+        }
+        
+        function renderFileList(utilId) {
+            const listEl = document.getElementById(utilId + '-files');
+            const files = fileStorage[utilId] || [];
+            
+            if (files.length === 0) {
+                listEl.innerHTML = '';
+                return;
+            }
+            
+            listEl.innerHTML = files.map((file, i) => `
+                <div class="file-item">
+                    <span class="name">${file.name}</span>
+                    <span class="size">${formatSize(file.size)}</span>
+                    <span class="remove" onclick="removeFile('${utilId}', ${i})">✕</span>
+                </div>
+            `).join('');
+        }
+        
+        function removeFile(utilId, index) {
+            fileStorage[utilId].splice(index, 1);
+            renderFileList(utilId);
+        }
+        
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        
+        // ============================================
+        // SLIDER VALUE UPDATES
+        // ============================================
+        document.querySelectorAll('input[type="range"]').forEach(slider => {
+            const valId = slider.id + '-val';
+            const valEl = document.getElementById(valId);
+            if (valEl) {
+                slider.addEventListener('input', () => {
+                    valEl.textContent = slider.value;
+                });
+            }
+        });
+        
+        function updateResizeOptions() {
+            const mode = document.getElementById('resize-mode').value;
+            const label = document.getElementById('resize-value-label');
+            const input = document.getElementById('resize-value');
+            const unit = document.getElementById('resize-unit');
+            const heightContainer = document.getElementById('resize-height-container');
+            
+            if (mode === 'percent') {
+                label.textContent = 'Scale (%)';
+                input.value = 50;
+                input.placeholder = 'e.g. 50';
+                unit.textContent = '%';
+                heightContainer.style.display = 'none';
+            } else if (mode === 'width') {
+                label.textContent = 'Width (px)';
+                input.value = 1280;
+                input.placeholder = 'e.g. 1280';
+                unit.textContent = 'px';
+                heightContainer.style.display = 'none';
+            } else if (mode === 'height') {
+                label.textContent = 'Height (px)';
+                input.value = 720;
+                input.placeholder = 'e.g. 720';
+                unit.textContent = 'px';
+                heightContainer.style.display = 'none';
+            } else if (mode === 'exact') {
+                label.textContent = 'Width (px)';
+                input.value = 1280;
+                input.placeholder = 'e.g. 1280';
+                unit.textContent = 'px';
+                heightContainer.style.display = 'block';
+                document.getElementById('resize-height').value = 720;
+            }
+        }
+        
+        // ============================================
+        // IMAGE PROCESSING (Browser-based)
+        // ============================================
+        
+        async function processCompressJpg() {
+            const files = fileStorage['compress-jpg'] || [];
+            if (files.length === 0) return alert('Please add JPG files first');
+            
+            const quality = parseInt(document.getElementById('compress-jpg-quality').value) / 100;
+            const progressBar = document.getElementById('compress-jpg-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage['compress-jpg'] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                const result = await compressImage(file, quality, 'image/jpeg');
+                resultStorage['compress-jpg'].push({
+                    name: file.name,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalCompressed += result.size;
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            showResults('compress-jpg', files.length, totalOriginal, totalCompressed);
+        }
+        
+        async function processPngToJpg() {
+            const files = fileStorage['png-to-jpg'] || [];
+            if (files.length === 0) return alert('Please add PNG files first');
+            
+            const quality = parseInt(document.getElementById('png-to-jpg-quality').value) / 100;
+            const progressBar = document.getElementById('png-to-jpg-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage['png-to-jpg'] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                const result = await compressImage(file, quality, 'image/jpeg');
+                const newName = file.name.replace(/\.png$/i, '.jpg');
+                resultStorage['png-to-jpg'].push({
+                    name: newName,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalCompressed += result.size;
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            showResults('png-to-jpg', files.length, totalOriginal, totalCompressed);
+        }
+        
+        async function processResizeImages() {
+            const files = fileStorage['resize-images'] || [];
+            if (files.length === 0) return alert('Please add image files first');
+            
+            const mode = document.getElementById('resize-mode').value;
+            const value = parseInt(document.getElementById('resize-value').value);
+            const heightValue = mode === 'exact' ? parseInt(document.getElementById('resize-height').value) : null;
+            const progressBar = document.getElementById('resize-images-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage['resize-images'] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                const result = await resizeImage(file, mode, value, heightValue);
+                resultStorage['resize-images'].push({
+                    name: file.name,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalCompressed += result.size;
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            showResults('resize-images', files.length, totalOriginal, totalCompressed);
+        }
+        
+        async function processReduceColors() {
+            const files = fileStorage['reduce-colors'] || [];
+            if (files.length === 0) return alert('Please add PNG files first');
+            
+            const colors = parseInt(document.getElementById('reduce-colors-count').value);
+            const progressBar = document.getElementById('reduce-colors-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage['reduce-colors'] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                const result = await reduceColors(file, colors);
+                resultStorage['reduce-colors'].push({
+                    name: file.name,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalCompressed += result.size;
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            showResults('reduce-colors', files.length, totalOriginal, totalCompressed);
+        }
+        
+        async function processSetBitDepth() {
+            const files = fileStorage['set-bit-depth'] || [];
+            if (files.length === 0) return alert('Please add PNG files first');
+            
+            const bitDepth = parseInt(document.getElementById('bit-depth-value').value);
+            const bgColor = document.getElementById('bg-color-value').value;
+            const progressBar = document.getElementById('set-bit-depth-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage['set-bit-depth'] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                const result = await convertBitDepth(file, bitDepth, bgColor);
+                resultStorage['set-bit-depth'].push({
+                    name: file.name,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalCompressed += result.size;
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            showResults('set-bit-depth', files.length, totalOriginal, totalCompressed);
+        }
+
+        async function processYoutubeThumbs() {
+            const files = fileStorage['youtube-thumb'] || [];
+            if (files.length === 0) return alert('Please add image files first');
+
+            const progressBar = document.getElementById('youtube-thumb-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+
+            resultStorage['youtube-thumb'] = [];
+            let totalOriginal = 0;
+            let totalResult = 0;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+
+                const result = await makeYouTubeThumbnailJpeg(file);
+                const base = file.name.replace(/\.[^/.]+$/, '');
+                const newName = `${base}_youtube_1280x720.jpg`;
+
+                resultStorage['youtube-thumb'].push({
+                    name: newName,
+                    blob: result,
+                    originalSize: file.size,
+                    newSize: result.size
+                });
+                totalResult += result.size;
+
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+
+            showResults('youtube-thumb', files.length, totalOriginal, totalResult);
+        }
+        
+        // ============================================
+        // IMAGE UTILITY FUNCTIONS
+        // ============================================
+        
+        function compressImage(file, quality, mimeType) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Fill with white for JPG (no transparency)
+                    if (mimeType === 'image/jpeg') {
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+                    
+                    ctx.drawImage(img, 0, 0);
+                    canvas.toBlob(resolve, mimeType, quality);
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+        
+        function resizeImage(file, mode, value, heightValue) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    let newWidth, newHeight;
+                    
+                    if (mode === 'percent') {
+                        newWidth = Math.round(img.width * value / 100);
+                        newHeight = Math.round(img.height * value / 100);
+                    } else if (mode === 'width') {
+                        newWidth = value;
+                        newHeight = Math.round(img.height * (value / img.width));
+                    } else if (mode === 'height') {
+                        newHeight = value;
+                        newWidth = Math.round(img.width * (value / img.height));
+                    } else if (mode === 'exact') {
+                        // Fixed width and height - stretch to exact dimensions
+                        newWidth = value;
+                        newHeight = heightValue;
+                    }
+                    
+                    const canvas = document.createElement('canvas');
+                    canvas.width = newWidth;
+                    canvas.height = newHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, newWidth, newHeight);
+                    
+                    // Keep original format
+                    const isPng = file.type === 'image/png';
+                    canvas.toBlob(resolve, isPng ? 'image/png' : 'image/jpeg', 0.9);
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+        
+        function reduceColors(file, maxColors) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const data = imageData.data;
+                    
+                    // Simple color quantization using median cut approximation
+                    const colorMap = new Map();
+                    const step = Math.ceil(256 / Math.pow(maxColors, 1/3));
+                    
+                    for (let i = 0; i < data.length; i += 4) {
+                        // Quantize each channel
+                        data[i] = Math.round(data[i] / step) * step;
+                        data[i + 1] = Math.round(data[i + 1] / step) * step;
+                        data[i + 2] = Math.round(data[i + 2] / step) * step;
+                        // Keep alpha unchanged
+                    }
+                    
+                    ctx.putImageData(imageData, 0, 0);
+                    canvas.toBlob(resolve, 'image/png');
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+        
+        function convertBitDepth(file, bitDepth, bgColor) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // For non-32-bit, fill background first (removes transparency)
+                    if (bitDepth !== 32) {
+                        ctx.fillStyle = bgColor;
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+                    
+                    ctx.drawImage(img, 0, 0);
+                    
+                    if (bitDepth <= 8) {
+                        // Apply color quantization for indexed color modes
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const data = imageData.data;
+                        
+                        let numColors;
+                        if (bitDepth === 8) numColors = 256;
+                        else if (bitDepth === 4) numColors = 16;
+                        else if (bitDepth === 1) numColors = 2;
+                        else numColors = 256;
+                        
+                        const step = Math.ceil(256 / Math.pow(numColors, 1/3));
+                        
+                        for (let i = 0; i < data.length; i += 4) {
+                            if (bitDepth === 1) {
+                                // Convert to black and white
+                                const gray = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+                                const bw = gray > 127 ? 255 : 0;
+                                data[i] = bw;
+                                data[i + 1] = bw;
+                                data[i + 2] = bw;
+                            } else {
+                                // Quantize colors
+                                data[i] = Math.round(data[i] / step) * step;
+                                data[i + 1] = Math.round(data[i + 1] / step) * step;
+                                data[i + 2] = Math.round(data[i + 2] / step) * step;
+                            }
+                            
+                            // Remove alpha for non-32-bit
+                            if (bitDepth !== 32) {
+                                data[i + 3] = 255;
+                            }
+                        }
+                        
+                        ctx.putImageData(imageData, 0, 0);
+                    } else if (bitDepth === 24) {
+                        // 24-bit: just ensure no transparency
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const data = imageData.data;
+                        
+                        for (let i = 0; i < data.length; i += 4) {
+                            data[i + 3] = 255; // Full opacity
+                        }
+                        
+                        ctx.putImageData(imageData, 0, 0);
+                    }
+                    // 32-bit: keep as-is (full RGBA)
+                    
+                    canvas.toBlob(resolve, 'image/png');
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        function makeYouTubeThumbnailJpeg(file) {
+            // YouTube recommended thumbnail size: 1280x720 (16:9)
+            // We do a center-crop cover fit and export JPEG at 100% quality.
+            const OUT_W = 1280;
+            const OUT_H = 720;
+
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = OUT_W;
+                    canvas.height = OUT_H;
+                    const ctx = canvas.getContext('2d');
+
+                    // Fill background white (JPEG)
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, OUT_W, OUT_H);
+
+                    const scale = Math.max(OUT_W / img.width, OUT_H / img.height);
+                    const drawW = img.width * scale;
+                    const drawH = img.height * scale;
+                    const dx = (OUT_W - drawW) / 2;
+                    const dy = (OUT_H - drawH) / 2;
+
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, dx, dy, drawW, drawH);
+
+                    canvas.toBlob(resolve, 'image/jpeg', 1.0);
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+        
+        // ============================================
+        // FFMPEG PROCESSING (Server-based)
+        // ============================================
+        
+        async function processCompressMp3() {
+            if (!serverConnected) return alert('Server not connected. Configure your local server in Settings.');
+            if (!ffmpegAvailable) return alert('FFmpeg not found on your computer. Please install FFmpeg.');
+            
+            const files = fileStorage['compress-mp3'] || [];
+            if (files.length === 0) return alert('Please add MP3 files first');
+            
+            const [bitrate, channels] = document.getElementById('compress-mp3-bitrate').value.split('-');
+            await processWithFFmpeg('compress-mp3', files, {
+                type: 'audio-compress',
+                bitrate: bitrate,
+                channels: parseInt(channels)
+            });
+        }
+        
+        async function processResizeVideo() {
+            if (!serverConnected) return alert('Server not connected. Configure your local server in Settings.');
+            if (!ffmpegAvailable) return alert('FFmpeg not found on your computer. Please install FFmpeg.');
+            
+            const files = fileStorage['resize-video'] || [];
+            if (files.length === 0) return alert('Please add video files first');
+            
+            const resolution = document.getElementById('resize-video-res').value;
+            const crf = document.getElementById('resize-video-crf').value;
+            await processWithFFmpeg('resize-video', files, {
+                type: 'video-resize',
+                height: parseInt(resolution),
+                crf: parseInt(crf)
+            });
+        }
+        
+        async function processAdjustVolume() {
+            if (!serverConnected) return alert('Server not connected. Configure your local server in Settings.');
+            if (!ffmpegAvailable) return alert('FFmpeg not found on your computer. Please install FFmpeg.');
+            
+            const files = fileStorage['adjust-volume'] || [];
+            if (files.length === 0) return alert('Please add media files first');
+            
+            const volume = parseInt(document.getElementById('adjust-volume-level').value) / 100;
+            await processWithFFmpeg('adjust-volume', files, {
+                type: 'volume-adjust',
+                volume: volume
+            });
+        }
+        
+        async function processWithFFmpeg(utilId, files, options) {
+            const progressBar = document.getElementById(utilId + '-progress');
+            const progressFill = progressBar.querySelector('.fill');
+            progressBar.classList.add('active');
+            
+            resultStorage[utilId] = [];
+            let totalOriginal = 0;
+            let totalCompressed = 0;
+            let successCount = 0;
+            let errorMessages = [];
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                totalOriginal += file.size;
+                
+                // Upload file directly to local server
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('options', JSON.stringify(options));
+                
+                try {
+                    const response = await fetch(SERVER_URL + '/api/ffmpeg-process', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (response.ok) {
+                        const blob = await response.blob();
+                        let newName = file.name;
+                        if (options.type === 'video-resize') {
+                            newName = file.name.replace(/\.[^.]+$/, '_' + options.height + 'p.mp4');
+                        }
+                        
+                        resultStorage[utilId].push({
+                            name: newName,
+                            blob: blob,
+                            originalSize: file.size,
+                            newSize: blob.size
+                        });
+                        totalCompressed += blob.size;
+                        successCount++;
+                    } else {
+                        const errorText = await response.text().catch(() => 'Unknown error');
+                        errorMessages.push(`${file.name}: ${response.status} ${response.statusText}`);
+                        console.error(`FFmpeg processing failed for ${file.name}:`, errorText);
+                    }
+                } catch (e) {
+                    const errorMsg = e.message || 'Network error';
+                    errorMessages.push(`${file.name}: ${errorMsg}`);
+                    console.error('FFmpeg processing failed:', e);
+                }
+                
+                progressFill.style.width = ((i + 1) / files.length * 100) + '%';
+            }
+            
+            // Show errors if any occurred
+            if (errorMessages.length > 0) {
+                const errorText = errorMessages.slice(0, 5).join('\n') + 
+                    (errorMessages.length > 5 ? `\n... and ${errorMessages.length - 5} more` : '');
+                alert(`⚠️ Processing completed with errors:\n\n${errorText}\n\nCheck console for details.`);
+            }
+            
+            // Only show results if we have successful results
+            if (successCount > 0) {
+                showResults(utilId, successCount, totalOriginal, totalCompressed);
+            } else {
+                // Hide progress bar and show error
+                progressBar.classList.remove('active');
+                alert('❌ All files failed to process. Check browser console for details.');
+            }
+        }
+        
+        // ============================================
+        // RESULTS & DOWNLOAD
+        // ============================================
+        
+        function showResults(utilId, count, originalTotal, compressedTotal) {
+            const resultsEl = document.getElementById(utilId + '-results');
+            const statsEl = document.getElementById(utilId + '-stats');
+            
+            const savings = originalTotal - compressedTotal;
+            const percent = ((savings / originalTotal) * 100).toFixed(1);
+
+            const deltaLabel = savings >= 0 ? 'Saved' : 'Change';
+            const deltaColor = savings >= 0 ? '#44ff44' : '#ffaa44';
+            const deltaValue = savings >= 0 ? formatSize(savings) : formatSize(Math.abs(savings));
+            const deltaPercent = savings >= 0 ? percent : Math.abs(percent);
+            
+            statsEl.innerHTML = `
+                Processed: ${count} files<br>
+                Original: ${formatSize(originalTotal)}<br>
+                Result: ${formatSize(compressedTotal)}<br>
+                <strong style="color: ${deltaColor}">${deltaLabel}: ${deltaValue} (${deltaPercent}%)</strong>
+            `;
+            
+            resultsEl.classList.add('show');
+        }
+        
+        function downloadAll(utilId) {
+            const results = resultStorage[utilId] || [];
+            if (results.length === 0) {
+                alert('No processed files available to download. Please process files first.');
+                return;
+            }
+            
+            results.forEach((result, i) => {
+                setTimeout(() => {
+                    if (result.blob) {
+                        const url = URL.createObjectURL(result.blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = result.name;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                    } else {
+                        console.error('No blob data for result:', result.name);
+                    }
+                }, i * 200);
+            });
+        }
+        
+        // ============================================
+        // INIT
+        // ============================================
+        checkServer();
+    </script>
+</body>
+</html>
+

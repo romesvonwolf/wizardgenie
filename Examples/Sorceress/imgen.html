@@ -1,0 +1,3748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ImGen - Sorceress</title><!-- 4K update -->
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a0a1a 50%, #0a0a1a 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: rgba(17, 17, 17, 0.95);
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            padding: 12px 15px;
+            background: linear-gradient(90deg, #2a1a2a, #1a1a2a);
+            border-bottom: 2px solid #ff44ff;
+            font-size: 14px;
+            color: #ff44ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .section {
+            padding: 15px;
+            border-bottom: 1px solid #333;
+        }
+
+        .section-title {
+            color: #888;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        /* Model Selection */
+        .model-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .model-card {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        .model-card.selected {
+            background: rgba(255, 68, 255, 0.1);
+            border-color: #ff44ff;
+        }
+
+        .model-card.incompatible {
+            opacity: 0.5;
+            border-color: #ff4444;
+        }
+
+        .model-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .model-header:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .model-checkbox {
+            width: 16px;
+            height: 16px;
+            accent-color: #ff44ff;
+            flex-shrink: 0;
+        }
+
+        .model-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .model-name {
+            font-size: 11px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .model-meta {
+            display: flex;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .model-cost {
+            font-size: 9px;
+            color: #44ff44;
+        }
+
+        .model-family {
+            font-size: 9px;
+            color: #888;
+        }
+
+        .model-toggle {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 4px;
+            transition: transform 0.2s;
+        }
+
+        .model-toggle.open {
+            transform: rotate(180deg);
+        }
+
+        .model-params {
+            display: none;
+            padding: 10px 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid #333;
+        }
+
+        .model-params.open {
+            display: block;
+        }
+
+        .model-param {
+            margin-bottom: 10px;
+        }
+
+        .model-param:last-child {
+            margin-bottom: 0;
+        }
+
+        .model-param-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #888;
+            margin-bottom: 4px;
+        }
+
+        .model-param-value {
+            color: #ff44ff;
+        }
+
+        .model-param-slider {
+            width: 100%;
+            accent-color: #ff44ff;
+        }
+
+        .model-param-select {
+            width: 100%;
+            background: #222;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+
+        .incompatible-badge {
+            background: #ff4444;
+            color: #fff;
+            font-size: 8px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: auto;
+        }
+
+        .model-refs {
+            font-size: 9px;
+            color: #4488ff;
+        }
+        
+        .model-param-desc {
+            font-size: 9px;
+            color: #555;
+            margin-top: 2px;
+            font-style: italic;
+        }
+
+        /* Aspect Ratio Selection */
+        .aspect-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .aspect-btn {
+            padding: 10px 5px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .aspect-btn:hover {
+            background: #252525;
+            border-color: #555;
+        }
+
+        .aspect-btn.selected {
+            background: rgba(68, 255, 68, 0.15);
+            border-color: #44ff44;
+            color: #44ff44;
+        }
+
+        .aspect-btn.incompatible {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .aspect-dims {
+            font-size: 8px;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        /* Batch Size */
+        .batch-selector {
+            display: flex;
+            gap: 8px;
+        }
+
+        .batch-btn {
+            flex: 1;
+            padding: 12px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .batch-btn:hover {
+            background: #252525;
+            border-color: #555;
+        }
+
+        .batch-btn.selected {
+            background: rgba(68, 136, 255, 0.15);
+            border-color: #4488ff;
+            color: #4488ff;
+        }
+
+        /* Prompt Input */
+        .prompt-container {
+            position: relative;
+        }
+
+        .prompt-input {
+            width: 100%;
+            min-height: 100px;
+            background: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+
+        .prompt-input:focus {
+            outline: none;
+            border-color: #ff44ff;
+        }
+
+        .prompt-counter {
+            position: absolute;
+            bottom: 8px;
+            right: 12px;
+            font-size: 10px;
+            color: #555;
+        }
+
+        /* Parameters */
+        .param-group {
+            margin-bottom: 12px;
+        }
+
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            color: #888;
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+
+        .param-value {
+            color: #44ff44;
+        }
+
+        .param-slider {
+            width: 100%;
+            accent-color: #ff44ff;
+        }
+
+        .param-select {
+            width: 100%;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 8px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+
+        /* Generate Button */
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #ff44ff, #ff6688);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 68, 255, 0.4);
+        }
+
+        .generate-btn:disabled {
+            background: #333;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .generate-btn.generating {
+            background: linear-gradient(135deg, #4488ff, #44aaff);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Cost Estimate */
+        .cost-estimate {
+            text-align: center;
+            padding: 10px;
+            background: rgba(68, 255, 68, 0.1);
+            border: 1px solid rgba(68, 255, 68, 0.3);
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .cost-label {
+            font-size: 10px;
+            color: #888;
+        }
+
+        .cost-value {
+            font-size: 18px;
+            color: #44ff44;
+            font-weight: bold;
+        }
+
+        /* Main Area */
+        .main {
+            display: flex;
+            flex-direction: column;
+            background: #0a0a0a;
+            overflow: hidden;
+        }
+
+        .main-header {
+            padding: 15px 20px;
+            background: #111;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .main-title {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .main-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 8px 15px;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .action-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        /* Image Gallery */
+        .gallery {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            align-content: start;
+        }
+
+        .gallery-item {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+
+        .gallery-item:hover {
+            border-color: #ff44ff;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .gallery-image-wrapper {
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            background: #000;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .gallery-image {
+            width: 100%;
+            min-height: 150px;
+            max-height: 400px;
+            object-fit: contain;
+            background: #111;
+            display: block;
+        }
+
+        .quick-delete {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 28px;
+            height: 28px;
+            background: rgba(255, 68, 68, 0.9);
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .gallery-image-wrapper:hover .quick-delete {
+            opacity: 1;
+        }
+
+        .quick-delete:hover {
+            background: #ff4444;
+            transform: scale(1.1);
+        }
+
+        .model-badge {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.85);
+            color: #ff44ff;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            border: 1px solid rgba(255, 68, 255, 0.3);
+        }
+
+        .gallery-meta {
+            font-size: 9px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .gallery-image.loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .gallery-info {
+            padding: 12px;
+            padding-bottom: 16px;
+        }
+
+        .gallery-model {
+            font-size: 10px;
+            color: #ff44ff;
+            margin-bottom: 4px;
+        }
+
+        .gallery-prompt {
+            font-size: 10px;
+            color: #888;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .gallery-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+            padding-bottom: 4px;
+        }
+
+        .gallery-btn {
+            flex: 1;
+            padding: 10px 6px;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 16px;
+            cursor: pointer;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gallery-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .gallery-btn.delete-btn {
+            background: rgba(255, 68, 68, 0.15);
+            border-color: rgba(255, 68, 68, 0.3);
+            color: #ff6666;
+        }
+
+        .gallery-btn.delete-btn:hover {
+            background: rgba(255, 68, 68, 0.3);
+            color: #ff4444;
+        }
+
+        .gallery-btn.favorite-btn {
+            background: rgba(255, 200, 50, 0.1);
+            border-color: rgba(255, 200, 50, 0.3);
+            color: #888;
+        }
+
+        .gallery-btn.favorite-btn:hover {
+            background: rgba(255, 200, 50, 0.2);
+            color: #ffc832;
+        }
+
+        .gallery-btn.favorite-btn.active {
+            background: rgba(255, 200, 50, 0.3);
+            color: #ffc832;
+            border-color: #ffc832;
+        }
+
+        /* Quick Favorite */
+        .quick-favorite {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 32px;
+            height: 32px;
+            background: rgba(0, 0, 0, 0.7);
+            border: none;
+            border-radius: 50%;
+            color: #666;
+            font-size: 16px;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.2s;
+            z-index: 10;
+        }
+
+        .gallery-image-wrapper:hover .quick-favorite {
+            opacity: 1;
+        }
+
+        .quick-favorite:hover {
+            background: rgba(255, 200, 50, 0.3);
+            color: #ffc832;
+        }
+
+        .quick-favorite.active {
+            opacity: 1;
+            color: #ffc832;
+            background: rgba(255, 200, 50, 0.3);
+        }
+
+        /* Search and Filter */
+        .gallery-controls {
+            display: flex;
+            gap: 10px;
+            padding: 10px 20px;
+            background: #0a0a0a;
+            border-bottom: 1px solid #222;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            display: flex;
+            align-items: center;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 5px;
+            padding: 0 10px;
+        }
+
+        .search-box input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+
+        .search-box input:focus {
+            outline: none;
+        }
+
+        .search-box .search-icon {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .filter-tabs {
+            display: flex;
+            gap: 5px;
+        }
+
+        .filter-tab {
+            padding: 6px 12px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #888;
+            font-size: 10px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+        }
+
+        .filter-tab:hover {
+            background: #2a2a2a;
+            color: #fff;
+        }
+
+        .filter-tab.active {
+            background: #ffc832;
+            color: #000;
+            border-color: #ffc832;
+        }
+
+        .filter-count {
+            margin-left: 4px;
+            opacity: 0.7;
+        }
+
+        /* Empty State */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #444;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .empty-title {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .empty-subtitle {
+            font-size: 12px;
+            color: #444;
+            max-width: 400px;
+        }
+
+        /* Prompt Bar (Top of Main Area) */
+        .prompt-bar {
+            display: flex;
+            gap: 15px;
+            padding: 15px 20px;
+            background: rgba(17, 17, 17, 0.95);
+            border-bottom: 2px solid #333;
+            align-items: stretch;
+        }
+
+        .prompt-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .prompt-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .prompt-input-bar {
+            flex: 1;
+            background: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            padding: 12px 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            resize: none;
+            height: 50px;
+        }
+
+        .prompt-input-bar:focus {
+            outline: none;
+            border-color: #ff44ff;
+        }
+
+        .generate-bar-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #ff44ff, #ff6688);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            height: 50px;
+        }
+
+        .generate-bar-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 68, 255, 0.4);
+        }
+
+        .generate-bar-btn:disabled {
+            background: #333;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .cost-badge {
+            background: rgba(68, 255, 68, 0.15);
+            border: 1px solid rgba(68, 255, 68, 0.3);
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #44ff44;
+            white-space: nowrap;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Reference Images */
+        .ref-images-section {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .ref-images-container {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .ref-image-item {
+            width: 36px;
+            height: 36px;
+            border-radius: 5px;
+            border: 2px solid #444;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .ref-image-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .ref-image-item .remove-ref {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 16px;
+            height: 16px;
+            background: #ff4444;
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 10px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ref-image-item:hover .remove-ref {
+            display: flex;
+        }
+
+        .add-ref-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 5px;
+            border: 2px dashed #444;
+            background: transparent;
+            color: #666;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .add-ref-btn:hover {
+            border-color: #ff44ff;
+            color: #ff44ff;
+        }
+
+        .ref-label {
+            font-size: 9px;
+            color: #666;
+            white-space: nowrap;
+        }
+
+        /* Gallery Item Placeholder */
+        .gallery-item.generating {
+            position: relative;
+        }
+
+        .gallery-item.generating::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .generating-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+        }
+
+        .generating-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #333;
+            border-top-color: #ff44ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .generating-text {
+            color: #ff44ff;
+            font-size: 11px;
+        }
+
+        .placeholder-image {
+            width: 100%;
+            background: linear-gradient(135deg, #1a1a2a, #2a1a2a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+        /* Lightbox Modal */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .lightbox.active {
+            display: flex;
+        }
+
+        .lightbox-content {
+            max-width: 90vw;
+            max-height: 90vh;
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+
+        .lightbox-image-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .lightbox-image {
+            max-width: 100%;
+            max-height: 80vh;
+            object-fit: contain;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .lightbox-info {
+            width: 320px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            padding: 20px;
+            flex-shrink: 0;
+        }
+
+        .lightbox-model {
+            color: #ff44ff;
+            font-size: 12px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .lightbox-prompt-label {
+            color: #888;
+            font-size: 10px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .lightbox-prompt {
+            background: #0a0a0a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            color: #fff;
+            font-size: 13px;
+            line-height: 1.5;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+
+        .lightbox-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .lightbox-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .lightbox-btn.primary {
+            background: linear-gradient(135deg, #ff44ff, #ff6688);
+            color: #fff;
+        }
+
+        .lightbox-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 68, 255, 0.3);
+        }
+
+        .lightbox-btn.secondary {
+            background: #333;
+            color: #fff;
+        }
+
+        .lightbox-btn.secondary:hover {
+            background: #444;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 32px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .lightbox-close:hover {
+            color: #fff;
+        }
+
+        /* Sidebar Prompt Section */
+        .prompt-section-sidebar {
+            padding: 15px;
+            border-bottom: 2px solid #ff44ff;
+            background: linear-gradient(180deg, rgba(255, 68, 255, 0.05), transparent);
+        }
+
+        .prompt-textarea {
+            width: 100%;
+            min-height: 80px;
+            background: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+            margin-bottom: 12px;
+        }
+
+        .prompt-textarea:focus {
+            outline: none;
+            border-color: #ff44ff;
+        }
+
+        .ref-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 8px;
+            border: 2px dashed transparent;
+            border-radius: 8px;
+            transition: all 0.2s;
+            margin: -8px;
+            margin-bottom: 4px;
+        }
+        
+        .ref-row.drag-over {
+            border-color: #ff44ff;
+            background: rgba(255, 68, 255, 0.1);
+        }
+        
+        .ref-row.drag-over * {
+            pointer-events: none;
+        }
+
+        .ref-thumbnails {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .generate-section {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .generate-btn-sidebar {
+            flex: 1;
+            padding: 12px;
+            background: linear-gradient(135deg, #ff44ff, #ff6688);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .generate-btn-sidebar:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 68, 255, 0.4);
+        }
+
+        .generate-btn-sidebar.clicked {
+            transform: scale(0.95);
+            box-shadow: 0 2px 5px rgba(255, 68, 255, 0.3);
+        }
+        
+        .generate-btn-sidebar:active {
+            transform: scale(0.95);
+        }
+
+        .cost-display {
+            background: rgba(68, 255, 68, 0.1);
+            border: 1px solid rgba(68, 255, 68, 0.3);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #44ff44;
+            text-align: center;
+            min-width: 70px;
+        }
+        
+        /* Video Promo for Non-Logged In Users - In Gallery */
+        .video-promo-state {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            text-align: center;
+            height: 100%;
+            grid-column: 1 / -1;
+        }
+        
+        .video-promo-state.visible {
+            display: flex;
+        }
+        
+        .video-promo-title {
+            font-size: 22px;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #ff44ff, #44ffff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .video-promo-subtitle {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 20px;
+        }
+        
+        .video-promo-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            aspect-ratio: 16 / 9;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #444;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+        
+        .video-promo-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .video-promo-cta {
+            margin-top: 25px;
+        }
+        
+        .video-promo-btn {
+            display: inline-block;
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #6c5ce7, #a855f7);
+            color: #fff;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .video-promo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(168, 85, 247, 0.4);
+        }
+        
+        .video-promo-note {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .video-promo-note a {
+            color: #ff44ff;
+            text-decoration: none;
+        }
+        
+        .video-promo-note a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h3>🎨 IMAGE GENERATOR</h3>
+            
+            <!-- Prompt Section (TOP) -->
+            <div class="prompt-section-sidebar">
+                <div class="section-title">Prompt</div>
+                <textarea class="prompt-textarea" id="prompt-input" placeholder="Describe the image you want to generate..."></textarea>
+                
+                <div class="ref-row">
+                    <div class="ref-thumbnails" id="ref-images-container"></div>
+                    <button class="add-ref-btn" onclick="addReferenceImage()" title="Add reference image" id="add-ref-btn" style="width: 36px; height: 36px; font-size: 16px;">+</button>
+                    <span class="ref-label" id="ref-label" style="font-size: 9px;">Ref</span>
+                </div>
+                <input type="file" id="ref-image-input" accept="image/*" multiple style="display: none;" onchange="handleRefImageUpload(event)">
+                
+                <div class="generate-section">
+                    <button class="generate-btn-sidebar" id="generate-btn" onclick="generateImages()">
+                        ✨ GENERATE
+                    </button>
+                    <div class="cost-display">
+                        <div style="font-size: 9px; color: #888;">Cost</div>
+                        <div id="cost-estimate">$0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aspect Ratio -->
+            <div class="section">
+                <div class="section-title">Aspect Ratio</div>
+                <div class="aspect-grid" id="aspect-grid"></div>
+            </div>
+
+            <!-- Batch Size -->
+            <div class="section">
+                <div class="section-title">Images per Model</div>
+                <div class="batch-selector" id="batch-selector"></div>
+            </div>
+            
+            <!-- Model Selection -->
+            <div class="section">
+                <div class="section-title">Select Models (multi-select for comparison)</div>
+                <div class="model-grid" id="model-grid"></div>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="main">
+            <!-- Gallery Header -->
+            <div class="main-header">
+                <span class="main-title" id="gallery-title">Generated Images (0)</span>
+                <div class="main-actions">
+                    <button class="action-btn" onclick="downloadAll()">📥 Download All</button>
+                    <button class="action-btn" onclick="clearGallery()">🗑️ Clear</button>
+                    <button class="action-btn" onclick="resetAllPreferences()" style="color: #ff6666;">⚙️ Reset</button>
+                </div>
+            </div>
+            
+            <!-- Search and Filter -->
+            <div class="gallery-controls">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-input" placeholder="Search prompts..." oninput="applyFilters()">
+                </div>
+                <div class="filter-tabs">
+                    <button class="filter-tab active" data-filter="all" onclick="setFilter('all')">All <span class="filter-count" id="count-all">(0)</span></button>
+                    <button class="filter-tab" data-filter="favorites" onclick="setFilter('favorites')">⭐ Favorites <span class="filter-count" id="count-favorites">(0)</span></button>
+                </div>
+            </div>
+            
+            <!-- Gallery -->
+            <div class="gallery" id="gallery">
+                <!-- Video Promo for Non-Logged In Users -->
+                <div class="video-promo-state" id="video-promo">
+                    <h2 class="video-promo-title">🎨 AI Image Generation</h2>
+                    <p class="video-promo-subtitle">Learn more about the Sorceress Game Creation Suite</p>
+                    
+                    <div class="video-promo-wrapper">
+                        <iframe 
+                            src="https://www.youtube.com/embed/0nP9r_foxe4?start=254" 
+                            title="Sorceress - AI Image Generation"
+                            frameborder="0" 
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                            allowfullscreen>
+                        </iframe>
+                    </div>
+                    
+                    <div class="video-promo-cta">
+                        <a href="/login.html?redirect=/imgen.html" class="video-promo-btn">Sign In to Use ImGen →</a>
+                    </div>
+                    
+                    <p class="video-promo-note">
+                        New to Sorceress? <a href="/billing.html">Get lifetime access — $49</a> to unlock all AI-powered tools.
+                    </p>
+                </div>
+                
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">🎨</div>
+                    <div class="empty-title">No images generated yet</div>
+                    <div class="empty-subtitle">
+                        Select models on the left, enter a prompt above, and click Generate.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+        <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <div class="lightbox-image-container">
+                <img class="lightbox-image" id="lightbox-image" src="" alt="">
+            </div>
+            <div class="lightbox-info">
+                <div class="lightbox-model" id="lightbox-model">
+                    <span>🎨</span>
+                    <span id="lightbox-model-name">Model Name</span>
+                    <span style="color: #666;">•</span>
+                    <span id="lightbox-aspect">1:1</span>
+                </div>
+                <div class="lightbox-prompt-label">Prompt</div>
+                <div class="lightbox-prompt" id="lightbox-prompt">Prompt text here...</div>
+                <div class="lightbox-actions">
+                    <button class="lightbox-btn primary" onclick="usePromptFromLightbox()">
+                        📝 Use This Prompt
+                    </button>
+                    <button class="lightbox-btn secondary" onclick="copyPromptFromLightbox()">
+                        📋 Copy Prompt
+                    </button>
+                    <button class="lightbox-btn secondary" onclick="downloadFromLightbox()">
+                        📥 Download Image
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===============================
+        // MODEL DEFINITIONS (organized by type)
+        // ===============================
+        
+        // Define model order for display (grouped by family)
+        const MODEL_ORDER = [
+            'flux-2-pro',
+            'flux-1.1-pro',
+            'seedream-4.5',
+            'seedream-4',
+            'nano-banana',
+            'nano-banana-pro',
+            'gpt-image-1.5'
+        ];
+        
+        const IMAGE_MODELS = {
+            // === FLUX (Black Forest Labs) ===
+            'flux-2-pro': {
+                id: 'black-forest-labs/flux-2-pro',
+                name: 'Flux 2 Pro',
+                family: 'Flux',
+                cost: 0.04,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                // Flux 2 Pro uses input_images (plural!) - array of URIs, max 8
+                refImages: { max: 8, param: 'input_images', format: 'array', transport: 'data_url' },
+                params: {
+                    safety_tolerance: { label: 'Safety (1=strict, 5=off)', type: 'int', default: 5, min: 1, max: 5, description: 'Content filter strictness' },
+                    prompt_upsampling: { label: 'Prompt Upsampling', type: 'bool', default: false, description: 'Enhance prompt automatically' },
+                    output_quality: { label: 'Output Quality', type: 'int', default: 100, min: 1, max: 100, description: 'PNG compression quality' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    output_format: 'png',
+                    output_quality: params.output_quality ?? 100,
+                    safety_tolerance: params.safety_tolerance ?? 5,
+                    prompt_upsampling: params.prompt_upsampling ?? false
+                })
+            },
+            'flux-1.1-pro': {
+                id: 'black-forest-labs/flux-1.1-pro',
+                name: 'Flux 1.1 Pro',
+                family: 'Flux',
+                cost: 0.04,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                refImages: { max: 1, param: 'image_prompt', format: 'single' },
+                params: {
+                    safety_tolerance: { label: 'Safety (1=strict, 6=off)', type: 'int', default: 6, min: 1, max: 6, description: 'Content filter strictness' },
+                    prompt_upsampling: { label: 'Prompt Upsampling', type: 'bool', default: false, description: 'Enhance prompt automatically' },
+                    output_quality: { label: 'Output Quality', type: 'int', default: 100, min: 1, max: 100, description: 'PNG compression quality' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    output_format: 'png',
+                    output_quality: params.output_quality ?? 100,
+                    safety_tolerance: params.safety_tolerance ?? 6,
+                    prompt_upsampling: params.prompt_upsampling ?? false
+                })
+            },
+            
+            // === SEEDREAM (ByteDance) ===
+            // Uses image_input parameter - array of images for multi-reference generation
+            'seedream-4.5': {
+                id: 'bytedance/seedream-4.5',
+                name: 'Seedream 4.5',
+                family: 'Seedream',
+                cost: 0.04,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                refImages: { max: 14, param: 'image_input', format: 'array' },
+                params: {
+                    guidance_scale: { label: 'Guidance', type: 'float', default: 5.0, min: 1.0, max: 10.0, step: 0.5, description: 'Prompt adherence strength' },
+                    num_inference_steps: { label: 'Steps', type: 'int', default: 25, min: 1, max: 50, description: 'Quality vs speed tradeoff' },
+                    size: { label: 'Size', type: 'enum', default: '2K', options: ['2K', '4K'], description: 'Output resolution (no 1K option)' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    size: params.size ?? '2K',
+                    guidance_scale: params.guidance_scale ?? 5.0,
+                    num_inference_steps: params.num_inference_steps ?? 25,
+                    output_format: 'png'
+                })
+            },
+            'seedream-4': {
+                id: 'bytedance/seedream-4',
+                name: 'Seedream 4',
+                family: 'Seedream',
+                cost: 0.03,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                refImages: { max: 10, param: 'image_input', format: 'array' },
+                params: {
+                    guidance_scale: { label: 'Guidance', type: 'float', default: 5.0, min: 1.0, max: 10.0, step: 0.5, description: 'Prompt adherence strength' },
+                    num_inference_steps: { label: 'Steps', type: 'int', default: 25, min: 1, max: 50, description: 'Quality vs speed tradeoff' },
+                    size: { label: 'Size', type: 'enum', default: '4K', options: ['1K', '2K', '4K'], description: 'Output resolution' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    size: params.size ?? '4K',
+                    guidance_scale: params.guidance_scale ?? 5.0,
+                    num_inference_steps: params.num_inference_steps ?? 25,
+                    output_format: 'png'
+                })
+            },
+            
+            // === NANO BANANA (Google) ===
+            // Uses image_input parameter - array of images for multi-reference generation
+            'nano-banana': {
+                id: 'google/nano-banana',
+                name: 'Nano Banana',
+                family: 'Nano Banana',
+                cost: 0.04,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                refImages: { max: 3, param: 'image_input', format: 'array' },
+                params: {
+                    disable_safety_checker: { label: 'Disable Safety', type: 'bool', default: false, description: 'Allow unrestricted content' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    output_format: 'png',
+                    disable_safety_checker: params.disable_safety_checker ?? false
+                })
+            },
+            'nano-banana-pro': {
+                id: 'google/nano-banana-pro',
+                name: 'Nano Banana Pro',
+                family: 'Nano Banana',
+                cost: 0.15,
+                quality: 'Excellent',
+                aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
+                refImages: { max: 14, param: 'image_input', format: 'array' },
+                params: {
+                    resolution: { label: 'Resolution', type: 'enum', default: '2K', options: ['1K', '2K', '4K'], description: 'Output resolution' },
+                    safety_filter_level: { label: 'Safety Filter', type: 'enum', default: 'block_only_high', options: ['block_low_and_above', 'block_medium_and_above', 'block_only_high', 'block_none'], description: 'Content filter level' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    resolution: params.resolution ?? '2K',
+                    output_format: 'png',
+                    safety_filter_level: params.safety_filter_level ?? 'block_only_high'
+                })
+            },
+            
+            // === GPT IMAGE (OpenAI) ===
+            // Uses input_image parameter for reference/editing images. Try base64 data URI like other working models.
+            'gpt-image-1.5': {
+                id: 'openai/gpt-image-1.5',
+                name: 'GPT Image 1.5',
+                family: 'OpenAI',
+                cost: 0.05,
+                quality: 'OpenAI',
+                aspectRatios: ['1:1', '3:2', '2:3'], // Limited ratios!
+                // Uses input_images (plural!) parameter - array of URIs
+                refImages: { max: 4, param: 'input_images', format: 'array', transport: 'data_url' },
+                params: {
+                    quality: { label: 'Quality', type: 'enum', default: 'low', options: ['low', 'medium', 'high', 'auto'], description: 'Cost/quality tradeoff (low=$0.02, high=$0.19)' },
+                    input_fidelity: { label: 'Input Fidelity', type: 'enum', default: 'high', options: ['low', 'high'], description: 'Reference image detail level' },
+                    background: { label: 'Background', type: 'enum', default: 'auto', options: ['auto', 'transparent', 'opaque'], description: 'Background handling' },
+                    moderation: { label: 'Moderation', type: 'enum', default: 'low', options: ['auto', 'low'], description: 'Content moderation level' }
+                },
+                buildPayload: (prompt, aspect, params) => ({
+                    prompt,
+                    aspect_ratio: aspect,
+                    quality: params.quality ?? 'low',
+                    output_format: 'png',
+                    input_fidelity: params.input_fidelity ?? 'high',
+                    background: params.background ?? 'auto',
+                    moderation: params.moderation ?? 'low'
+                })
+            }
+        };
+
+        // Aspect ratios with dimensions
+        const ASPECT_RATIOS = {
+            '16:9': { dims: '1344×1024', standard: true },
+            '1:1': { dims: '1024×1024', standard: true },
+            '9:16': { dims: '1024×1344', standard: true },
+            '21:9': { dims: '1536×1024', standard: true },
+            '4:3': { dims: '1152×1024', standard: true },
+            '3:2': { dims: '1152×768', standard: false },
+            '2:3': { dims: '768×1152', standard: false }
+        };
+
+        // ===============================
+        // STATE
+        // ===============================
+        let selectedModels = new Set();
+        let selectedAspect = '1:1';
+        let batchSize = 1;
+        let generatedImages = [];
+        let modelParams = {};
+        let referenceImages = []; // Array of {file, dataUrl}
+        let activeGenerations = 0; // Track concurrent generations
+        
+        // Lazy loading state
+        let allSavedImages = [];
+        let loadedImageCount = 0;
+        const IMAGES_PER_BATCH = 20;
+        let isLoadingMore = false;
+        
+        // Favorites and filtering state
+        let favorites = new Set();
+        let currentFilter = 'all';
+        let searchQuery = '';
+
+        // ===============================
+        // INITIALIZATION
+        // ===============================
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check if user is logged in - show video promo if not
+            const loggedIn = await isAuthenticated();
+            const videoPromo = document.getElementById('video-promo');
+            const emptyState = document.getElementById('empty-state');
+            
+            if (!loggedIn && videoPromo) {
+                videoPromo.classList.add('visible');
+                if (emptyState) emptyState.style.display = 'none';
+                console.log('🎨 Showing video promo for non-logged in user');
+            }
+            
+            // Render UI first
+            renderModelGrid();
+            renderAspectGrid();
+            renderBatchSelector();
+            setupPromptCounter();
+            
+            // Load favorites from localStorage
+            loadFavorites();
+            
+            // Then load preferences and sync UI
+            await loadPreferences();
+            syncUIWithState();
+            updateCostEstimate();
+            updateRefImagesUI();
+            
+            // Load saved images from local server
+            loadSavedImages();
+        });
+
+        function renderModelGrid() {
+            const grid = document.getElementById('model-grid');
+            grid.innerHTML = '';
+            
+            // Use defined order (grouped by family)
+            for (const key of MODEL_ORDER) {
+                const model = IMAGE_MODELS[key];
+                if (!model) continue;
+                
+                const card = document.createElement('div');
+                card.className = 'model-card';
+                card.dataset.model = key;
+                
+                const hasParams = Object.keys(model.params).length > 0;
+                
+                // Build params HTML
+                let paramsHTML = '';
+                if (hasParams) {
+                    paramsHTML = '<div class="model-params" id="params-' + key + '">';
+                    for (const [paramKey, param] of Object.entries(model.params)) {
+                        const value = modelParams[key]?.[paramKey] ?? param.default;
+                        const descHtml = param.description ? `<div class="model-param-desc">${param.description}</div>` : '';
+                        
+                        if (param.type === 'int' || param.type === 'float') {
+                            paramsHTML += `
+                                <div class="model-param">
+                                    <div class="model-param-label">
+                                        <span>${param.label}</span>
+                                        <span class="model-param-value" id="pval-${key}-${paramKey}">${value}</span>
+                                    </div>
+                                    <input type="range" class="model-param-slider"
+                                        id="param-${key}-${paramKey}"
+                                        min="${param.min}" max="${param.max}" step="${param.step || 1}"
+                                        value="${value}"
+                                        oninput="updateModelParam('${key}', '${paramKey}', this.value)">
+                                    ${descHtml}
+                                </div>
+                            `;
+                        } else if (param.type === 'bool') {
+                            paramsHTML += `
+                                <div class="model-param">
+                                    <label style="display: flex; gap: 8px; align-items: center; cursor: pointer;">
+                                        <input type="checkbox" id="param-${key}-${paramKey}" ${value ? 'checked' : ''}
+                                            onchange="updateModelParam('${key}', '${paramKey}', this.checked)">
+                                        <span style="font-size: 10px; color: #888;">${param.label}</span>
+                                    </label>
+                                    ${descHtml}
+                                </div>
+                            `;
+                        } else if (param.type === 'enum') {
+                            paramsHTML += `
+                                <div class="model-param">
+                                    <div class="model-param-label"><span>${param.label}</span></div>
+                                    <select class="model-param-select" id="param-${key}-${paramKey}" onchange="updateModelParam('${key}', '${paramKey}', this.value)">
+                                        ${param.options.map(opt => `<option value="${opt}" ${value === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                                    </select>
+                                    ${descHtml}
+                                </div>
+                            `;
+                        }
+                    }
+                    paramsHTML += '</div>';
+                }
+                
+                card.innerHTML = `
+                    <div class="model-header" onclick="toggleModel('${key}', event)">
+                        <input type="checkbox" class="model-checkbox" id="model-${key}" 
+                            ${selectedModels.has(key) ? 'checked' : ''}>
+                        <div class="model-info">
+                            <div class="model-name">${model.name}</div>
+                            <div class="model-meta">
+                                <span class="model-cost">$${model.cost.toFixed(2)}</span>
+                                <span class="model-family">${model.family}</span>
+                                ${model.refImages ? `<span class="model-refs">📷${model.refImages.max}</span>` : ''}
+                            </div>
+                        </div>
+                        ${hasParams ? `<button class="model-toggle" onclick="event.stopPropagation(); toggleParams('${key}')" title="Settings">▼</button>` : ''}
+                    </div>
+                    ${paramsHTML}
+                `;
+                
+                grid.appendChild(card);
+            }
+            
+            updateAspectCompatibility();
+        }
+        
+        function toggleParams(key) {
+            const params = document.getElementById('params-' + key);
+            const toggle = document.querySelector(`[data-model="${key}"] .model-toggle`);
+            if (params) {
+                params.classList.toggle('open');
+                if (toggle) toggle.classList.toggle('open');
+            }
+        }
+        
+        function updateModelParam(modelKey, paramKey, value) {
+            if (!modelParams[modelKey]) modelParams[modelKey] = {};
+            
+            // Parse value based on type
+            const model = IMAGE_MODELS[modelKey];
+            const paramDef = model?.params?.[paramKey];
+            
+            if (paramDef) {
+                if (paramDef.type === 'bool') {
+                    modelParams[modelKey][paramKey] = value === true || value === 'true';
+                } else if (paramDef.type === 'int') {
+                    modelParams[modelKey][paramKey] = parseInt(value, 10);
+                } else if (paramDef.type === 'float') {
+                    modelParams[modelKey][paramKey] = parseFloat(value);
+                } else {
+                    modelParams[modelKey][paramKey] = value;
+                }
+            } else {
+                modelParams[modelKey][paramKey] = value;
+            }
+            
+            const valueDisplay = document.getElementById(`pval-${modelKey}-${paramKey}`);
+            if (valueDisplay) valueDisplay.textContent = value;
+            
+            // Save to preferences
+            savePreferences();
+        }
+
+        function renderAspectGrid() {
+            const grid = document.getElementById('aspect-grid');
+            grid.innerHTML = '';
+            
+            for (const [ratio, info] of Object.entries(ASPECT_RATIOS)) {
+                const btn = document.createElement('button');
+                btn.className = 'aspect-btn' + (selectedAspect === ratio ? ' selected' : '');
+                btn.dataset.ratio = ratio;
+                btn.onclick = () => selectAspect(ratio);
+                
+                btn.innerHTML = `
+                    <div>${ratio}</div>
+                    <div class="aspect-dims">${info.dims}</div>
+                `;
+                
+                grid.appendChild(btn);
+            }
+            
+            updateAspectCompatibility();
+        }
+
+        function renderBatchSelector() {
+            const selector = document.getElementById('batch-selector');
+            selector.innerHTML = '';
+            
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'batch-btn' + (batchSize === i ? ' selected' : '');
+                btn.dataset.count = i;
+                btn.textContent = i;
+                btn.onclick = () => selectBatchSize(i);
+                selector.appendChild(btn);
+            }
+        }
+
+        function setupPromptCounter() {
+            const input = document.getElementById('prompt-input');
+            // No counter in bar mode
+        }
+
+        // ===============================
+        // REFERENCE IMAGES
+        // ===============================
+        function addReferenceImage() {
+            console.log('📷 addReferenceImage clicked');
+            console.log('📷 Selected models:', Array.from(selectedModels));
+            
+            // Check if any selected model supports ref images
+            const maxRefs = getMaxRefImages();
+            console.log('📷 Max refs allowed:', maxRefs);
+            
+            if (maxRefs === 0) {
+                alert('Select a model that supports reference images first.\n\nAll ImGen models support reference images - just select one from the list below.');
+                return;
+            }
+            if (referenceImages.length >= maxRefs) {
+                alert(`Maximum ${maxRefs} reference image(s). Models with lower limits will use the first N images.`);
+                return;
+            }
+            
+            console.log('📷 Triggering file input...');
+            const fileInput = document.getElementById('ref-image-input');
+            console.log('📷 File input element:', fileInput);
+            fileInput.click();
+        }
+
+        function getMaxRefImages() {
+            // Return the MAXIMUM across all selected models (allow uploading up to highest)
+            if (selectedModels.size === 0) return 0;
+            let maxRefs = 0;
+            for (const key of selectedModels) {
+                const model = IMAGE_MODELS[key];
+                if (model.refImages) {
+                    maxRefs = Math.max(maxRefs, model.refImages.max);
+                }
+            }
+            return maxRefs;
+        }
+
+        function getModelMaxRefImages(modelKey) {
+            // Get max ref images for a specific model
+            const model = IMAGE_MODELS[modelKey];
+            return model?.refImages?.max || 0;
+        }
+
+        // Resize image to max dimension while preserving aspect ratio
+        function resizeImageForUpload(dataUrl, maxDimension = 768, maxSizeKB = 200) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Calculate new dimensions (always resize to fit within maxDimension)
+                    let newWidth = img.width;
+                    let newHeight = img.height;
+                    
+                    if (img.width > maxDimension || img.height > maxDimension) {
+                        if (img.width > img.height) {
+                            newWidth = maxDimension;
+                            newHeight = Math.round((img.height / img.width) * maxDimension);
+                        } else {
+                            newHeight = maxDimension;
+                            newWidth = Math.round((img.width / img.height) * maxDimension);
+                        }
+                    }
+                    
+                    // Create canvas and resize
+                    const canvas = document.createElement('canvas');
+                    canvas.width = newWidth;
+                    canvas.height = newHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, newWidth, newHeight);
+                    
+                    // Try different quality levels to get under maxSizeKB
+                    let quality = 0.85;
+                    let resizedDataUrl = canvas.toDataURL('image/jpeg', quality);
+                    
+                    // Reduce quality until under target size (min quality 0.3)
+                    while (resizedDataUrl.length / 1024 > maxSizeKB && quality > 0.3) {
+                        quality -= 0.1;
+                        resizedDataUrl = canvas.toDataURL('image/jpeg', quality);
+                    }
+                    
+                    // If still too large, reduce dimensions
+                    if (resizedDataUrl.length / 1024 > maxSizeKB && newWidth > 512) {
+                        const scale = 512 / Math.max(newWidth, newHeight);
+                        canvas.width = Math.round(newWidth * scale);
+                        canvas.height = Math.round(newHeight * scale);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resizedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                        console.log(`📷 Further reduced to ${canvas.width}x${canvas.height} (${Math.round(resizedDataUrl.length / 1024)}KB)`);
+                    }
+                    
+                    console.log(`📷 Compressed image: ${img.width}x${img.height} → ${newWidth}x${newHeight}, quality=${quality.toFixed(1)}, size=${Math.round(resizedDataUrl.length / 1024)}KB`);
+                    resolve(resizedDataUrl);
+                };
+                img.src = dataUrl;
+            });
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function readBlobAsDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error || new Error('Failed to read blob'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // Drag payload for generated images (gallery -> ref images)
+        function handleGeneratedImageDragStart(event, imageId) {
+            try {
+                const img = generatedImages.find(i => String(i.id) === String(imageId));
+                const url = img?.originalUrl || img?.imageUrl;
+                if (!url) return;
+
+                event.dataTransfer.effectAllowed = 'copy';
+                event.dataTransfer.setData('application/x-sorceress-image-id', String(imageId));
+                event.dataTransfer.setData('text/uri-list', url);
+                event.dataTransfer.setData('text/plain', url);
+            } catch (e) {
+                console.warn('DragStart failed:', e);
+            }
+        }
+
+        async function addReferenceImageFromUrl(url, filenameHint = 'generated.png') {
+            const maxRefs = getMaxRefImages();
+            if (maxRefs === 0) {
+                alert('Select a model that supports reference images first.');
+                return;
+            }
+            if (referenceImages.length >= maxRefs) {
+                alert(`Maximum ${maxRefs} reference image(s). Models with lower limits will use the first N images.`);
+                return;
+            }
+
+            // Fetch the image and reuse the existing upload path (resize + optional hosting)
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`Failed to fetch image (${response.status})`);
+            }
+            const blob = await response.blob();
+            const contentType = blob.type || 'image/png';
+
+            // Preserve extension if possible
+            const extFromType = contentType.includes('jpeg') ? 'jpg' : (contentType.includes('png') ? 'png' : 'png');
+            const safeName = filenameHint && filenameHint.includes('.') ? filenameHint : `generated.${extFromType}`;
+            const file = new File([blob], safeName, { type: contentType });
+
+            const fakeEvent = { target: { files: [file], value: '' } };
+            await handleRefImageUpload(fakeEvent);
+        }
+
+        function isLocalhostServerUrl(serverUrl) {
+            try {
+                const u = new URL(serverUrl);
+                return u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+            } catch {
+                return true;
+            }
+        }
+
+        async function saveRefImageToLocalServer(dataUrl, filename) {
+            // Uses Sorceress local server endpoint, which supports base64 uploads.
+            // Returns an absolute URL (serverUrl + /images/filename) if successful.
+            try {
+                const serverUrl = getLocalServerUrl();
+                const response = await fetch(serverUrl + '/api/save-file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        folder: 'images',
+                        base64: dataUrl,
+                        filename,
+                        meta: {
+                            type: 'ref-image',
+                            timestamp: new Date().toISOString()
+                        }
+                    })
+                });
+                if (!response.ok) {
+                    const text = await response.text().catch(() => '');
+                    console.error('❌ Ref upload failed:', response.status, text);
+                    return null;
+                }
+                const result = await response.json().catch(() => ({}));
+                if (!result.path) return null;
+                return serverUrl.replace(/\/$/, '') + result.path;
+            } catch (e) {
+                console.error('❌ Ref upload request failed:', e?.message || e);
+                return null;
+            }
+        }
+
+        async function uploadRefImageToReplicate(dataUrl, filename) {
+            // Upload image to Replicate Files API and return the public URL
+            try {
+                const apiKey = SorceressAPI.getApiKey();
+                if (!apiKey) {
+                    console.error('❌ No API key available for Replicate upload');
+                    return null;
+                }
+
+                console.log(`📤 Uploading ${filename} to Replicate Files API...`);
+                
+                const response = await fetch('/.netlify/functions/replicate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'upload',
+                        apiKey: apiKey,
+                        fileData: dataUrl,
+                        filename: filename,
+                        contentType: 'image/jpeg'
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    console.error('❌ Replicate upload failed:', errorData);
+                    return null;
+                }
+
+                const result = await response.json();
+                console.log('📤 Replicate Files API response:', JSON.stringify(result, null, 2));
+                
+                // Replicate Files API returns: { id: "...", urls: { get: "https://api.replicate.com/v1/files/..." } }
+                // The urls.get is an API endpoint, NOT a public URL. We need to construct the public delivery URL.
+                let replicateUrl = null;
+                
+                // Always construct from ID if available (most reliable method)
+                if (result.id) {
+                    // Replicate public file URLs use the format: https://replicate.delivery/pbxt/{id}
+                    replicateUrl = `https://replicate.delivery/pbxt/${result.id}`;
+                    console.log(`✅ Constructed public URL from file ID: ${replicateUrl}`);
+                } else if (result.urls?.get) {
+                    // Fallback: extract ID from API endpoint URL
+                    const apiUrl = result.urls.get;
+                    if (apiUrl.includes('/api.replicate.com/v1/files/') || apiUrl.includes('/v1/files/')) {
+                        const fileId = apiUrl.split('/').pop() || apiUrl.split('/').slice(-1)[0];
+                        if (fileId) {
+                            replicateUrl = `https://replicate.delivery/pbxt/${fileId}`;
+                            console.log(`✅ Extracted ID from API endpoint and constructed: ${replicateUrl}`);
+                        }
+                    } else if (apiUrl.includes('replicate.delivery')) {
+                        // Already a public URL
+                        replicateUrl = apiUrl;
+                        console.log(`✅ Using provided public URL: ${replicateUrl}`);
+                    }
+                }
+                
+                if (replicateUrl) {
+                    console.log(`✅ Final Replicate URL: ${replicateUrl}`);
+                    return replicateUrl;
+                } else {
+                    console.error('❌ Replicate upload succeeded but could not construct public URL:', result);
+                    return null;
+                }
+            } catch (e) {
+                console.error('❌ Replicate upload request failed:', e?.message || e);
+                return null;
+            }
+        }
+        
+        async function handleRefImageUpload(event) {
+            const files = event.target.files;
+            const maxRefs = getMaxRefImages();
+
+            // Check if any selected model requires URL transport
+            const requiresHosted = Array.from(selectedModels).some((key) => {
+                const m = IMAGE_MODELS[key];
+                return m?.refImages?.transport === 'url';
+            });
+            
+            // Check if any selected model requires Replicate Files API upload
+            const requiresReplicateUpload = Array.from(selectedModels).some((key) => {
+                const m = IMAGE_MODELS[key];
+                return m?.refImages?.transport === 'replicate_url';
+            });
+            
+            for (const file of files) {
+                if (referenceImages.length >= maxRefs) break;
+
+                // Always compress images for Replicate (data URLs should be < 256KB)
+                const originalDataUrl = await readFileAsDataUrl(file);
+                const originalSizeKB = Math.round(originalDataUrl.length / 1024);
+
+                // Compress to max 200KB
+                const resizedDataUrl = await resizeImageForUpload(originalDataUrl, 768, 200);
+                const finalSizeKB = Math.round(resizedDataUrl.length / 1024);
+
+                console.log(`📷 Reference image: ${originalSizeKB}KB → ${finalSizeKB}KB`);
+
+                let hostedUrl = null;
+                let replicateUrl = null;
+
+                // Upload to Replicate Files API if required
+                if (requiresReplicateUpload) {
+                    const ext = 'jpg';
+                    const ts = new Date().toISOString().replace(/[-:.TZ]/g, '');
+                    const rand = Math.random().toString(16).slice(2, 8);
+                    const filename = `ref_${ts}_${rand}.${ext}`;
+                    console.log('📤 Uploading reference image to Replicate Files API as:', filename);
+                    replicateUrl = await uploadRefImageToReplicate(resizedDataUrl, filename);
+                    if (!replicateUrl) {
+                        console.error('❌ Failed to upload reference image to Replicate Files API.');
+                        alert('Failed to upload reference image to Replicate. Please try again.');
+                        continue; // Skip this image
+                    }
+                }
+                // Otherwise, if any selected model requires URL transport, upload to local server
+                else if (requiresHosted) {
+                    const ext = 'jpg';
+                    const ts = new Date().toISOString().replace(/[-:.TZ]/g, '');
+                    const rand = Math.random().toString(16).slice(2, 8);
+                    const filename = `ref_${ts}_${rand}.${ext}`;
+                    console.log('📷 Uploading reference image to local server as:', filename);
+                    hostedUrl = await saveRefImageToLocalServer(resizedDataUrl, filename);
+                    if (!hostedUrl) {
+                        console.error('❌ Failed to upload reference image to local server.');
+                    } else {
+                        console.log('📷 Reference image hosted URL:', hostedUrl);
+                    }
+                }
+
+                referenceImages.push({
+                    file: file,
+                    dataUrl: resizedDataUrl,
+                    hostedUrl,
+                    replicateUrl
+                });
+                renderRefImages();
+            }
+            
+            event.target.value = ''; // Reset input
+        }
+
+        function renderRefImages() {
+            const container = document.getElementById('ref-images-container');
+            const maxRefs = getMaxRefImages();
+            const addBtn = document.getElementById('add-ref-btn');
+            const label = document.getElementById('ref-label');
+            
+            container.innerHTML = '';
+            
+            referenceImages.forEach((ref, index) => {
+                const item = document.createElement('div');
+                item.className = 'ref-image-item';
+                item.innerHTML = `
+                    <img src="${ref.dataUrl}" alt="Reference ${index + 1}">
+                    <button class="remove-ref" onclick="removeRefImage(${index})">×</button>
+                `;
+                container.appendChild(item);
+            });
+            
+            // Always show add button, but indicate if ref images are supported
+            const canAddMore = maxRefs > 0 && referenceImages.length < maxRefs;
+            addBtn.style.display = 'flex';
+            addBtn.style.opacity = canAddMore ? '1' : '0.5';
+            addBtn.style.cursor = canAddMore ? 'pointer' : 'not-allowed';
+            addBtn.title = maxRefs > 0 
+                ? `Add reference image (${referenceImages.length}/${maxRefs})` 
+                : 'Select a model that supports reference images';
+            
+            label.textContent = maxRefs > 0 ? `Ref (${referenceImages.length}/${maxRefs})` : 'Ref';
+            label.style.display = 'block';
+            
+            // Show/hide reference tip
+            let tip = document.getElementById('ref-tip');
+            if (referenceImages.length > 0) {
+                if (!tip) {
+                    tip = document.createElement('div');
+                    tip.id = 'ref-tip';
+                    tip.style.cssText = 'font-size: 9px; color: #888; margin-top: 4px; line-height: 1.3;';
+                    const refRow = document.querySelector('.ref-row');
+                    if (refRow) refRow.after(tip);
+                }
+                
+                if (Array.from(selectedModels).some(m => ['gpt-image-1.5', 'flux-2-pro'].includes(m))) {
+                    tip.innerHTML = '💡 <strong>Tip:</strong> Label images in your prompt, e.g. "Apply style from image 1 to subject in image 2" or "Make the person in image 1 wear a hat".';
+                } else if (Array.from(selectedModels).some(m => m.startsWith('flux'))) {
+                    tip.innerHTML = '💡 <strong>Tip:</strong> These models work best when the prompt describes the reference character/style.';
+                } else {
+                    tip.innerHTML = '💡 <strong>Tip:</strong> This image will guide the generation.';
+                }
+                tip.style.display = 'block';
+            } else if (tip) {
+                tip.style.display = 'none';
+            }
+        }
+
+        function removeRefImage(index) {
+            referenceImages.splice(index, 1);
+            renderRefImages();
+        }
+
+        function updateRefImagesUI() {
+            renderRefImages();
+        }
+        
+        // Drag and drop support for reference images
+        function setupRefImageDragDrop() {
+            const refRow = document.querySelector('.ref-row');
+            if (!refRow) return;
+            
+            refRow.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                refRow.classList.add('drag-over');
+            });
+            
+            refRow.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // Only remove class if we're actually leaving the element
+                if (!refRow.contains(e.relatedTarget)) {
+                    refRow.classList.remove('drag-over');
+                }
+            });
+            
+            refRow.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                refRow.classList.remove('drag-over');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    // Filter for images only
+                    const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+                    if (imageFiles.length > 0) {
+                        // Create a fake event object for handleRefImageUpload
+                        const fakeEvent = { target: { files: imageFiles } };
+                        handleRefImageUpload(fakeEvent);
+                    }
+                    return;
+                }
+
+                // Accept drops from the generated gallery (and other image URLs)
+                const droppedId = e.dataTransfer.getData('application/x-sorceress-image-id');
+                const droppedUrl =
+                    e.dataTransfer.getData('text/uri-list') ||
+                    e.dataTransfer.getData('text/plain');
+
+                if (droppedId) {
+                    const img = generatedImages.find(i => String(i.id) === String(droppedId));
+                    const url = img?.originalUrl || img?.imageUrl || droppedUrl;
+                    if (url) {
+                        addReferenceImageFromUrl(url, (img?.savedFilename || `generated_${droppedId}.png`))
+                            .catch(err => {
+                                console.error('Failed to add ref from gallery drop:', err);
+                                alert('Could not use that image as a reference. If this continues, try downloading it and uploading it as a reference image.');
+                            });
+                    }
+                    return;
+                }
+
+                if (droppedUrl && /^https?:\/\//i.test(droppedUrl.trim())) {
+                    addReferenceImageFromUrl(droppedUrl.trim(), 'dropped.png')
+                        .catch(err => {
+                            console.error('Failed to add ref from URL drop:', err);
+                            alert('Could not use that image as a reference. If this continues, try uploading it as a file.');
+                        });
+                }
+            });
+        }
+        
+        // Initialize drag-drop after DOM is ready
+        document.addEventListener('DOMContentLoaded', setupRefImageDragDrop);
+
+        // ===============================
+        // SELECTION HANDLERS
+        // ===============================
+        function toggleModel(key, event) {
+            const model = IMAGE_MODELS[key];
+            const checkbox = document.getElementById(`model-${key}`);
+            const clickedCheckbox = event && event.target === checkbox;
+            
+            // Determine if we're trying to select (not deselect)
+            const isSelecting = clickedCheckbox ? checkbox.checked : !selectedModels.has(key);
+            
+            // Check aspect ratio compatibility when selecting
+            if (isSelecting && !model.aspectRatios.includes(selectedAspect)) {
+                const firstCompatible = model.aspectRatios[0];
+                const switchRatio = confirm(
+                    `${model.name} doesn't support ${selectedAspect}.\n\n` +
+                    `Supported: ${model.aspectRatios.join(', ')}\n\n` +
+                    `Switch to ${firstCompatible}?`
+                );
+                
+                if (switchRatio) {
+                    // Switch to a compatible ratio
+                    selectAspectDirect(firstCompatible);
+                } else {
+                    // Cancel the selection
+                    if (clickedCheckbox) checkbox.checked = false;
+                    return;
+                }
+            }
+            
+            if (clickedCheckbox) {
+                // Checkbox handles its own state, just sync our Set
+                if (checkbox.checked) {
+                    selectedModels.add(key);
+                } else {
+                    selectedModels.delete(key);
+                }
+            } else {
+                // Clicked elsewhere, toggle the model
+                if (selectedModels.has(key)) {
+                    selectedModels.delete(key);
+                } else {
+                    selectedModels.add(key);
+                }
+                // Update checkbox
+                if (checkbox) checkbox.checked = selectedModels.has(key);
+            }
+            
+            // Update card styling
+            const card = document.querySelector(`[data-model="${key}"]`);
+            if (card) card.classList.toggle('selected', selectedModels.has(key));
+            
+            updateAspectCompatibility();
+            updateCostEstimate();
+            updateRefImagesUI();
+            savePreferences();
+        }
+        
+        // ===============================
+        // PREFERENCES (localStorage + local server)
+        // ===============================
+        const PREFS_KEY = 'sorceress_imgen_prefs';
+        const PREFS_FILE = 'imgen.json';
+        
+        function getLocalServerUrl() {
+            return localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+        }
+        
+        function savePreferences() {
+            const prefs = {
+                selectedModels: Array.from(selectedModels),
+                selectedAspect,
+                batchSize,
+                modelParams
+            };
+            
+            // Save to localStorage (always works)
+            localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+            
+            // Also try to save to local server for persistence
+            saveToLocalServer(prefs);
+        }
+        
+        async function loadPreferences() {
+            // Try local server first (more persistent)
+            const serverPrefs = await loadFromLocalServer();
+            if (serverPrefs && Object.keys(serverPrefs).length > 0) {
+                applyPreferences(serverPrefs);
+                console.log('✅ Loaded preferences from local server');
+                return;
+            }
+            
+            // Fall back to localStorage
+            try {
+                const stored = localStorage.getItem(PREFS_KEY);
+                if (stored) {
+                    applyPreferences(JSON.parse(stored));
+                    console.log('✅ Loaded preferences from localStorage');
+                }
+            } catch (e) {
+                console.log('No saved preferences');
+            }
+        }
+        
+        function applyPreferences(prefs) {
+            // Clear existing selections first
+            selectedModels.clear();
+            
+            if (prefs.selectedModels && Array.isArray(prefs.selectedModels)) {
+                prefs.selectedModels.forEach(key => {
+                    if (IMAGE_MODELS[key]) {
+                        selectedModels.add(key);
+                    }
+                });
+            }
+            if (prefs.selectedAspect) selectedAspect = prefs.selectedAspect;
+            if (prefs.batchSize) batchSize = prefs.batchSize;
+            
+            // Validate and apply model params, resetting invalid values to defaults
+            if (prefs.modelParams) {
+                modelParams = {};
+                for (const [modelKey, savedParams] of Object.entries(prefs.modelParams)) {
+                    const model = IMAGE_MODELS[modelKey];
+                    if (!model || !model.params) continue;
+                    
+                    modelParams[modelKey] = {};
+                    for (const [paramName, savedValue] of Object.entries(savedParams)) {
+                        const paramDef = model.params[paramName];
+                        if (!paramDef) continue;
+                        
+                        // Validate enum params against allowed options
+                        if (paramDef.type === 'enum' && paramDef.options) {
+                            if (paramDef.options.includes(savedValue)) {
+                                modelParams[modelKey][paramName] = savedValue;
+                            } else {
+                                console.warn(`⚠️ Invalid saved value for ${modelKey}.${paramName}: "${savedValue}", resetting to default "${paramDef.default}"`);
+                                modelParams[modelKey][paramName] = paramDef.default;
+                            }
+                        } else {
+                            // For non-enum params, just apply the saved value
+                            modelParams[modelKey][paramName] = savedValue;
+                        }
+                    }
+                }
+            }
+            
+            // Sync UI with loaded state
+            syncUIWithState();
+        }
+        
+        function syncUIWithState() {
+            // Sync model checkboxes and cards
+            document.querySelectorAll('.model-card').forEach(card => {
+                const key = card.dataset.model;
+                const checkbox = document.getElementById(`model-${key}`);
+                const isSelected = selectedModels.has(key);
+                if (checkbox) checkbox.checked = isSelected;
+                card.classList.toggle('selected', isSelected);
+            });
+            
+            // Sync aspect ratio
+            document.querySelectorAll('.aspect-btn').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.ratio === selectedAspect);
+            });
+            
+            // Sync batch size
+            document.querySelectorAll('.batch-btn').forEach(btn => {
+                btn.classList.toggle('selected', parseInt(btn.dataset.count) === batchSize);
+            });
+            
+            // Sync model parameters
+            for (const [modelKey, params] of Object.entries(modelParams)) {
+                for (const [paramKey, value] of Object.entries(params)) {
+                    // Update input element
+                    const input = document.getElementById(`param-${modelKey}-${paramKey}`);
+                    if (input) {
+                        if (input.type === 'checkbox') {
+                            input.checked = value;
+                        } else {
+                            input.value = value;
+                        }
+                    }
+                    // Update display value (for sliders)
+                    const valueDisplay = document.getElementById(`pval-${modelKey}-${paramKey}`);
+                    if (valueDisplay) {
+                        valueDisplay.textContent = value;
+                    }
+                }
+            }
+            
+            // Update aspect ratio compatibility based on selected models
+            updateAspectCompatibility();
+            updateModelCompatibility();
+        }
+        
+        async function saveToLocalServer(prefs) {
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/save-prefs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ file: PREFS_FILE, data: prefs })
+                });
+                if (response.ok) {
+                    console.log('✅ Preferences saved to local server');
+                }
+            } catch (e) {
+                // Server not running, that's fine - localStorage is backup
+            }
+        }
+        
+        async function loadFromLocalServer() {
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/prefs/' + PREFS_FILE);
+                if (response.ok) {
+                    return await response.json();
+                }
+            } catch (e) {
+                // Server not running
+            }
+            return null;
+        }
+        
+        async function saveImageToLocal(imageUrl, modelName, prompt, aspectRatio, refImagePaths = []) {
+            try {
+                console.log('💾 Attempting to save image to local server...', imageUrl.substring(0, 50));
+                const timestamp = new Date().toISOString();
+                
+                // Build metadata including reference image paths
+                const meta = {
+                    prompt,
+                    model: modelName,
+                    aspectRatio,
+                    timestamp
+                };
+                
+                // Include reference image paths if any were used
+                if (refImagePaths.length > 0) {
+                    meta.refImages = refImagePaths;
+                    console.log('📷 Saving with reference images:', refImagePaths);
+                }
+                
+                const response = await fetch(getLocalServerUrl() + '/api/save-file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        folder: 'images',
+                        url: imageUrl,
+                        meta
+                    })
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('✅ Image saved to local server:', result.path);
+                    return result.path;
+                } else {
+                    console.error('❌ Save failed with status:', response.status);
+                    const text = await response.text();
+                    console.error('Response:', text);
+                }
+            } catch (e) {
+                console.error('❌ Save request failed:', e.message);
+            }
+            return null;
+        }
+        
+        async function loadLocalImages() {
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/list/images');
+                if (response.ok) {
+                    const images = await response.json();
+                    console.log(`📁 Loaded ${images.length} saved images from local server`);
+                    return images;
+                }
+            } catch (e) {
+                // Server not running
+            }
+            return [];
+        }
+        
+        // Fetch image from local server and convert to blob URL (bypasses mixed content)
+        async function fetchImageAsBlob(url) {
+            try {
+                const response = await fetch(url);
+                if (response.ok) {
+                    const blob = await response.blob();
+                    return URL.createObjectURL(blob);
+                }
+            } catch (e) {
+                console.warn('Failed to fetch image:', url, e);
+            }
+            return null;
+        }
+
+        async function loadSavedImages() {
+            allSavedImages = await loadLocalImages();
+            loadedImageCount = 0;
+            
+            if (allSavedImages.length > 0) {
+                document.getElementById('empty-state').style.display = 'none';
+                // Load first batch
+                await loadMoreImages();
+                // Setup scroll listener for lazy loading
+                setupLazyLoadScroll();
+            }
+        }
+        
+        async function loadMoreImages() {
+            if (isLoadingMore || loadedImageCount >= allSavedImages.length) return;
+            
+            isLoadingMore = true;
+            const gallery = document.getElementById('gallery');
+            const endIndex = Math.min(loadedImageCount + IMAGES_PER_BATCH, allSavedImages.length);
+            
+            console.log(`📷 Loading images ${loadedImageCount + 1} to ${endIndex} of ${allSavedImages.length}`);
+            
+            for (let i = loadedImageCount; i < endIndex; i++) {
+                const img = allSavedImages[i];
+                const serverUrl = getLocalServerUrl() + img.path;
+                
+                // Fetch image as blob to bypass mixed content blocking
+                const blobUrl = await fetchImageAsBlob(serverUrl);
+                
+                const imageData = {
+                    id: img.filename || Date.now() + Math.random(),
+                    modelKey: img.model || 'unknown',
+                    modelName: img.model || 'Unknown',
+                    prompt: img.prompt || '',
+                    aspectRatio: img.aspectRatio || '1:1',
+                    imageUrl: blobUrl || serverUrl,
+                    originalUrl: serverUrl,
+                    timestamp: img.timestamp || '',
+                    isLocal: true,
+                    refImages: img.refImages || []  // Load saved reference image paths
+                };
+                
+                if (!blobUrl) {
+                    console.warn('Could not load image:', serverUrl);
+                    continue;
+                }
+                
+                generatedImages.push(imageData);
+                
+                const item = document.createElement('div');
+                item.className = 'gallery-item';
+                item.dataset.id = imageData.id;
+                item.innerHTML = createGalleryItemHTML(imageData);
+                gallery.appendChild(item);
+            }
+            
+            loadedImageCount = endIndex;
+            updateGalleryTitle();
+            isLoadingMore = false;
+        }
+        
+        function setupLazyLoadScroll() {
+            const gallery = document.getElementById('gallery');
+            gallery.addEventListener('scroll', () => {
+                // Check if scrolled near bottom (within 200px)
+                const scrollBottom = gallery.scrollHeight - gallery.scrollTop - gallery.clientHeight;
+                if (scrollBottom < 200 && !isLoadingMore && loadedImageCount < allSavedImages.length) {
+                    loadMoreImages();
+                }
+            });
+        }
+
+        function selectAspect(ratio) {
+            // Check if this ratio is compatible with selected models
+            if (selectedModels.size > 0) {
+                for (const modelKey of selectedModels) {
+                    const model = IMAGE_MODELS[modelKey];
+                    if (!model.aspectRatios.includes(ratio)) {
+                        alert(`${ratio} is not supported by ${model.name}.\n\nSupported ratios: ${model.aspectRatios.join(', ')}`);
+                        return;
+                    }
+                }
+            }
+            
+            selectAspectDirect(ratio);
+        }
+        
+        // Select aspect without compatibility check (used when we already validated)
+        function selectAspectDirect(ratio) {
+            selectedAspect = ratio;
+            
+            document.querySelectorAll('.aspect-btn').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.ratio === ratio);
+            });
+            
+            updateModelCompatibility();
+            updateAspectCompatibility();
+            updateCostEstimate();
+            savePreferences();
+        }
+
+        function selectBatchSize(size) {
+            batchSize = size;
+            
+            document.querySelectorAll('.batch-btn').forEach((btn, i) => {
+                btn.classList.toggle('selected', i + 1 === size);
+            });
+            
+            updateCostEstimate();
+        }
+
+        function updateAspectCompatibility() {
+            // Check which aspects are compatible with ALL selected models
+            document.querySelectorAll('.aspect-btn').forEach(btn => {
+                const ratio = btn.dataset.ratio;
+                let compatible = true;
+                
+                for (const modelKey of selectedModels) {
+                    const model = IMAGE_MODELS[modelKey];
+                    if (!model.aspectRatios.includes(ratio)) {
+                        compatible = false;
+                        break;
+                    }
+                }
+                
+                btn.classList.toggle('incompatible', !compatible && selectedModels.size > 0);
+            });
+        }
+
+        function updateModelCompatibility() {
+            // Mark models that don't support the selected aspect ratio
+            document.querySelectorAll('.model-item').forEach(item => {
+                const modelKey = item.dataset.model;
+                const model = IMAGE_MODELS[modelKey];
+                const compatible = model.aspectRatios.includes(selectedAspect);
+                item.classList.toggle('incompatible', !compatible);
+            });
+        }
+
+
+        function updateCostEstimate() {
+            let totalCost = 0;
+            
+            for (const modelKey of selectedModels) {
+                const model = IMAGE_MODELS[modelKey];
+                totalCost += model.cost * batchSize;
+            }
+            
+            document.getElementById('cost-estimate').textContent = `$${totalCost.toFixed(2)}`;
+        }
+
+        // ===============================
+        // GENERATION
+        // ===============================
+        async function generateImages() {
+            // Require subscription to generate images
+            if (!await requireSubscriptionForAction('generate AI images')) {
+                return;
+            }
+            
+            const prompt = document.getElementById('prompt-input').value.trim();
+            
+            if (!prompt) {
+                alert('Please enter a prompt');
+                return;
+            }
+            
+            if (selectedModels.size === 0) {
+                alert('Please select at least one model');
+                console.log('No models selected, aborting generation');
+                return;
+            }
+            
+            console.log('Starting generation with models:', [...selectedModels], 'batch size:', batchSize);
+            
+            // Check API key
+            if (!SorceressAPI.hasApiKey()) {
+                SorceressNav.openSettings();
+                return;
+            }
+            
+            // Check aspect ratio compatibility
+            for (const modelKey of selectedModels) {
+                const model = IMAGE_MODELS[modelKey];
+                if (!model.aspectRatios.includes(selectedAspect)) {
+                    alert(`${model.name} does not support ${selectedAspect} aspect ratio. Please select a compatible ratio or deselect the model.`);
+                    return;
+                }
+            }
+            
+            // Animate button click
+            animateGenerateButton();
+            
+            // Hide empty state
+            document.getElementById('empty-state').style.display = 'none';
+            
+            // Build queue of generation tasks with placeholders
+            const tasks = [];
+            for (const modelKey of selectedModels) {
+                const model = IMAGE_MODELS[modelKey];
+                for (let i = 0; i < batchSize; i++) {
+                    const placeholderId = 'gen_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                    tasks.push({ modelKey, model, placeholderId, prompt });
+                    
+                    // Add placeholder to gallery immediately
+                    addPlaceholderToGallery(placeholderId, model.name);
+                }
+            }
+            
+            // Process all tasks concurrently (fire and forget style with controlled concurrency)
+            const concurrency = 3;
+            processGenerationQueue(tasks, prompt, concurrency);
+        }
+        
+        async function processGenerationQueue(tasks, prompt, concurrency) {
+            const queue = [...tasks];
+            const active = [];
+            const TASK_DELAY_MS = 500; // 500ms delay between starting new tasks to avoid rate limits
+            
+            const processNext = async () => {
+                if (queue.length === 0) return;
+                
+                const task = queue.shift();
+                activeGenerations++;
+                updateGenerateButton();
+                
+                try {
+                    const result = await generateSingleImage(task.modelKey, prompt);
+                    
+                    if (result) {
+                        // Replace placeholder with actual image
+                        replacePlaceholderWithImage(task.placeholderId, result);
+                    } else {
+                        // Mark placeholder as failed
+                        markPlaceholderFailed(task.placeholderId);
+                    }
+                } catch (error) {
+                    console.error('Generation failed:', error);
+                    markPlaceholderFailed(task.placeholderId);
+                }
+                
+                activeGenerations--;
+                updateGenerateButton();
+                
+                // Process next if any remaining (with delay to avoid rate limits)
+                if (queue.length > 0) {
+                    setTimeout(() => processNext(), TASK_DELAY_MS);
+                }
+            };
+            
+            // Start initial batch with staggered delays to avoid burst
+            for (let i = 0; i < Math.min(concurrency, queue.length); i++) {
+                setTimeout(() => processNext(), i * TASK_DELAY_MS);
+            }
+        }
+        
+        function addPlaceholderToGallery(placeholderId, modelName) {
+            const gallery = document.getElementById('gallery');
+            const item = document.createElement('div');
+            item.className = 'gallery-item generating';
+            item.id = placeholderId;
+            
+            const aspectCSS = getAspectRatioCSS(selectedAspect);
+            
+            item.innerHTML = `
+                <div class="placeholder-image" style="aspect-ratio: ${aspectCSS};">
+                    <div class="generating-overlay">
+                        <div class="generating-spinner"></div>
+                        <div class="generating-text">${modelName}</div>
+                    </div>
+                    <div class="model-badge">${modelName}</div>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-prompt">⏳ Generating...</div>
+                    <div class="gallery-meta">${selectedAspect}</div>
+                </div>
+            `;
+            
+            gallery.insertBefore(item, gallery.firstChild);
+            updateGalleryTitle();
+        }
+        
+        async function replacePlaceholderWithImage(placeholderId, imageData) {
+            const placeholder = document.getElementById(placeholderId);
+            if (!placeholder) return;
+            
+            // Mark as local since we're saving to disk
+            imageData.isLocal = true;
+            
+            // Store reference image paths used for this generation
+            const refImagePaths = referenceImages
+                .filter(r => r.hostedUrl)
+                .map(r => r.hostedUrl);
+            if (refImagePaths.length > 0) {
+                imageData.refImages = refImagePaths;
+            }
+            
+            // Add to generatedImages array
+            generatedImages.unshift(imageData);
+            
+            // Save to local server and update with the actual filename
+            const savedPath = await saveImageToLocal(imageData.imageUrl, imageData.modelName, imageData.prompt, imageData.aspectRatio, refImagePaths);
+            if (savedPath) {
+                // Extract filename from path (e.g., "/images/20251224_095610.png" -> "20251224_095610.png")
+                const filename = savedPath.split('/').pop();
+                imageData.savedFilename = filename;
+                imageData.originalUrl = getLocalServerUrl() + savedPath;
+            }
+            
+            // Update the placeholder with actual content
+            placeholder.className = 'gallery-item';
+            placeholder.dataset.id = imageData.id;
+            placeholder.id = '';
+            
+            placeholder.innerHTML = createGalleryItemHTML(imageData);
+            
+            updateGalleryTitle();
+        }
+        
+        function getAspectRatioCSS(aspectRatio) {
+            const ratios = {
+                '16:9': '16/9',
+                '9:16': '9/16',
+                '1:1': '1/1',
+                '21:9': '21/9',
+                '4:3': '4/3',
+                '3:2': '3/2',
+                '2:3': '2/3'
+            };
+            return ratios[aspectRatio] || '1/1';
+        }
+
+        function createGalleryItemHTML(imageData) {
+            const escapedPrompt = imageData.prompt.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            const isFavorite = favorites.has(imageData.id);
+            return `
+                <div class="gallery-image-wrapper"
+                     onclick="openLightbox('${imageData.id}')"
+                     draggable="true"
+                     ondragstart="handleGeneratedImageDragStart(event, '${imageData.id}')"
+                     title="Drag into the Ref area to use as a reference image">
+                    <img class="gallery-image" src="${imageData.imageUrl}" alt="${imageData.prompt}" loading="lazy" draggable="false">
+                    <button class="quick-favorite ${isFavorite ? 'active' : ''}" onclick="event.stopPropagation(); toggleFavorite('${imageData.id}')" title="Favorite">⭐</button>
+                    <button class="quick-delete" onclick="event.stopPropagation(); removeImage('${imageData.id}')" title="Delete">×</button>
+                    <div class="model-badge">${imageData.modelName}</div>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-prompt" title="${imageData.prompt}">${imageData.prompt}</div>
+                    <div class="gallery-meta">${imageData.aspectRatio}</div>
+                    <div class="gallery-actions">
+                        <button class="gallery-btn favorite-btn ${isFavorite ? 'active' : ''}" onclick="event.stopPropagation(); toggleFavorite('${imageData.id}')" title="Favorite">⭐</button>
+                        <button class="gallery-btn" onclick="event.stopPropagation(); downloadImage('${imageData.id}')" title="Download">📥</button>
+                        <button class="gallery-btn" onclick="event.stopPropagation(); copyPrompt('${imageData.id}')" title="Copy Prompt">📋</button>
+                        <button class="gallery-btn" onclick="event.stopPropagation(); usePrompt('${imageData.id}')" title="Reuse Prompt">🔄</button>
+                        <button class="gallery-btn delete-btn" onclick="event.stopPropagation(); removeImage('${imageData.id}')" title="Delete">🗑️</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function markPlaceholderFailed(placeholderId) {
+            const placeholder = document.getElementById(placeholderId);
+            if (!placeholder) return;
+            
+            placeholder.innerHTML = `
+                <div class="placeholder-image" style="background: #2a1a1a;">
+                    <div class="generating-overlay">
+                        <div style="font-size: 32px;">❌</div>
+                        <div class="generating-text" style="color: #ff4444;">Failed</div>
+                    </div>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-model" style="color: #ff4444;">Generation Failed</div>
+                    <div class="gallery-actions">
+                        <button class="gallery-btn" onclick="this.closest('.gallery-item').remove(); updateGalleryTitle();">🗑️ Remove</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function updateGenerateButton() {
+            // Button always shows GENERATE - no state change needed
+        }
+        
+        function animateGenerateButton() {
+            const btn = document.getElementById('generate-btn');
+            btn.classList.add('clicked');
+            setTimeout(() => btn.classList.remove('clicked'), 150);
+        }
+
+        async function generateSingleImage(modelKey, prompt) {
+            const model = IMAGE_MODELS[modelKey];
+            
+            // Get API key
+            const apiKey = SorceressAPI.getApiKey();
+            if (!apiKey) {
+                console.error('No API key available');
+                return null;
+            }
+            
+            // Get per-model params, with defaults
+            const params = {};
+            for (const [key, def] of Object.entries(model.params)) {
+                let value = modelParams[modelKey]?.[key] ?? def.default;
+                // Validate enum params against allowed options
+                if (def.type === 'enum' && def.options && !def.options.includes(value)) {
+                    console.warn(`⚠️ Invalid param ${modelKey}.${key}: "${value}", using default "${def.default}"`);
+                    value = def.default;
+                }
+                params[key] = value;
+            }
+            const input = model.buildPayload(prompt, selectedAspect, params);
+            
+            // Add reference images if model supports them and we have any
+            if (model.refImages && referenceImages.length > 0) {
+                const refConfig = model.refImages;
+                const refParam = refConfig.param;
+                const maxRefs = refConfig.max;
+                const format = refConfig.format || 'single'; // 'single', 'array', 'single_or_array'
+                const transport = refConfig.transport || 'data_url'; // 'data_url' | 'url' | 'replicate_url'
+                
+                // Get ref inputs (limited to model's max)
+                const uploadedUrls = referenceImages.slice(0, maxRefs).map(r => {
+                    if (transport === 'replicate_url') return r.replicateUrl;
+                    if (transport === 'url') return r.hostedUrl;
+                    return r.dataUrl;
+                });
+
+                if ((transport === 'url' || transport === 'replicate_url') && uploadedUrls.some(u => !u)) {
+                    console.error(`❌ ${model.name}: reference images require ${transport === 'replicate_url' ? 'Replicate' : 'hosted'} URLs, but upload is missing. Re-add the reference image.`);
+                    return null;
+                }
+                    
+                console.log(`📷 Adding ${uploadedUrls.length} reference image(s) to ${model.name} using param: ${refParam}, format: ${format}, transport: ${transport}`);
+                
+                if (format === 'single') {
+                    // Model expects a single image string
+                    input[refParam] = uploadedUrls[0];
+                } else if (format === 'array') {
+                    // Model always expects an array
+                    input[refParam] = uploadedUrls;
+                } else if (format === 'single_or_array') {
+                    // Model can handle either
+                    input[refParam] = uploadedUrls.length === 1 ? uploadedUrls[0] : uploadedUrls;
+                }
+                
+                // Note: Do not force model-specific overrides here.
+                // Some models support options like aspect_ratio/resolution = match_input_image,
+                // but setting them can hard-fail if the backend doesn't recognize the provided
+                // image input (e.g., when the model expects a different image transport).
+                // We rely on the user's chosen aspect ratio/params and only pass the image input.
+                
+                // Log the reference image URLs with detailed info
+                const refValue = input[refParam];
+                if (typeof refValue === 'string') {
+                    const dataUrlLength = refValue.length;
+                    const dataUrlPrefix = refValue.substring(0, 50);
+                    const isBase64 = refValue.startsWith('data:');
+                    console.log(`📷 Reference param ${refParam} set (type: string, length: ${dataUrlLength}, isBase64: ${isBase64}, prefix: ${dataUrlPrefix}...)`);
+                    console.log(`📷 Full data URL type: ${refValue.match(/^data:([^;]+)/)?.[1] || 'unknown'}`);
+                } else if (Array.isArray(refValue)) {
+                    console.log(`📷 Reference param ${refParam} set (type: array, count: ${refValue.length})`);
+                    refValue.forEach((v, i) => {
+                        if (typeof v === 'string') {
+                            console.log(`📷   [${i}]: length=${v.length}, prefix=${v.substring(0, 50)}...`);
+                        }
+                    });
+                } else {
+                    console.warn(`⚠️ Reference param ${refParam} has unexpected type:`, typeof refValue, refValue);
+                }
+            } else {
+                console.log(`⚠️ ${model.name}: Model supports refImages but no reference images provided`);
+            }
+            
+            // Log ALL input keys and their types/sizes
+            console.log(`🔍 Full input object for ${model.name}:`);
+            console.log(`   Keys: ${Object.keys(input).join(', ')}`);
+            for (const key of Object.keys(input)) {
+                const value = input[key];
+                if (typeof value === 'string') {
+                    if (value.startsWith('data:')) {
+                        const sizeKB = Math.round(value.length / 1024);
+                        const mimeType = value.match(/^data:([^;]+)/)?.[1] || 'unknown';
+                        console.log(`   ${key}: data URL (${sizeKB}KB, ${mimeType})`);
+                    } else {
+                        console.log(`   ${key}: "${value}"`);
+                    }
+                } else if (Array.isArray(value)) {
+                    console.log(`   ${key}: array[${value.length}]`);
+                    value.forEach((v, i) => {
+                        if (typeof v === 'string' && v.startsWith('data:')) {
+                            const sizeKB = Math.round(v.length / 1024);
+                            console.log(`     [${i}]: data URL (${sizeKB}KB)`);
+                        } else {
+                            console.log(`     [${i}]:`, typeof v, v);
+                        }
+                    });
+                } else {
+                    console.log(`   ${key}:`, typeof value, value);
+                }
+            }
+            
+            // Log the full input for debugging (but truncate image data)
+            const debugInput = { ...input };
+            for (const key in debugInput) {
+                if (typeof debugInput[key] === 'string' && debugInput[key].startsWith('data:')) {
+                    debugInput[key] = debugInput[key].substring(0, 100) + '...[TRUNCATED]';
+                } else if (Array.isArray(debugInput[key])) {
+                    debugInput[key] = debugInput[key].map(v => 
+                        typeof v === 'string' && v.startsWith('data:') 
+                            ? v.substring(0, 100) + '...[TRUNCATED]' 
+                            : v
+                    );
+                }
+            }
+            console.log(`🎨 Generating with ${model.name}:`, { model: model.id, input: debugInput });
+            
+            try {
+                // Verify reference image is in input before sending
+                if (model.refImages && referenceImages.length > 0) {
+                    const refParam = model.refImages.param;
+                    if (!(refParam in input)) {
+                        console.error(`❌ CRITICAL: Reference param ${refParam} is missing from input object!`);
+                        console.error(`   Input keys:`, Object.keys(input));
+                        console.error(`   Expected param:`, refParam);
+                    } else {
+                        const refValue = input[refParam];
+                // Validation: Check if URL is valid (not an API endpoint)
+                if (!refValue) {
+                    console.error(`❌ CRITICAL: Reference param ${refParam} is missing!`);
+                } else if (typeof refValue === 'string') {
+                    // Check if it's a valid URL (not an API endpoint)
+                    if (refValue.includes('/api.replicate.com/v1/files/')) {
+                        console.error(`❌ CRITICAL: Reference param ${refParam} is an API endpoint, not a public URL!`);
+                        console.error(`   URL: ${refValue}`);
+                        console.error(`   This needs to be converted to a public Replicate delivery URL.`);
+                    } else if (refValue.startsWith('http://') || refValue.startsWith('https://') || refValue.startsWith('data:')) {
+                        console.log(`✅ Reference param ${refParam} verified in input (${refValue.length} chars, valid URL)`);
+                    } else {
+                        console.warn(`⚠️ Reference param ${refParam} may be invalid: ${refValue.substring(0, 50)}...`);
+                    }
+                } else if (Array.isArray(refValue)) {
+                    console.log(`✅ Reference param ${refParam} verified in input (array with ${refValue.length} items)`);
+                } else {
+                    console.warn(`⚠️ Reference param ${refParam} has unexpected type: ${typeof refValue}`);
+                }
+                    }
+                }
+                
+                // Log payload size
+                const payload = {
+                    action: 'create',
+                    apiKey: apiKey,
+                    model: model.id,
+                    input: input
+                };
+                const payloadStr = JSON.stringify(payload);
+                const payloadSizeKB = Math.round(payloadStr.length / 1024);
+                console.log(`📦 Payload size: ${payloadSizeKB}KB (${payloadStr.length} bytes)`);
+                
+                // Create prediction using correct Netlify function format
+                const createResponse = await fetch('/.netlify/functions/replicate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payloadStr
+                });
+                
+                if (!createResponse.ok) {
+                    const errorData = await createResponse.json().catch(() => ({}));
+                    console.error(`❌ Failed to create prediction for ${model.name}:`, errorData);
+                    return null;
+                }
+                
+                const prediction = await createResponse.json();
+                console.log(`📡 Prediction created for ${model.name}:`, prediction.id);
+                
+                // Log the FULL response from Replicate to verify what was sent/received
+                console.log(`🔍 FULL REPLICATE API RESPONSE for ${model.name}:`);
+                console.log(`   Prediction ID: ${prediction.id}`);
+                console.log(`   Status: ${prediction.status || 'unknown'}`);
+                console.log(`   Full response:`, JSON.stringify(prediction, null, 2));
+                
+                // Check if input_image/image_prompt is in the response (Replicate echoes back the input)
+                if (prediction.input) {
+                    console.log(`🔍 REPLICATE ECHOED INPUT BACK:`);
+                    console.log(`   Input keys:`, Object.keys(prediction.input));
+                    
+                    // Check for reference image parameters
+                    const refParam = model.refImages?.param;
+                    if (refParam && prediction.input[refParam]) {
+                        const echoedRef = prediction.input[refParam];
+                        if (typeof echoedRef === 'string') {
+                            const isDataUrl = echoedRef.startsWith('data:');
+                            const isUrl = echoedRef.startsWith('http://') || echoedRef.startsWith('https://');
+                            console.log(`   ✅ ${refParam} found in echoed input: type=string, length=${echoedRef.length}, isDataUrl=${isDataUrl}, isUrl=${isUrl}`);
+                            console.log(`   Preview: ${echoedRef.substring(0, 100)}...`);
+                        } else if (Array.isArray(echoedRef)) {
+                            console.log(`   ✅ ${refParam} found in echoed input: type=array, count=${echoedRef.length}`);
+                            echoedRef.forEach((v, i) => {
+                                if (typeof v === 'string') {
+                                    const isDataUrl = v.startsWith('data:');
+                                    const isUrl = v.startsWith('http://') || v.startsWith('https://');
+                                    console.log(`     [${i}]: length=${v.length}, isDataUrl=${isDataUrl}, isUrl=${isUrl}, preview=${v.substring(0, 50)}...`);
+                                }
+                            });
+                        } else {
+                            console.log(`   ⚠️ ${refParam} found but unexpected type:`, typeof echoedRef);
+                        }
+                    } else if (refParam) {
+                        console.error(`   ❌ ${refParam} NOT FOUND in echoed input!`);
+                        console.error(`   Available keys:`, Object.keys(prediction.input));
+                    }
+                } else {
+                    console.warn(`   ⚠️ No 'input' field in prediction response`);
+                }
+                
+                // Poll for result
+                const result = await pollPrediction(prediction, apiKey);
+                
+                if (result && result.output) {
+                    const imageUrl = Array.isArray(result.output) ? result.output[0] : result.output;
+                    console.log(`✅ Image generated with ${model.name}`);
+                    return {
+                        id: Date.now() + Math.random(),
+                        modelKey,
+                        modelName: model.name,
+                        prompt,
+                        aspectRatio: selectedAspect,
+                        imageUrl,
+                        timestamp: new Date().toISOString()
+                    };
+                }
+                
+                console.error(`❌ No output from ${model.name}`);
+                return null;
+            } catch (error) {
+                console.error(`Error generating with ${model.name}:`, error);
+                return null;
+            }
+        }
+
+        async function pollPrediction(prediction, apiKey, maxAttempts = 120) {
+            // Get the poll URL from the prediction response
+            const pollUrl = prediction.urls?.get || `https://api.replicate.com/v1/predictions/${prediction.id}`;
+            
+            for (let i = 0; i < maxAttempts; i++) {
+                await new Promise(r => setTimeout(r, 1000));
+                
+                try {
+                    const response = await fetch('/.netlify/functions/replicate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'poll',
+                            apiKey: apiKey,
+                            pollUrl: pollUrl
+                        })
+                    });
+                    
+                    if (!response.ok) continue;
+                    
+                    const result = await response.json();
+                    
+                    // Log the full result on first poll and when succeeded/failed
+                    if (i === 0 || result.status === 'succeeded' || result.status === 'failed' || result.status === 'canceled') {
+                        console.log(`🔍 POLL RESULT (attempt ${i + 1}, status: ${result.status}):`);
+                        const resultCopy = { ...result };
+                        // Truncate image data URLs for readability
+                        if (resultCopy.input) {
+                            for (const key in resultCopy.input) {
+                                const val = resultCopy.input[key];
+                                if (typeof val === 'string' && val.startsWith('data:')) {
+                                    resultCopy.input[key] = val.substring(0, 100) + '...[TRUNCATED]';
+                                } else if (Array.isArray(val)) {
+                                    resultCopy.input[key] = val.map(v => 
+                                        typeof v === 'string' && v.startsWith('data:') 
+                                            ? v.substring(0, 100) + '...[TRUNCATED]' 
+                                            : v
+                                    );
+                                }
+                            }
+                        }
+                        console.log(`   Full result:`, JSON.stringify(resultCopy, null, 2));
+                        
+                        // Check if input is still in the result
+                        if (result.input) {
+                            console.log(`   Input keys in result:`, Object.keys(result.input));
+                            // Check for any reference image params
+                            ['input_image', 'image_prompt', 'image_input'].forEach(param => {
+                                if (result.input[param]) {
+                                    const val = result.input[param];
+                                    if (typeof val === 'string') {
+                                        console.log(`   ✅ ${param} in result.input: string (${val.length} chars, starts: ${val.substring(0, 50)}...)`);
+                                    } else if (Array.isArray(val)) {
+                                        console.log(`   ✅ ${param} in result.input: array[${val.length}]`);
+                                        val.forEach((v, idx) => {
+                                            if (typeof v === 'string') {
+                                                console.log(`     [${idx}]: length=${v.length}, starts: ${v.substring(0, 50)}...`);
+                                            }
+                                        });
+                                    }
+                                } else {
+                                    console.log(`   ❌ ${param} NOT in result.input`);
+                                }
+                            });
+                        }
+                    }
+                    
+                    if (result.status === 'succeeded') {
+                        return result;
+                    } else if (result.status === 'failed' || result.status === 'canceled') {
+                        console.error('Prediction failed:', result.error);
+                        if (result.error) {
+                            console.error('   Full error object:', JSON.stringify(result.error, null, 2));
+                        }
+                        return null;
+                    }
+                    // Still processing, continue polling
+                } catch (error) {
+                    console.error('Poll error:', error);
+                }
+            }
+            
+            console.error('Polling timeout');
+            return null;
+        }
+
+        // ===============================
+        // GALLERY
+        // ===============================
+        async function addImageToGallery(imageData, skipSave = false) {
+            // Mark as local since we're saving to disk
+            if (!skipSave) {
+                imageData.isLocal = true;
+            }
+            
+            generatedImages.unshift(imageData);
+            
+            // Try to save to local server (skip if loading from saved)
+            if (!skipSave) {
+                const savedPath = await saveImageToLocal(imageData.imageUrl, imageData.modelName, imageData.prompt, imageData.aspectRatio);
+                if (savedPath) {
+                    const filename = savedPath.split('/').pop();
+                    imageData.savedFilename = filename;
+                    imageData.originalUrl = getLocalServerUrl() + savedPath;
+                }
+            }
+            
+            const gallery = document.getElementById('gallery');
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+            item.dataset.id = imageData.id;
+            
+            item.innerHTML = createGalleryItemHTML(imageData);
+            
+            gallery.insertBefore(item, gallery.firstChild);
+            updateGalleryTitle();
+        }
+
+        function updateGalleryTitle() {
+            document.getElementById('gallery-title').textContent = `Generated Images (${generatedImages.length})`;
+            updateFilterCounts();
+        }
+        
+        // ===============================
+        // FAVORITES & FILTERING
+        // ===============================
+        
+        function loadFavorites() {
+            try {
+                const saved = localStorage.getItem('sorceress_imgen_favorites');
+                if (saved) {
+                    favorites = new Set(JSON.parse(saved));
+                    console.log(`⭐ Loaded ${favorites.size} favorites`);
+                }
+            } catch (e) {
+                console.warn('Could not load favorites:', e);
+            }
+        }
+        
+        function saveFavorites() {
+            try {
+                localStorage.setItem('sorceress_imgen_favorites', JSON.stringify([...favorites]));
+            } catch (e) {
+                console.warn('Could not save favorites:', e);
+            }
+        }
+        
+        function toggleFavorite(id) {
+            if (favorites.has(id)) {
+                favorites.delete(id);
+            } else {
+                favorites.add(id);
+            }
+            saveFavorites();
+            
+            // Update UI for this image
+            const item = document.querySelector(`.gallery-item[data-id="${id}"]`);
+            if (item) {
+                const quickFav = item.querySelector('.quick-favorite');
+                const btnFav = item.querySelector('.favorite-btn');
+                const isFav = favorites.has(id);
+                
+                if (quickFav) quickFav.classList.toggle('active', isFav);
+                if (btnFav) btnFav.classList.toggle('active', isFav);
+            }
+            
+            updateFilterCounts();
+            
+            // If viewing favorites only and unfavorited, hide the item
+            if (currentFilter === 'favorites' && !favorites.has(id)) {
+                applyFilters();
+            }
+        }
+        
+        function setFilter(filter) {
+            currentFilter = filter;
+            
+            // Update tab UI
+            document.querySelectorAll('.filter-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.filter === filter);
+            });
+            
+            applyFilters();
+        }
+        
+        function applyFilters() {
+            searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+            
+            const gallery = document.getElementById('gallery');
+            const items = gallery.querySelectorAll('.gallery-item');
+            
+            items.forEach(item => {
+                const id = item.dataset.id;
+                const img = generatedImages.find(i => i.id == id);
+                if (!img) {
+                    item.style.display = '';
+                    return;
+                }
+                
+                let visible = true;
+                
+                // Filter by favorites
+                if (currentFilter === 'favorites' && !favorites.has(id)) {
+                    visible = false;
+                }
+                
+                // Filter by search query
+                if (visible && searchQuery) {
+                    const prompt = (img.prompt || '').toLowerCase();
+                    const model = (img.modelName || '').toLowerCase();
+                    if (!prompt.includes(searchQuery) && !model.includes(searchQuery)) {
+                        visible = false;
+                    }
+                }
+                
+                item.style.display = visible ? '' : 'none';
+            });
+            
+            updateFilterCounts();
+        }
+        
+        function updateFilterCounts() {
+            const allCount = generatedImages.length;
+            const favCount = generatedImages.filter(img => favorites.has(img.id)).length;
+            
+            document.getElementById('count-all').textContent = `(${allCount})`;
+            document.getElementById('count-favorites').textContent = `(${favCount})`;
+        }
+
+        async function downloadImage(id) {
+            const img = generatedImages.find(i => i.id == id);
+            if (!img) return;
+            
+            try {
+                // Fetch as blob to force download (bypasses cross-origin issues)
+                const response = await fetch(img.imageUrl);
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = `${img.modelKey}-${Date.now()}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // Clean up blob URL after download starts
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+            } catch (e) {
+                console.error('Download failed:', e);
+                // Fallback: open in new tab
+                window.open(img.imageUrl, '_blank');
+            }
+        }
+
+        function copyPrompt(id) {
+            const img = generatedImages.find(i => i.id == id);
+            if (!img) return;
+            
+            navigator.clipboard.writeText(img.prompt);
+        }
+
+        async function removeImage(id) {
+            const img = generatedImages.find(i => i.id == id);
+            
+            // Try to delete from local server if it's a local file
+            if (img && img.isLocal) {
+                try {
+                    // Use savedFilename if available, otherwise extract from originalUrl or use id
+                    const filename = img.savedFilename || 
+                                     (typeof img.id === 'string' && img.id.includes('.') ? img.id : null) ||
+                                     img.originalUrl?.split('/').pop();
+                    if (filename) {
+                        const response = await fetch(getLocalServerUrl() + '/api/delete-file', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ folder: 'images', filename })
+                        });
+                        if (response.ok) {
+                            console.log('🗑️ Deleted from disk:', filename);
+                        } else {
+                            console.warn('⚠️ Delete may have failed:', filename, response.status);
+                        }
+                    }
+                } catch (e) {
+                    console.log('Could not delete from disk:', e);
+                }
+            }
+            
+            generatedImages = generatedImages.filter(i => i.id != id);
+            const item = document.querySelector(`[data-id="${id}"]`);
+            if (item) item.remove();
+            
+            if (generatedImages.length === 0) {
+                document.getElementById('empty-state').style.display = 'flex';
+            }
+            
+            updateGalleryTitle();
+        }
+
+        function clearGallery() {
+            if (!confirm('Clear all generated images from view? (Files on disk are not deleted)')) return;
+            
+            generatedImages = [];
+            document.getElementById('gallery').innerHTML = `
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">🎨</div>
+                    <div class="empty-title">No images generated yet</div>
+                    <div class="empty-subtitle">
+                        Select one or more models, choose an aspect ratio, enter a prompt, and click Generate to create AI images.
+                    </div>
+                </div>
+            `;
+            updateGalleryTitle();
+        }
+
+        function resetAllPreferences() {
+            if (!confirm('Reset all preferences? This will clear saved model selections and settings.')) return;
+            
+            // Clear state
+            selectedModels.clear();
+            selectedAspect = '1:1';
+            batchSize = 1;
+            modelParams = {};
+            referenceImages = [];
+            
+            // Clear localStorage
+            localStorage.removeItem(PREFS_KEY);
+            
+            // Try to clear server prefs
+            try {
+                fetch(getLocalServerUrl() + '/api/save-prefs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ file: PREFS_FILE, data: {} })
+                });
+            } catch (e) {}
+            
+            // Sync UI
+            syncUIWithState();
+            updateCostEstimate();
+            updateRefImagesUI();
+            
+            alert('Preferences reset! Refresh the page to see clean state.');
+        }
+
+        // ===============================
+        // LIGHTBOX
+        // ===============================
+        let currentLightboxId = null;
+
+        function openLightbox(id) {
+            const img = generatedImages.find(i => i.id == id);
+            if (!img) return;
+            
+            currentLightboxId = id;
+            
+            document.getElementById('lightbox-image').src = img.imageUrl;
+            document.getElementById('lightbox-model-name').textContent = img.modelName;
+            document.getElementById('lightbox-aspect').textContent = img.aspectRatio;
+            document.getElementById('lightbox-prompt').textContent = img.prompt;
+            
+            document.getElementById('lightbox').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox(event) {
+            // Close if clicking on the backdrop (lightbox itself) or no event (direct call)
+            if (event) {
+                const lightbox = document.getElementById('lightbox');
+                const content = document.querySelector('.lightbox-content');
+                // Only close if clicking outside the content area
+                if (content && content.contains(event.target)) return;
+            }
+            
+            document.getElementById('lightbox').classList.remove('active');
+            document.body.style.overflow = '';
+            currentLightboxId = null;
+        }
+
+        async function usePromptFromLightbox() {
+            if (!currentLightboxId) return;
+            await usePrompt(currentLightboxId);
+            closeLightbox();
+        }
+
+        function copyPromptFromLightbox() {
+            const img = generatedImages.find(i => i.id == currentLightboxId);
+            if (!img) return;
+            
+            navigator.clipboard.writeText(img.prompt);
+            
+            // Show feedback
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '✓ Copied!';
+            setTimeout(() => btn.innerHTML = originalText, 1500);
+        }
+
+        function downloadFromLightbox() {
+            if (currentLightboxId) {
+                downloadImage(currentLightboxId);
+            }
+        }
+
+        async function usePrompt(id) {
+            const img = generatedImages.find(i => i.id == id);
+            if (!img) return;
+            
+            document.getElementById('prompt-input').value = img.prompt;
+            
+            // Load reference images if available
+            if (img.refImages && img.refImages.length > 0) {
+                console.log('📷 Loading reference images from saved generation:', img.refImages);
+                
+                // Clear current reference images
+                referenceImages = [];
+                
+                // Load each reference image
+                for (const refPath of img.refImages) {
+                    try {
+                        // Fetch the image as blob
+                        const response = await fetch(refPath);
+                        if (response.ok) {
+                            const blob = await response.blob();
+                            const dataUrl = await new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onloadend = () => resolve(reader.result);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+                            
+                            referenceImages.push({
+                                file: null,
+                                dataUrl: dataUrl,
+                                hostedUrl: refPath,
+                                replicateUrl: null
+                            });
+                            console.log('✅ Loaded reference image:', refPath);
+                        }
+                    } catch (e) {
+                        console.warn('⚠️ Could not load reference image:', refPath, e);
+                    }
+                }
+                
+                renderRefImages();
+                console.log(`📷 Restored ${referenceImages.length} reference images`);
+            }
+        }
+
+        // Close lightbox on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('lightbox').classList.contains('active')) {
+                closeLightbox();
+            }
+        });
+
+        async function downloadAll() {
+            if (generatedImages.length === 0) return;
+            
+            for (const img of generatedImages) {
+                await new Promise(r => setTimeout(r, 300));
+                downloadImage(img.id);
+            }
+        }
+    </script>
+</body>
+</html>
+
+

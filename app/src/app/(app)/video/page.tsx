@@ -746,7 +746,7 @@ export default function VideoPage() {
                         )}
                       </div>
                       <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
+                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#a3a3a3]'}`}>
                           {model.name}
                         </span>
                         <div className="flex items-center gap-2 text-[9px] text-[#444]">
@@ -792,7 +792,7 @@ export default function VideoPage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               className={`border border-dashed rounded-xl p-4 transition-all cursor-pointer flex flex-col min-h-[180px] ${
-                isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
+                isDraggingOver ? 'border-[#8fb4ff] bg-[#8fb4ff]/10' : 'border-[#333] hover:border-[#444] bg-[#111]'
               }`}
             >
               <div className="text-[#666] text-xs mb-3">Start image</div>
@@ -823,13 +823,13 @@ export default function VideoPage() {
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#222] transition-all"
+                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#333] transition-all"
                 >
                   Upload
                 </button>
                 <button
                   onClick={() => setLibraryOpen(true)}
-                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#222] transition-all"
+                  className="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white/5 text-white hover:bg-white/10 border border-[#333] transition-all"
                 >
                   From Library
                 </button>
@@ -841,7 +841,7 @@ export default function VideoPage() {
                 e.target.value = ''
               }} className="hidden" />
             </div>
-            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
+            <div className="bg-[#111] border border-[#333] rounded-xl p-4 flex flex-col">
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -858,7 +858,7 @@ export default function VideoPage() {
                       className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                         batchSize === n
                           ? 'bg-white text-black'
-                          : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                          : 'bg-[#111] text-[#666] hover:text-white border border-[#333]'
                       }`}
                     >
                       {n}
@@ -904,7 +904,7 @@ export default function VideoPage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
-                    !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                    !showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#666]'
                   }`}
                 >
                   All
@@ -916,7 +916,7 @@ export default function VideoPage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
-                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#666]'
                   }`}
                 >
                   Favorites
@@ -931,7 +931,7 @@ export default function VideoPage() {
                   step={1}
                   value={gridColumns}
                   onChange={(e) => setGridColumns(Number(e.target.value))}
-                  className="w-28 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                  className="w-28 accent-[#8fb4ff] h-1 bg-[#333] rounded-full appearance-none cursor-pointer"
                 />
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
@@ -960,7 +960,7 @@ export default function VideoPage() {
                     e.dataTransfer.effectAllowed = 'move'
                   }
                 }}
-                className="relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
+                className="relative bg-[#111] border border-[#1a1a1a] rounded-2xl overflow-hidden group"
                 style={{
                   aspectRatio: videoDims[video.id]
                     ? `${videoDims[video.id].w} / ${videoDims[video.id].h}`
@@ -1032,7 +1032,7 @@ export default function VideoPage() {
             {!openCollectionId && visibleVideos.length === 0 && [1, 2].map((i) => (
               <div
                 key={`empty-${i}`}
-                className="bg-[#0a0a0a] rounded-2xl aspect-video flex items-center justify-center border border-[#111]"
+                className="bg-[#111] rounded-2xl aspect-video flex items-center justify-center border border-[#111]"
               >
                 <div className="w-12 h-[1px] bg-white/5" />
               </div>
@@ -1082,7 +1082,7 @@ export default function VideoPage() {
               {/* Video Duration Calculator */}
               {calculateVideoDuration() && (
                 <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
-                  <span className="text-[9px] text-[#888] uppercase tracking-wider">Video Length:</span>
+                  <span className="text-[9px] text-[#a3a3a3] uppercase tracking-wider">Video Length:</span>
                   <span className="text-sm font-bold text-[#8fb4ff]">{calculateVideoDuration()}</span>
                 </div>
               )}
@@ -1115,7 +1115,7 @@ export default function VideoPage() {
                           ...prev,
                           [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
                         }))}
-                        className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
+                        className="w-full bg-black border border-[#333] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
                       >
                         {input.enum.map((opt) => (
                           <option key={opt} value={opt}>{opt}</option>
@@ -1137,7 +1137,7 @@ export default function VideoPage() {
                           [expandedModel]: { ...prev[expandedModel], [input.key]: !boolVal },
                         }))}
                         className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
-                          boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                          boolVal ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#333]'
                         }`}
                       >
                         <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-opacity-60">
@@ -1169,7 +1169,7 @@ export default function VideoPage() {
                             ...prev,
                             [expandedModel]: { ...prev[expandedModel], [input.key]: Number(e.target.value) },
                           }))}
-                          className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                          className="flex-1 accent-[#8fb4ff] h-1 bg-[#333] rounded-full appearance-none cursor-pointer"
                         />
                         <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">
                           {String(value ?? min)}
@@ -1190,7 +1190,7 @@ export default function VideoPage() {
                         ...prev,
                         [expandedModel]: { ...prev[expandedModel], [input.key]: e.target.value },
                       }))}
-                      className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff]"
+                      className="w-full bg-black border border-[#333] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff]"
                     />
                   </div>
                 )

@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layout - Sorceress</title>
+    <script>
+        // Tauri removed - using local server instead
+        window.tauriInvoke = null;
+    </script>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .layout-container {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            grid-template-rows: 1fr;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+            gap: 0;
+            overflow: hidden;
+            transition: grid-template-columns 0.3s ease;
+        }
+
+        /* Collapsed states for panels */
+        .layout-container.sidebar-hidden {
+            grid-template-columns: 0px 1fr;
+        }
+
+        /* Toggle buttons for panels - in the control bar */
+        .panel-toggle {
+            background: #2a2a4a;
+            border: 2px solid #ff44ff;
+            color: #ff44ff;
+            padding: 5px 12px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            border-radius: 4px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .panel-toggle:hover {
+            background: #3a3a5a;
+            border-color: #ff88ff;
+        }
+        .panel-toggle.active {
+            background: #4a2a6a;
+            border-color: #ff88ff;
+        }
+
+        /* Left Sidebar - Game Selection */
+        .sidebar-left {
+            grid-column: 1;
+            grid-row: 1;
+            background: #111;
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            min-height: 0;
+            transition: width 0.3s ease, opacity 0.2s ease;
+        }
+        .sidebar-hidden .sidebar-left {
+            width: 0;
+            min-width: 0;
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+            border: none;
+            padding: 0;
+        }
+
+        .section-header {
+            padding: 12px;
+            background: #1a1a1a;
+            border-bottom: 2px solid #333;
+            font-size: 11px;
+            color: #ff44ff;
+            font-weight: bold;
+        }
+
+        .game-list, .css-list {
+            display: flex;
+            flex-direction: column;
+            padding: 8px;
+            gap: 4px;
+        }
+
+        .list-item {
+            padding: 8px 12px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s;
+        }
+
+        .list-item:hover {
+            background: #2a2a2a;
+            border-color: #555;
+        }
+
+        .list-item.active {
+            background: #2a2a4a;
+            border-color: #ff44ff;
+            color: #ff44ff;
+        }
+
+        .list-item.disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Right Panel - Previews */
+        .preview-panel {
+            grid-column: 2;
+            grid-row: 1;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .device-selector {
+            background: #1a1a1a;
+            border-bottom: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            max-height: none;
+            overflow: visible;
+        }
+
+        .device-selector-inner {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-bottom: 40px;
+        }
+
+        .device-selector-inner::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .device-selector-inner::-webkit-scrollbar-track {
+            background: #0d0d0d;
+        }
+
+        .device-selector-inner::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .device-selector-inner::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+
+        .device-selector::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .device-selector::-webkit-scrollbar-track {
+            background: #0d0d0d;
+        }
+
+        .device-selector::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .device-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #333;
+        }
+
+        .device-controls-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .collapse-all-btn {
+            padding: 6px 12px;
+            background: #2a2a4a;
+            border: 1px solid #4488ff;
+            color: #4488ff;
+            font-size: 9px;
+            font-weight: bold;
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            margin-left: auto;
+        }
+
+        .collapse-all-btn:hover {
+            background: #3a3a5a;
+            border-color: #5599ff;
+        }
+
+        .collapse-all-btn.collapsed {
+            background: #1a1a2a;
+            color: #888;
+            border-color: #555;
+        }
+
+        .layout-info {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            padding-top: 4px;
+            border-top: 1px solid #222;
+            font-size: 9px;
+            color: #888;
+        }
+
+        .layout-btn {
+            padding: 6px 12px;
+            background: #333;
+            border: 1px solid #555;
+            color: #fff;
+            font-size: 9px;
+            font-weight: bold;
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+
+        .layout-btn:hover {
+            background: #444;
+            border-color: #44ff44;
+        }
+
+        .layout-btn.save-layout {
+            background: #2a4a2a;
+            border-color: #44ff44;
+        }
+
+        .layout-btn.load-layout {
+            background: #2a2a4a;
+            border-color: #4488ff;
+        }
+
+        .layout-btn.clear-all {
+            background: #4a2a2a;
+            border-color: #ff4444;
+        }
+
+        .layout-btn.optimal {
+            background: #2a4a4a;
+            border-color: #44aaff;
+            color: #44aaff;
+        }
+
+        .layout-btn.optimal:hover {
+            background: #3a5a5a;
+            border-color: #55bbff;
+        }
+
+
+        .layout-btn.export {
+            background: #2a2a4a;
+            border-color: #aa44ff;
+            color: #aa44ff;
+            margin-left: auto;
+        }
+
+        .layout-btn.export:hover {
+            background: #3a3a5a;
+            border-color: #bb55ff;
+        }
+
+        .layout-btn.dpr-toggle {
+            min-width: 90px;
+            font-weight: bold;
+        }
+
+        .layout-btn.dpr-toggle:hover {
+            filter: brightness(1.2);
+        }
+        
+        .layout-btn#true-size-btn {
+            background: #3a2a4a;
+            border-color: #aa66ff;
+            color: #aa66ff;
+        }
+        .layout-btn#true-size-btn:hover {
+            background: #4a3a5a;
+            filter: brightness(1.2);
+        }
+        
+        #monitor-size-select {
+            background: #1a1a2a;
+            color: #aaa;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        #monitor-size-select:hover {
+            border-color: #888;
+        }
+
+        .device-selector-inner.collapsed {
+            max-height: 0 !important;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .device-category {
+            margin-bottom: 8px;
+        }
+
+        .category-header {
+            font-size: 9px;
+            font-weight: bold;
+            color: #ff44ff;
+            padding: 6px 8px;
+            background: #0d0d0d;
+            border-radius: 3px;
+            margin-bottom: 6px;
+            user-select: none;
+        }
+
+        .category-devices {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-left: 8px;
+        }
+
+        .device-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 9px;
+            cursor: pointer;
+            user-select: none;
+            background: #0d0d0d;
+            padding: 3px 6px;
+            border-radius: 2px;
+            border: 1px solid #222;
+        }
+
+        .device-checkbox:hover {
+            border-color: #444;
+        }
+
+        .device-checkbox input[type="checkbox"] {
+            cursor: pointer;
+            width: 12px;
+            height: 12px;
+        }
+
+        .device-checkbox label {
+            cursor: pointer;
+            color: #888;
+            white-space: nowrap;
+        }
+
+        .device-checkbox input:checked + label {
+            color: #44ff44;
+            font-weight: bold;
+        }
+
+        .preview-container {
+            flex: 1;
+            overflow-y: auto !important;
+            overflow-x: hidden;
+            padding: 20px;
+            padding-bottom: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            min-height: 0;
+            height: 100%;
+        }
+
+        .preview-container::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+
+        .preview-container::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        .preview-container::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 6px;
+        }
+
+        .preview-container::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+
+        .preview-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: nowrap;
+            overflow: visible;
+            padding-bottom: 10px;
+            flex-shrink: 0;
+            min-height: fit-content;
+        }
+
+        .preview-wrapper {
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+            min-width: 0;
+            height: fit-content;
+        }
+
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+            background: #0d0d0d;
+            border-radius: 4px;
+            gap: 8px;
+        }
+
+        .preview-label {
+            font-size: 11px;
+            color: #ff44ff;
+            font-weight: bold;
+            flex: 1;
+            text-align: center;
+        }
+
+        .preview-controls-left {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .preview-controls-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .row-controls {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            padding-right: 6px;
+            border-right: 1px solid #333;
+        }
+
+        .row-label {
+            font-size: 8px;
+            color: #666;
+            margin-right: 2px;
+        }
+
+        .row-btn {
+            background: #222;
+            border: 1px solid #444;
+            color: #888;
+            font-size: 9px;
+            font-weight: bold;
+            padding: 2px 5px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            min-width: 18px;
+        }
+
+        .row-btn:hover {
+            background: #333;
+            border-color: #44ff44;
+            color: #44ff44;
+        }
+
+        .row-number {
+            font-size: 9px;
+            color: #44ff44;
+            font-weight: bold;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        .zoom-btn {
+            background: #222;
+            border: 1px solid #444;
+            color: #fff;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            min-width: 24px;
+        }
+
+        .zoom-btn:hover {
+            background: #333;
+            border-color: #44ff44;
+        }
+
+        .zoom-level {
+            font-size: 9px;
+            color: #44ff44;
+            font-weight: bold;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        .close-preview-btn {
+            background: #4a2a2a;
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        .close-preview-btn:hover {
+            background: #662a2a;
+        }
+
+        .preview-frame-container {
+            width: 100%;
+            background: #000;
+            border: 2px solid #555;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            justify-content: flex-start;
+            align-items: flex-start;
+            flex-shrink: 0;
+        }
+
+        .preview-iframe {
+            border: none;
+            background: #fff;
+            display: block;
+            flex-shrink: 0;
+            transform-origin: 0 0;
+        }
+
+        .welcome-message {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+            padding: 100px 40px;
+            width: 100%;
+        }
+
+        .welcome-message h2 {
+            color: #ff44ff;
+            font-size: 24px;
+            margin-bottom: 16px;
+        }
+
+        .welcome-message p {
+            line-height: 1.8;
+            max-width: 500px;
+        }
+
+        /* Status messages */
+        .status-message {
+            padding: 8px 12px;
+            background: #1a4a1a;
+            border: 1px solid #44ff44;
+            color: #44ff44;
+            font-size: 10px;
+            border-radius: 3px;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .error-message {
+            background: #4a1a1a;
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        /* Safe Area Overlay Styles */
+        .safe-area-overlay {
+            position: absolute;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Top safe area (status bar region) */
+        .safe-area-top {
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 0, 0, 0.15);
+            border-bottom: 2px dashed rgba(255, 0, 0, 0.6);
+        }
+
+        /* Bottom safe area (home indicator region) */
+        .safe-area-bottom {
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 0, 0, 0.15);
+            border-top: 2px dashed rgba(255, 0, 0, 0.6);
+        }
+
+        /* Notch (iPhone X through 13, 14 base models) */
+        .notch-overlay {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000;
+            border-radius: 0 0 20px 20px;
+            z-index: 101;
+        }
+
+        /* Dynamic Island (iPhone 14 Pro+, 15+, 16) */
+        .dynamic-island-overlay {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000;
+            border-radius: 20px;
+            z-index: 101;
+        }
+
+        /* Punch-hole camera (Android phones) */
+        .punch-hole-overlay {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000;
+            border-radius: 50%;
+            z-index: 101;
+        }
+
+        /* Home indicator bar (iPhone, modern iPad) */
+        .home-indicator-overlay {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 134px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 3px;
+            z-index: 101;
+        }
+
+        /* Safe area info label */
+        .safe-area-label {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            font-size: 8px;
+            color: rgba(255, 0, 0, 0.8);
+            font-weight: bold;
+            z-index: 102;
+        }
+        .safe-area-label.bottom-label {
+            top: auto;
+            bottom: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="layout-container" id="layout-container">
+        <!-- Left Sidebar: Game Selection -->
+        <div class="sidebar-left">
+            <div class="section-header">SELECT GAME</div>
+            <div class="game-list" id="game-list">
+                <div style="padding: 20px; text-align: center; color: #666; font-size: 10px;">
+                    Loading games...
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Previews -->
+        <div class="preview-panel">
+            <div class="device-selector" id="device-selector">
+                <div class="device-controls">
+                    <div class="device-controls-row">
+                        <button class="panel-toggle sidebar-toggle" id="sidebar-toggle" title="Toggle Games Panel">📁 GAMES</button>
+                        <span style="border-left: 2px solid #444; height: 20px; margin: 0 8px;"></span>
+                        <select id="layout-select" style="background: #1a1a2a; color: #fff; border: 1px solid #444; padding: 5px 10px; border-radius: 4px; font-size: 11px; min-width: 150px;">
+                            <option value="">-- Select Layout --</option>
+                        </select>
+                        <button class="layout-btn save-layout" id="save-layout-btn">💾 Save</button>
+                        <button class="layout-btn load-layout" id="load-layout-btn">📂 Load</button>
+                        <button class="layout-btn" id="load-preconfig-btn" style="background: #2a4a4a; border-color: #44dddd; color: #44dddd;" title="Load default configuration with all device sizes (phones, tablets, laptops, desktop, 4K)">📋 Defaults</button>
+                        <button class="layout-btn" id="delete-layout-btn" style="background: #4a2a2a;">🗑️ Delete</button>
+                        <button class="layout-btn clear-all" id="clear-all-btn">🧹 Clear All</button>
+                        <button class="layout-btn" id="soft-refresh-btn" style="background: #3a3a4a; border-color: #8888ff; color: #8888ff;" title="Reload all previews (uses cached resources)">🔄 Refresh</button>
+                        <button class="layout-btn refresh-all" id="refresh-all-btn" style="background: #2a4a3a; border-color: #44ff88; color: #44ff88;" title="Force reload all previews (clears browser cache)">⚡ Hard Refresh</button>
+                        <span style="border-left: 2px solid #444; height: 20px; margin: 0 4px;"></span>
+                        <button class="layout-btn dpr-toggle" id="dpr-toggle-btn" style="background: #2a3a4a; border-color: #44aaff; color: #44aaff;" title="Toggle DPR scaling for crisp fonts on low-DPI monitors">📱 DPR: 1×</button>
+                        <button class="layout-btn" id="safe-area-toggle-btn" style="background: #4a2a2a; border-color: #ff6666; color: #ff6666;" title="Show/hide safe area overlays (notch, home indicator, status bar)">📐 Safe Areas: OFF</button>
+                        <span style="border-left: 2px solid #444; height: 20px; margin: 0 4px;"></span>
+                        <select id="monitor-size-select" style="background: #1a1a2a; color: #aaa; border: 1px solid #555; border-radius: 4px; padding: 4px 8px; font-size: 11px;" title="Your monitor size for True Size calculations">
+                            <option value="70" selected>31.5" 1080p (70 PPI)</option>
+                            <option value="82">27" 1080p (82 PPI)</option>
+                            <option value="92">24" 1080p (92 PPI)</option>
+                            <option value="102">21.5" 1080p (102 PPI)</option>
+                            <option value="109">27" 1440p (109 PPI)</option>
+                            <option value="122">24" 1440p (122 PPI)</option>
+                            <option value="140">27" 4K (140 PPI)</option>
+                            <option value="custom">Custom PPI...</option>
+                        </select>
+                        <button class="layout-btn" id="true-size-btn" style="background: #3a2a4a; border-color: #aa66ff; color: #aa66ff;" title="Show all devices at their TRUE physical size on your monitor">📏 True Size</button>
+                        <button class="collapse-all-btn" id="collapse-all-btn">▼ DEVICES</button>
+                    </div>
+                    <div class="layout-info">
+                        <span>Select a game → Check device sizes → Use ↑↓ to organize rows • ⏱️ First load is slowest — future loads are much faster!</span>
+                    </div>
+                </div>
+                <div class="device-selector-inner">
+                    <div id="device-categories">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="preview-container" id="preview-container">
+                <!-- Welcome message will be inserted by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentGame = null;
+        // Monitor PPI (pixels per inch) - user can configure this
+        // Common values: 24" 1080p = 92 PPI, 27" 1080p = 82 PPI, 24" 1440p = 122 PPI
+        let monitorPPI = 70; // Default: User's custom monitor
+        
+        // Comprehensive device database organized by category
+        // DPR = Device Pixel Ratio (how many physical pixels per CSS pixel)
+        // diag = Physical screen diagonal in inches (for true size calculation)
+        // safeTop/safeBottom = Safe area insets in CSS pixels
+        // notch = type of notch: 'none', 'notch' (traditional), 'dynamic-island', 'pill', 'punch-hole'
+        // notchWidth/notchHeight = dimensions for visual overlay
+        let deviceCategories = {
+            ios: {
+                name: 'iOS Phones',
+                devices: {
+                    // Classic iPhones (no notch, no safe areas)
+                    iphone5: { name: 'iPhone 5/5S/5C', width: 320, height: 568, dpr: 2, diag: 4.0, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    iphonese1: { name: 'iPhone SE (1st gen)', width: 320, height: 568, dpr: 2, diag: 4.0, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    iphonese: { name: 'iPhone SE (2nd/3rd gen)', width: 375, height: 667, dpr: 2, diag: 4.7, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    iphone6: { name: 'iPhone 6/7/8', width: 375, height: 667, dpr: 2, diag: 4.7, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    iphone6plus: { name: 'iPhone 6/7/8 Plus', width: 414, height: 736, dpr: 3, diag: 5.5, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    // Notch iPhones (X through 13)
+                    iphonex: { name: 'iPhone X/XS/11 Pro', width: 375, height: 812, dpr: 3, diag: 5.8, safeTop: 44, safeBottom: 34, notch: 'notch', notchWidth: 209, notchHeight: 30 },
+                    iphonexr: { name: 'iPhone XR/11', width: 414, height: 896, dpr: 2, diag: 6.1, safeTop: 48, safeBottom: 34, notch: 'notch', notchWidth: 209, notchHeight: 30 },
+                    iphonexsmax: { name: 'iPhone XS Max/11 Pro Max', width: 414, height: 896, dpr: 3, diag: 6.5, safeTop: 44, safeBottom: 34, notch: 'notch', notchWidth: 209, notchHeight: 30 },
+                    iphone12mini: { name: 'iPhone 12/13 Mini', width: 375, height: 812, dpr: 3, diag: 5.4, safeTop: 50, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    iphone12: { name: 'iPhone 12/13', width: 390, height: 844, dpr: 3, diag: 6.1, safeTop: 47, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    iphone12pro: { name: 'iPhone 12/13 Pro', width: 390, height: 844, dpr: 3, diag: 6.1, safeTop: 47, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    iphone12promax: { name: 'iPhone 12/13 Pro Max', width: 428, height: 926, dpr: 3, diag: 6.7, safeTop: 47, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    // iPhone 14 (notch on base models, Dynamic Island on Pro)
+                    iphone14: { name: 'iPhone 14', width: 390, height: 844, dpr: 3, diag: 6.1, safeTop: 47, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    iphone14plus: { name: 'iPhone 14 Plus', width: 428, height: 926, dpr: 3, diag: 6.7, safeTop: 47, safeBottom: 34, notch: 'notch', notchWidth: 211, notchHeight: 32 },
+                    iphone14pro: { name: 'iPhone 14 Pro', width: 393, height: 852, dpr: 3, diag: 6.1, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone14promax: { name: 'iPhone 14 Pro Max', width: 430, height: 932, dpr: 3, diag: 6.7, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    // iPhone 15+ (all have Dynamic Island)
+                    iphone15: { name: 'iPhone 15', width: 393, height: 852, dpr: 3, diag: 6.1, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone15plus: { name: 'iPhone 15 Plus', width: 430, height: 932, dpr: 3, diag: 6.7, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone15pro: { name: 'iPhone 15 Pro', width: 393, height: 852, dpr: 3, diag: 6.1, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone15promax: { name: 'iPhone 15 Pro Max', width: 430, height: 932, dpr: 3, diag: 6.7, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone16: { name: 'iPhone 16', width: 393, height: 852, dpr: 3, diag: 6.1, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone16pro: { name: 'iPhone 16 Pro', width: 402, height: 874, dpr: 3, diag: 6.3, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 },
+                    iphone16promax: { name: 'iPhone 16 Pro Max', width: 440, height: 956, dpr: 3, diag: 6.9, safeTop: 59, safeBottom: 34, notch: 'dynamic-island', notchWidth: 126, notchHeight: 37 }
+                }
+            },
+            ipad: {
+                name: 'iPad Devices',
+                devices: {
+                    // iPads with home button (no safe areas needed except status bar)
+                    ipad9: { name: 'iPad 9th gen (10.2")', width: 810, height: 1080, dpr: 2, diag: 10.2, safeTop: 20, safeBottom: 0, notch: 'none' },
+                    // iPads with Face ID (rounded corners, home indicator)
+                    ipadmini: { name: 'iPad Mini (6th gen)', width: 744, height: 1133, dpr: 2, diag: 8.3, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipad10: { name: 'iPad 10th gen (10.9")', width: 820, height: 1180, dpr: 2, diag: 10.9, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipadair: { name: 'iPad Air (10.9")', width: 820, height: 1180, dpr: 2, diag: 10.9, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipadair13: { name: 'iPad Air 13"', width: 1024, height: 1366, dpr: 2, diag: 13.0, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipadpro11: { name: 'iPad Pro 11"', width: 834, height: 1194, dpr: 2, diag: 11.0, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipadpro129: { name: 'iPad Pro 12.9"', width: 1024, height: 1366, dpr: 2, diag: 12.9, safeTop: 24, safeBottom: 20, notch: 'none' },
+                    ipadpro13: { name: 'iPad Pro 13" (M4)', width: 1032, height: 1376, dpr: 2, diag: 13.0, safeTop: 24, safeBottom: 20, notch: 'none' }
+                }
+            },
+            android: {
+                name: 'Android Phones',
+                devices: {
+                    // Samsung Galaxy S series
+                    galaxys8: { name: 'Galaxy S8/S9', width: 360, height: 740, dpr: 3, diag: 5.8, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxys10: { name: 'Galaxy S10', width: 360, height: 760, dpr: 4, diag: 6.1, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys20: { name: 'Galaxy S20', width: 360, height: 800, dpr: 3, diag: 6.2, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys21: { name: 'Galaxy S21', width: 384, height: 854, dpr: 2.75, diag: 6.2, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys22: { name: 'Galaxy S22', width: 360, height: 780, dpr: 3, diag: 6.1, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys23: { name: 'Galaxy S23', width: 360, height: 780, dpr: 3, diag: 6.1, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys24: { name: 'Galaxy S24', width: 360, height: 780, dpr: 3, diag: 6.2, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxys24ultra: { name: 'Galaxy S24 Ultra', width: 384, height: 824, dpr: 3.75, diag: 6.8, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxyzfold: { name: 'Galaxy Z Fold (Open)', width: 884, height: 1104, dpr: 2.625, diag: 7.6, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    galaxyzflip: { name: 'Galaxy Z Flip', width: 412, height: 919, dpr: 2.625, diag: 6.7, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    // Google Pixel series (your devices!)
+                    pixel5: { name: 'Pixel 5', width: 393, height: 851, dpr: 2.75, diag: 6.0, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel6: { name: 'Pixel 6', width: 411, height: 915, dpr: 2.625, diag: 6.4, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel6a: { name: 'Pixel 6a', width: 393, height: 873, dpr: 2.75, diag: 6.1, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel6pro: { name: 'Pixel 6 Pro', width: 411, height: 891, dpr: 3.5, diag: 6.7, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel7: { name: 'Pixel 7', width: 412, height: 915, dpr: 2.625, diag: 6.3, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel7pro: { name: 'Pixel 7 Pro', width: 412, height: 892, dpr: 2.625, diag: 6.7, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel8: { name: 'Pixel 8', width: 412, height: 915, dpr: 2.625, diag: 6.2, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel8pro: { name: 'Pixel 8 Pro', width: 412, height: 892, dpr: 2.625, diag: 6.7, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    pixel9: { name: 'Pixel 9', width: 412, height: 915, dpr: 2.75, diag: 6.3, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    // OnePlus
+                    oneplus9: { name: 'OnePlus 9', width: 412, height: 919, dpr: 2.625, diag: 6.55, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 },
+                    oneplus12: { name: 'OnePlus 12', width: 412, height: 919, dpr: 3.25, diag: 6.82, safeTop: 32, safeBottom: 0, notch: 'punch-hole', notchWidth: 10, notchHeight: 10 }
+                }
+            },
+            tablet: {
+                name: 'Android Tablets',
+                devices: {
+                    nexus7: { name: 'Nexus 7', width: 600, height: 960, dpr: 2, diag: 7.0, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    nexus10: { name: 'Nexus 10', width: 800, height: 1280, dpr: 2, diag: 10.0, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    // Galaxy Tab S6 (your device!)
+                    galaxytabs6: { name: 'Galaxy Tab S6', width: 800, height: 1280, dpr: 2, diag: 10.5, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxytabs7: { name: 'Galaxy Tab S7', width: 800, height: 1280, dpr: 2, diag: 11.0, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxytabs8: { name: 'Galaxy Tab S8', width: 800, height: 1280, dpr: 2, diag: 11.0, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxytabs8plus: { name: 'Galaxy Tab S8+', width: 1038, height: 1600, dpr: 2, diag: 12.4, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxytabs8ultra: { name: 'Galaxy Tab S8 Ultra', width: 1138, height: 1752, dpr: 2, diag: 14.6, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    galaxytabs9: { name: 'Galaxy Tab S9', width: 800, height: 1280, dpr: 2, diag: 11.0, safeTop: 24, safeBottom: 0, notch: 'none' },
+                    pixeltablet: { name: 'Pixel Tablet', width: 800, height: 1280, dpr: 2, diag: 10.95, safeTop: 24, safeBottom: 0, notch: 'none' }
+                }
+            },
+            laptop: {
+                name: 'Laptops',
+                devices: {
+                    laptop13hd: { name: '13" Laptop HD (1366×768)', width: 1366, height: 768, dpr: 1, diag: 13.3 },
+                    laptop13: { name: '13" Laptop (1280×800)', width: 1280, height: 800, dpr: 1, diag: 13.3 },
+                    laptop14: { name: '14" Laptop (1366×768)', width: 1366, height: 768, dpr: 1, diag: 14.0 },
+                    laptop14fhd: { name: '14" Laptop FHD (1920×1080)', width: 1920, height: 1080, dpr: 1, diag: 14.0 },
+                    laptop15: { name: '15" Laptop (1920×1080)', width: 1920, height: 1080, dpr: 1, diag: 15.6 },
+                    laptop156qhd: { name: '15.6" Laptop QHD (2560×1440)', width: 2560, height: 1440, dpr: 1.5, diag: 15.6 },
+                    laptop17: { name: '17" Laptop (1920×1080)', width: 1920, height: 1080, dpr: 1, diag: 17.3 },
+                    macbookair13: { name: 'MacBook Air 13"', width: 1440, height: 900, dpr: 2, diag: 13.3 },
+                    macbookair15: { name: 'MacBook Air 15"', width: 1680, height: 1050, dpr: 2, diag: 15.3 },
+                    macbookpro14: { name: 'MacBook Pro 14"', width: 1512, height: 982, dpr: 2, diag: 14.2 },
+                    macbookpro16: { name: 'MacBook Pro 16"', width: 1728, height: 1117, dpr: 2, diag: 16.2 },
+                    chromebook11: { name: 'Chromebook 11"', width: 1366, height: 768, dpr: 1, diag: 11.6 },
+                    chromebook14: { name: 'Chromebook 14"', width: 1920, height: 1080, dpr: 1, diag: 14.0 },
+                    surfacepro: { name: 'Surface Pro', width: 1368, height: 912, dpr: 1.5, diag: 12.3 },
+                    surfacelaptop: { name: 'Surface Laptop', width: 1504, height: 1004, dpr: 1.5, diag: 13.5 }
+                }
+            },
+            desktop: {
+                name: 'Desktop Monitors',
+                devices: {
+                    wxga: { name: 'WXGA (1280×720)', width: 1280, height: 720, dpr: 1, diag: 19.0 },
+                    wxgaplus: { name: 'WXGA+ (1440×900)', width: 1440, height: 900, dpr: 1, diag: 19.0 },
+                    hd: { name: 'HD (1366×768)', width: 1366, height: 768, dpr: 1, diag: 21.5 },
+                    hdplus: { name: 'HD+ (1600×900)', width: 1600, height: 900, dpr: 1, diag: 21.5 },
+                    fullhd: { name: 'Full HD (1920×1080)', width: 1920, height: 1080, dpr: 1, diag: 24.0 },
+                    fullhd27: { name: 'Full HD 27"', width: 1920, height: 1080, dpr: 1, diag: 27.0 },
+                    qhd: { name: 'QHD (2560×1440)', width: 2560, height: 1440, dpr: 1, diag: 27.0 },
+                    qhd32: { name: 'QHD 32"', width: 2560, height: 1440, dpr: 1, diag: 32.0 },
+                    ultrawide25: { name: 'Ultrawide 25" (2560×1080)', width: 2560, height: 1080, dpr: 1, diag: 25.0 },
+                    ultrawide34: { name: 'Ultrawide 34" (3440×1440)', width: 3440, height: 1440, dpr: 1, diag: 34.0 },
+                    ultrawide49: { name: 'Super Ultrawide 49" (5120×1440)', width: 5120, height: 1440, dpr: 1, diag: 49.0 },
+                    '4k27': { name: '4K 27"', width: 3840, height: 2160, dpr: 2, diag: 27.0 },
+                    '4k32': { name: '4K 32"', width: 3840, height: 2160, dpr: 1.5, diag: 32.0 },
+                    '4k43': { name: '4K 43"', width: 3840, height: 2160, dpr: 1, diag: 43.0 },
+                    '5k': { name: '5K 27" (5120×2880)', width: 5120, height: 2880, dpr: 2, diag: 27.0 },
+                    '6k': { name: '6K 32" (6016×3384)', width: 6016, height: 3384, dpr: 2, diag: 32.0 }
+                }
+            },
+            tv: {
+                name: 'TVs & Consoles',
+                devices: {
+                    tv720p: { name: '720p TV (1280×720)', width: 1280, height: 720, dpr: 1, diag: 32.0 },
+                    tv1080p: { name: '1080p TV (1920×1080)', width: 1920, height: 1080, dpr: 1, diag: 50.0 },
+                    tv4k: { name: '4K TV (3840×2160)', width: 3840, height: 2160, dpr: 1, diag: 55.0 },
+                    tv8k: { name: '8K TV (7680×4320)', width: 7680, height: 4320, dpr: 1, diag: 65.0 },
+                    steamdeck: { name: 'Steam Deck (1280×800)', width: 1280, height: 800, dpr: 1, diag: 7.0 },
+                    switchhandheld: { name: 'Nintendo Switch Handheld', width: 1280, height: 720, dpr: 1, diag: 6.2 },
+                    switchdocked: { name: 'Nintendo Switch Docked', width: 1920, height: 1080, dpr: 1, diag: 50.0 }
+                }
+            },
+            gaming: {
+                name: 'Gaming Monitors',
+                devices: {
+                    gaming24fhd: { name: '24" FHD 144Hz', width: 1920, height: 1080, dpr: 1, diag: 24.0 },
+                    gaming27fhd: { name: '27" FHD 240Hz', width: 1920, height: 1080, dpr: 1, diag: 27.0 },
+                    gaming27qhd: { name: '27" QHD 165Hz', width: 2560, height: 1440, dpr: 1, diag: 27.0 },
+                    gaming32qhd: { name: '32" QHD 144Hz', width: 2560, height: 1440, dpr: 1, diag: 32.0 },
+                    gaming274k: { name: '27" 4K 144Hz', width: 3840, height: 2160, dpr: 2, diag: 27.0 },
+                    gaming324k: { name: '32" 4K 144Hz', width: 3840, height: 2160, dpr: 1.5, diag: 32.0 },
+                    oled42: { name: '42" OLED 4K', width: 3840, height: 2160, dpr: 1, diag: 42.0 },
+                    oled48: { name: '48" OLED 4K', width: 3840, height: 2160, dpr: 1, diag: 48.0 }
+                }
+            }
+        };
+        
+        // Calculate physical width/height in inches from diagonal and aspect ratio
+        function getPhysicalDimensions(device) {
+            const aspectRatio = device.width / device.height;
+            // For diagonal d and aspect w:h, width = d * w / sqrt(w² + h²)
+            const physWidth = device.diag * aspectRatio / Math.sqrt(aspectRatio * aspectRatio + 1);
+            const physHeight = device.diag / Math.sqrt(aspectRatio * aspectRatio + 1);
+            return { width: physWidth, height: physHeight };
+        }
+        
+        // Calculate the scale factor to show a device at its TRUE physical size
+        function getTrueSizeScale(device) {
+            const phys = getPhysicalDimensions(device);
+            // How many monitor pixels = physical width in inches?
+            const targetPixels = phys.width * monitorPPI;
+            // What scale do we need?
+            return targetPixels / device.width;
+        }
+        
+        // Global DPR scale mode: 1 = CSS pixels, 2 = simulate 2x, 'device' = use device DPR
+        let dprScaleMode = 1;
+        
+        // Show safe area overlays (notch, home indicator, status bar)
+        let showSafeAreas = false;
+
+        // Active previews with zoom levels and row numbers
+        let activePreviews = {}; // { deviceId: { zoom: number, row: number } }
+
+        // DOM Elements
+        const gameList = document.getElementById('game-list');
+        const previewContainer = document.getElementById('preview-container');
+        const deviceSelector = document.getElementById('device-selector');
+
+        // Build device selector UI
+        function buildDeviceSelector() {
+            const container = document.getElementById('device-categories');
+            container.innerHTML = '';
+
+            Object.entries(deviceCategories).forEach(([categoryId, category]) => {
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'device-category';
+
+                const header = document.createElement('div');
+                header.className = 'category-header';
+                header.textContent = category.name;
+
+                const devicesDiv = document.createElement('div');
+                devicesDiv.className = 'category-devices';
+                devicesDiv.dataset.category = categoryId;
+
+                Object.entries(category.devices).forEach(([deviceId, device]) => {
+                    const fullDeviceId = `${categoryId}-${deviceId}`;
+                    
+                    const checkbox = document.createElement('div');
+                    checkbox.className = 'device-checkbox';
+
+                    const input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.id = `device-${fullDeviceId}`;
+                    input.value = fullDeviceId;
+                    input.dataset.category = categoryId;
+                    input.dataset.device = deviceId;
+
+                    const label = document.createElement('label');
+                    label.htmlFor = `device-${fullDeviceId}`;
+                    label.textContent = `${device.name} (${device.width}×${device.height})`;
+
+                    checkbox.appendChild(input);
+                    checkbox.appendChild(label);
+                    devicesDiv.appendChild(checkbox);
+                });
+
+                categoryDiv.appendChild(header);
+                categoryDiv.appendChild(devicesDiv);
+                container.appendChild(categoryDiv);
+            });
+        }
+
+        // Get device info from full ID
+        function getDeviceInfo(fullDeviceId) {
+            const [categoryId, deviceId] = fullDeviceId.split('-');
+            const category = deviceCategories[categoryId];
+            if (!category) return null;
+            return category.devices[deviceId];
+        }
+
+        // Initialize
+        async function init() {
+            await loadGames();
+            buildDeviceSelector();
+            setupEventListeners();
+            showWelcomeMessage();
+            await loadSavedLayout();
+        }
+
+        // Load games from local server
+        async function loadGames() {
+            gameList.innerHTML = '<div style="padding: 20px; text-align: center; color: #666; font-size: 10px;">Loading games...</div>';
+
+            try {
+                let games = [];
+
+                // Get server URL from localStorage (set by Dashboard)
+                const serverUrl = localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+                const gamesUrl = serverUrl.replace(/\/$/, '') + '/games/';
+
+                // Try to load from local server
+                try {
+                    const response = await fetch(gamesUrl);
+                    const html = await response.text();
+                        
+                    // Parse directory listing
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const links = Array.from(doc.querySelectorAll('a'));
+                    
+                    console.log('📂 Raw game links:', links.map(l => l.getAttribute('href')));
+                    
+                    games = links
+                        .map(link => {
+                            let href = link.getAttribute('href');
+                            if (!href) return null;
+                            // Remove trailing slashes
+                            href = href.replace(/\/+$/, '');
+                            // Remove leading ./ or /
+                            href = href.replace(/^\.?\/?/, '');
+                            // Get just the folder name (last part of path)
+                            if (href.includes('/')) {
+                                href = href.split('/').pop();
+                            }
+                            return href;
+                        })
+                        .filter(name => name && name !== '..' && name !== '.' && !name.startsWith('.') && name !== 'sorceress-data');
+                    
+                    console.log('📂 Parsed game names:', games);
+                } catch (fetchError) {
+                    console.warn('Local server fetch failed:', fetchError);
+                }
+
+                // Final fallback: Known games list (manually updated)
+                if (games.length === 0) {
+                    games = [
+                        'CrystalCascade',
+                        'Sorc',
+                        'StarCaptain',
+                        'Pong',
+                        'SpaceInvaders',
+                        'Mousington'
+                    ];
+                    // Verify games actually exist by testing a fetch
+                    const serverUrl = localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+                    const verifiedGames = [];
+                    for (const game of games) {
+                        try {
+                            const testResponse = await fetch(`${serverUrl}/games/${game}/`, { method: 'HEAD' });
+                            if (testResponse.ok || testResponse.status === 403) {
+                                verifiedGames.push(game);
+                            }
+                        } catch {
+                            // Game doesn't exist, skip it
+                        }
+                    }
+                    games = verifiedGames;
+                }
+
+                if (games.length === 0) {
+                    // Show example games when no local games
+                    showExampleGames();
+                    return;
+                }
+
+                gameList.innerHTML = '';
+                games.forEach(game => {
+                    const item = document.createElement('div');
+                    item.className = 'list-item';
+                    item.textContent = game;
+                    item.dataset.game = game;
+                    item.addEventListener('click', () => selectGame(game));
+                    gameList.appendChild(item);
+                });
+
+            } catch (error) {
+                console.error('Error loading games:', error);
+                gameList.innerHTML = '<div style="padding: 20px; text-align: center; color: #ff4444; font-size: 10px;">Error loading games<br><br><span style="font-size: 9px; color: #666;">Check browser console</span></div>';
+            }
+        }
+
+        // Show example games when not connected
+        function showExampleGames() {
+            gameList.innerHTML = '';
+            
+            // Header
+            const header = document.createElement('div');
+            header.style.cssText = 'padding: 10px; color: #888; font-size: 9px; text-transform: uppercase; border-bottom: 1px solid #333;';
+            header.textContent = '📦 Example Games';
+            gameList.appendChild(header);
+            
+            // Example game
+            const item = document.createElement('div');
+            item.className = 'list-item';
+            item.innerHTML = 'Space Invaders <span style="font-size: 8px; background: #ff44ff; color: #fff; padding: 1px 4px; border-radius: 4px; margin-left: 5px;">DEMO</span>';
+            item.dataset.game = '__example__space-invaders';
+            item.addEventListener('click', () => loadExampleGame('space-invaders'));
+            gameList.appendChild(item);
+            
+            // Connect prompt
+            const prompt = document.createElement('div');
+            prompt.style.cssText = 'padding: 15px 10px; color: #666; font-size: 9px; text-align: center; border-top: 1px solid #333; margin-top: 10px;';
+            prompt.innerHTML = '⚙️ <a href="settings.html" style="color: #ff44ff; font-size: 9px;">Configure server</a><br>to load your games';
+            gameList.appendChild(prompt);
+        }
+        
+        function loadExampleGame(exampleId) {
+            currentGame = '__example__' + exampleId;
+            
+            // Update selection
+            document.querySelectorAll('#game-list .list-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.game === currentGame);
+            });
+            
+            // Load example game in all frames
+            const exampleUrl = 'examples/' + exampleId + '/index.html';
+            deviceFrames.forEach(frame => {
+                if (frame.iframe) {
+                    frame.iframe.src = exampleUrl;
+                }
+            });
+        }
+        
+        // Select a game
+        async function selectGame(gameName) {
+            currentGame = gameName;
+            
+            // Update UI
+            document.querySelectorAll('#game-list .list-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.game === gameName);
+            });
+
+            // Show message
+            showMessage(`Selected: ${gameName} - Check devices to preview`);
+            
+            // Clear welcome message if present
+            const welcome = previewContainer.querySelector('.welcome-message');
+            if (welcome) {
+                welcome.innerHTML = `
+                    <h2>🎮 ${gameName}</h2>
+                    <p>Check device sizes above to see previews</p>
+                `;
+            }
+        }
+
+        
+        // Regular refresh - just reloads the iframe (uses cached resources)
+        function softRefreshIframe(iframe) {
+            try {
+                const currentSrc = iframe.src;
+                // Remove any query params and reload clean URL (allows caching)
+                const cleanSrc = currentSrc.split('?')[0];
+                iframe.src = cleanSrc;
+                console.log('🔄 Soft refreshed iframe (cached):', cleanSrc);
+            } catch (error) {
+                console.error('Error refreshing iframe:', error);
+            }
+        }
+        
+        // Regular refresh ALL preview iframes
+        function softRefreshAllPreviews() {
+            const iframes = previewContainer.querySelectorAll('.preview-iframe');
+            if (iframes.length === 0) {
+                showMessage('No previews to refresh', true);
+                return;
+            }
+            iframes.forEach(iframe => {
+                softRefreshIframe(iframe);
+            });
+            showMessage(`🔄 Refreshed ${iframes.length} preview(s)`);
+        }
+        
+        // Hard refresh a single iframe with cache busting
+        // Uses ?hardRefresh= which the server detects to send Clear-Site-Data header
+        function hardRefreshIframe(iframe) {
+            try {
+                const currentSrc = iframe.src;
+                // Add unique timestamp with hardRefresh param - server will clear browser cache
+                const timestamp = Date.now();
+                const randomId = Math.random().toString(36).substring(7);
+                const baseSrc = currentSrc.split('?')[0];
+                const newSrc = `${baseSrc}?hardRefresh=${timestamp}_${randomId}`;
+                iframe.src = newSrc;
+                console.log('⚡ Hard refreshed iframe (cache cleared):', newSrc);
+            } catch (error) {
+                console.error('Error refreshing iframe:', error);
+            }
+        }
+        
+        // Hard refresh ALL preview iframes
+        function hardRefreshAllPreviews() {
+            const iframes = previewContainer.querySelectorAll('.preview-iframe');
+            if (iframes.length === 0) {
+                showMessage('No previews to refresh', true);
+                return;
+            }
+            iframes.forEach(iframe => {
+                hardRefreshIframe(iframe);
+            });
+            showMessage(`⚡ Hard refreshed ${iframes.length} preview(s)`);
+        }
+
+        // Update all active previews
+        function updatePreviews() {
+            if (!currentGame) return;
+
+            // Clear existing previews
+            previewContainer.innerHTML = '';
+            activePreviews = {};
+
+            // Get checked devices
+            const checkedDevices = Array.from(deviceSelector.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
+
+            if (checkedDevices.length === 0) {
+                previewContainer.innerHTML = '<div class="welcome-message"><p style="color: #666;">Select at least one device size to preview</p></div>';
+                return;
+            }
+
+            // Create preview for each device
+            checkedDevices.forEach(fullDeviceId => {
+                createPreview(fullDeviceId, 1.0);
+            });
+        }
+
+        // ========== MULTI-LAYOUT SYSTEM ==========
+        let savedLayouts = {};
+        const LAYOUTS_KEY = 'sorceress_layouts';
+        
+        // Get local server URL
+        function getLayoutServerUrl() {
+            return localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+        }
+
+        // Save layouts to local server
+        async function saveLayoutsToServer() {
+            try {
+                const response = await fetch(getLayoutServerUrl() + '/api/save-prefs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ file: 'layouts.json', data: savedLayouts })
+                });
+                if (response.ok) {
+                    console.log('📁 Layouts saved to server');
+                }
+            } catch (e) {
+                // Fall back to localStorage
+                localStorage.setItem(LAYOUTS_KEY, JSON.stringify(savedLayouts));
+                console.log('📁 Layouts saved to localStorage (server unavailable)');
+            }
+        }
+        
+        // Load layouts from local server
+        async function loadLayoutsFromServer() {
+            try {
+                const response = await fetch(getLayoutServerUrl() + '/api/prefs/layouts.json');
+                if (response.ok) {
+                    savedLayouts = await response.json();
+                    console.log('📁 Loaded layouts from server:', Object.keys(savedLayouts));
+                    updateLayoutSelect();
+                    return;
+                }
+            } catch (e) {
+                console.log('📁 Server unavailable, using localStorage');
+            }
+            
+            // Fallback to localStorage
+            try {
+                const local = localStorage.getItem(LAYOUTS_KEY);
+                if (local) {
+                    savedLayouts = JSON.parse(local);
+                    console.log('📁 Loaded layouts from localStorage:', Object.keys(savedLayouts));
+                }
+            } catch (e) {}
+            updateLayoutSelect();
+        }
+        
+        // Update the layout dropdown
+        function updateLayoutSelect() {
+            const select = document.getElementById('layout-select');
+            if (!select) return;
+            const currentValue = select.value;
+            select.innerHTML = '<option value="">-- Select Layout --</option>';
+            
+            Object.keys(savedLayouts).sort().forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                select.appendChild(option);
+            });
+            
+            // Restore selection if still exists
+            if (savedLayouts[currentValue]) {
+                select.value = currentValue;
+            }
+        }
+
+        // Save current layout with a name
+        function saveLayout() {
+            if (Object.keys(activePreviews).length === 0) {
+                showMessage('No layout to save - add some device previews first', true);
+                return;
+            }
+            
+            const existingName = document.getElementById('layout-select').value;
+            const defaultName = existingName || 'My Layout';
+            const name = prompt('Enter a name for this layout:', defaultName);
+            if (!name || !name.trim()) return;
+            
+            const layoutName = name.trim();
+            
+            savedLayouts[layoutName] = {
+                game: currentGame,
+                previews: JSON.parse(JSON.stringify(activePreviews)),
+                savedAt: new Date().toISOString()
+            };
+            
+            saveLayoutsToServer();
+            updateLayoutSelect();
+            document.getElementById('layout-select').value = layoutName;
+            showMessage(`Layout "${layoutName}" saved!`);
+        }
+
+        // Load selected layout from dropdown
+        function loadLayout() {
+            const select = document.getElementById('layout-select');
+            const layoutName = select.value;
+            
+            if (!layoutName) {
+                showMessage('Select a layout from the dropdown first', true);
+                return;
+            }
+            
+            const layout = savedLayouts[layoutName];
+            if (!layout) {
+                showMessage('Layout not found', true);
+                return;
+            }
+            
+            // Clear existing previews
+            clearAllPreviews();
+
+            // Load game if specified
+            if (layout.game && layout.game !== currentGame) {
+                selectGame(layout.game);
+            }
+
+            // Wait a bit for game to load, then restore previews
+            setTimeout(() => {
+                if (layout.previews) {
+                    Object.entries(layout.previews).forEach(([deviceId, config]) => {
+                        const checkbox = document.querySelector(`#device-${deviceId}`);
+                        if (checkbox) {
+                            checkbox.checked = true;
+                            // Handle both old format (number) and new format ({ zoom, row })
+                            if (typeof config === 'number') {
+                                createPreview(deviceId, config, 1);
+                            } else {
+                                createPreview(deviceId, config.zoom, config.row);
+                            }
+                        }
+                    });
+                }
+            }, 300);
+
+            showMessage(`Layout "${layoutName}" loaded!`);
+        }
+        
+        // Delete selected layout
+        function deleteLayout() {
+            const select = document.getElementById('layout-select');
+            const layoutName = select.value;
+            
+            if (!layoutName) {
+                showMessage('Select a layout to delete', true);
+                return;
+            }
+            
+            if (!confirm(`Delete layout "${layoutName}"?`)) return;
+            
+            delete savedLayouts[layoutName];
+            saveLayoutsToServer();
+            updateLayoutSelect();
+            showMessage(`Layout "${layoutName}" deleted`);
+        }
+        
+        // Load preset configuration with all device sizes
+        function loadPreconfigLayout() {
+            if (!currentGame) {
+                showMessage('Select a game first!', true);
+                return;
+            }
+            
+            // Clear existing previews
+            clearAllPreviews();
+            
+            // Preset devices organized by row:
+            // Row 1: Small phones (4.7" - 5.8")
+            // Row 2: Large phones (6.5" - 6.9")
+            // Row 3: Tablets
+            // Row 4-6: Laptops (one per row - widescreen)
+            // Row 7-8: Desktop (one per row - widescreen)
+            // Row 9-10: 4K+ (one per row - widescreen)
+            const presetConfig = [
+                // Row 1: Small phones
+                { id: 'ios-iphonese', row: 1 },          // iPhone SE 375×667
+                { id: 'android-pixel5', row: 1 },        // Pixel 5 393×851
+                { id: 'android-galaxys8', row: 1 },      // Galaxy S8 360×740
+                
+                // Row 2: Large phones
+                { id: 'ios-iphone16promax', row: 2 },    // iPhone 16 Pro Max 440×956
+                { id: 'android-galaxys24ultra', row: 2 },// Galaxy S24 Ultra 384×824
+                { id: 'android-pixel8pro', row: 2 },     // Pixel 8 Pro 412×892
+                
+                // Row 3: Tablets
+                { id: 'ipad-ipadpro11', row: 3 },        // iPad Pro 11" 834×1194
+                { id: 'tablet-galaxytabs9', row: 3 },    // Galaxy Tab S9 800×1280
+                { id: 'tablet-pixeltablet', row: 3 },    // Pixel Tablet 800×1280
+                
+                // Row 4-6: Laptops (each gets own row - widescreen)
+                { id: 'laptop-laptop13hd', row: 4 },     // 13" Laptop HD 1366×768
+                { id: 'laptop-laptop15', row: 5 },       // 15" Laptop FHD 1920×1080
+                { id: 'laptop-macbookpro16', row: 6 },   // MacBook Pro 16" 1728×1117
+                
+                // Row 7-8: Desktop (each gets own row - widescreen)
+                { id: 'desktop-fullhd', row: 7 },        // Full HD 1920×1080
+                { id: 'desktop-qhd', row: 8 },           // QHD 2560×1440
+                
+                // Row 9-10: 4K (each gets own row - widescreen)
+                { id: 'desktop-4k27', row: 9 },          // 4K 27" 3840×2160
+                { id: 'desktop-4k43', row: 10 }          // 4K 43" 3840×2160
+            ];
+            
+            // Create previews for each device at 50% zoom
+            presetConfig.forEach(config => {
+                const checkbox = document.querySelector(`#device-${config.id}`);
+                if (checkbox) {
+                    checkbox.checked = true;
+                }
+                createPreview(config.id, 0.5, config.row);
+            });
+            
+            showMessage(`Loaded defaults: ${presetConfig.length} devices across 10 rows (50% zoom)`);
+        }
+        
+        // Load layouts on startup
+        async function loadSavedLayout() {
+            await loadLayoutsFromServer();
+        }
+
+        // Clear all previews
+        function clearAllPreviews() {
+            previewContainer.innerHTML = '';
+            activePreviews = {};
+            deviceSelector.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            showWelcomeMessage();
+        }
+
+        // Show welcome message
+        function showWelcomeMessage() {
+            previewContainer.innerHTML = `
+                <div class="welcome-message">
+                    <h2>📱 Screen Size Previewer</h2>
+                    <p>
+                        1️⃣ Select a game from the left sidebar
+                        <br><br>
+                        2️⃣ Check device sizes above to see previews
+                        <br><br>
+                        📱 Use the <strong>DPR button</strong> to scale previews for crisp fonts on your monitor
+                        <br><br>
+                        ↕️ Use row controls to organize multiple previews
+                    </p>
+                </div>
+            `;
+        }
+
+        // Create a preview iframe
+        function createPreview(fullDeviceId, initialZoom = 1.0, initialRow = 1) {
+            const device = getDeviceInfo(fullDeviceId);
+            if (!device) return;
+
+            // Track this preview with zoom and row
+            activePreviews[fullDeviceId] = { zoom: initialZoom, row: initialRow };
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'preview-wrapper';
+            wrapper.dataset.deviceId = fullDeviceId;
+
+            // Header with label and controls
+            const header = document.createElement('div');
+            header.className = 'preview-header';
+
+            // Left side: Zoom controls
+            const controlsLeft = document.createElement('div');
+            controlsLeft.className = 'preview-controls-left';
+
+            const zoomOut = document.createElement('button');
+            zoomOut.className = 'zoom-btn';
+            zoomOut.textContent = '−';
+            zoomOut.title = 'Zoom Out';
+
+            const zoomLevel = document.createElement('span');
+            zoomLevel.className = 'zoom-level';
+            zoomLevel.textContent = `${Math.round(initialZoom * 100)}%`;
+
+            const zoomIn = document.createElement('button');
+            zoomIn.className = 'zoom-btn';
+            zoomIn.textContent = '+';
+            zoomIn.title = 'Zoom In';
+
+            const zoomReset = document.createElement('button');
+            zoomReset.className = 'zoom-btn';
+            zoomReset.textContent = '1:1';
+            zoomReset.title = 'Reset Zoom';
+
+            controlsLeft.appendChild(zoomOut);
+            controlsLeft.appendChild(zoomLevel);
+            controlsLeft.appendChild(zoomIn);
+            controlsLeft.appendChild(zoomReset);
+
+            // Center: Label
+            const label = document.createElement('div');
+            label.className = 'preview-label';
+            label.textContent = `${device.name} (${device.width}×${device.height})`;
+
+            // Right side: Row controls + Close button
+            const controlsRight = document.createElement('div');
+            controlsRight.className = 'preview-controls-right';
+
+            // Row controls
+            const rowControls = document.createElement('div');
+            rowControls.className = 'row-controls';
+
+            const rowLabel = document.createElement('span');
+            rowLabel.className = 'row-label';
+            rowLabel.textContent = 'ROW';
+
+            const rowUp = document.createElement('button');
+            rowUp.className = 'row-btn';
+            rowUp.textContent = '↑';
+            rowUp.title = 'Move to Previous Row';
+
+            const rowNumber = document.createElement('span');
+            rowNumber.className = 'row-number';
+            rowNumber.textContent = initialRow;
+
+            const rowDown = document.createElement('button');
+            rowDown.className = 'row-btn';
+            rowDown.textContent = '↓';
+            rowDown.title = 'Move to Next Row';
+
+            rowControls.appendChild(rowLabel);
+            rowControls.appendChild(rowUp);
+            rowControls.appendChild(rowNumber);
+            rowControls.appendChild(rowDown);
+
+            const softRefreshBtn = document.createElement('button');
+            softRefreshBtn.className = 'zoom-btn';
+            softRefreshBtn.textContent = '🔄';
+            softRefreshBtn.title = 'Refresh (uses cache)';
+            softRefreshBtn.style.background = '#3a3a4a';
+            softRefreshBtn.style.borderColor = '#8888ff';
+            softRefreshBtn.style.color = '#8888ff';
+
+            const hardRefreshBtn = document.createElement('button');
+            hardRefreshBtn.className = 'zoom-btn refresh-preview-btn';
+            hardRefreshBtn.textContent = '⚡';
+            hardRefreshBtn.title = 'Hard Refresh (clears cache)';
+            hardRefreshBtn.style.background = '#2a4a3a';
+            hardRefreshBtn.style.borderColor = '#44ff88';
+            hardRefreshBtn.style.color = '#44ff88';
+            
+            const closeBtn = document.createElement('button');
+            closeBtn.className = 'zoom-btn close-preview-btn';
+            closeBtn.textContent = '✕';
+            closeBtn.title = 'Close Preview';
+
+            controlsRight.appendChild(rowControls);
+            controlsRight.appendChild(softRefreshBtn);
+            controlsRight.appendChild(hardRefreshBtn);
+            controlsRight.appendChild(closeBtn);
+
+            header.appendChild(controlsLeft);
+            header.appendChild(label);
+            header.appendChild(controlsRight);
+
+            // Apply DPR scaling to initial zoom
+            const dprScale = getEffectiveDprScale(fullDeviceId);
+            const effectiveInitialZoom = initialZoom * dprScale;
+
+            // Frame container - use effective zoom (with DPR)
+            const frameContainer = document.createElement('div');
+            frameContainer.className = 'preview-frame-container';
+            frameContainer.style.width = '100%';
+            frameContainer.style.height = `${Math.min(device.height * effectiveInitialZoom, 900)}px`;
+            
+            const iframe = document.createElement('iframe');
+            iframe.className = 'preview-iframe';
+            iframe.style.width = `${device.width}px`;
+            iframe.style.height = `${device.height}px`;
+            iframe.style.transform = `scale(${effectiveInitialZoom})`;
+            iframe.style.transformOrigin = 'top left';
+            iframe.dataset.deviceWidth = device.width;
+            iframe.dataset.deviceHeight = device.height;
+            iframe.dataset.currentZoom = initialZoom;
+            
+            // Update label with DPR if active
+            if (dprScaleMode !== 1) {
+                label.textContent = `${device.name} (${device.width}×${device.height}) @ ${dprScale}× DPR`;
+            }
+
+            // Zoom event handlers - zoom is the BASE zoom, DPR is applied on top
+            const updateZoom = (newZoom) => {
+                newZoom = Math.max(0.1, Math.min(2.0, newZoom));
+                const dprScale = getEffectiveDprScale(fullDeviceId);
+                const effectiveZoom = newZoom * dprScale;
+                
+                iframe.style.transform = `scale(${effectiveZoom})`;
+                iframe.dataset.currentZoom = newZoom;
+                zoomLevel.textContent = `${Math.round(newZoom * 100)}%`;
+                frameContainer.style.height = `${Math.min(device.height * effectiveZoom, 900)}px`;
+                activePreviews[fullDeviceId].zoom = newZoom;
+                
+                // Update label with DPR info if active
+                if (dprScaleMode !== 1) {
+                    label.textContent = `${device.name} (${device.width}×${device.height}) @ ${dprScale}× DPR`;
+                } else {
+                    label.textContent = `${device.name} (${device.width}×${device.height})`;
+                }
+                
+                // Update safe area overlays with new zoom
+                addSafeAreaOverlays(frameContainer, device, effectiveZoom);
+            };
+
+            // Row change handlers
+            const updateRow = (newRow) => {
+                newRow = Math.max(1, newRow);
+                rowNumber.textContent = newRow;
+                activePreviews[fullDeviceId].row = newRow;
+                reorganizePreviews();
+            };
+
+            zoomIn.addEventListener('click', () => updateZoom(parseFloat(iframe.dataset.currentZoom) + 0.05));
+            zoomOut.addEventListener('click', () => updateZoom(parseFloat(iframe.dataset.currentZoom) - 0.05));
+            zoomReset.addEventListener('click', () => updateZoom(1.0));
+            
+            rowUp.addEventListener('click', () => updateRow(activePreviews[fullDeviceId].row - 1));
+            rowDown.addEventListener('click', () => updateRow(activePreviews[fullDeviceId].row + 1));
+            
+            softRefreshBtn.addEventListener('click', () => {
+                softRefreshIframe(iframe);
+                showMessage(`🔄 Refreshed ${device.name}`);
+            });
+            
+            hardRefreshBtn.addEventListener('click', () => {
+                hardRefreshIframe(iframe);
+                showMessage(`⚡ Hard refreshed ${device.name}`);
+            });
+            
+            closeBtn.addEventListener('click', () => {
+                wrapper.remove();
+                delete activePreviews[fullDeviceId];
+                const checkbox = document.querySelector(`#device-${fullDeviceId}`);
+                if (checkbox) checkbox.checked = false;
+                reorganizePreviews();
+            });
+
+            // Load game (allows caching for fast loads)
+            const tryLoadGame = async () => {
+                const serverUrl = localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+                const baseUrl = serverUrl.replace(/\/$/, '');
+                // No timestamp - allows browser to use cached resources with ETag validation
+                const indexPath = `${baseUrl}/games/${currentGame}/index.html`;
+                const gamePath = `${baseUrl}/games/${currentGame}/game.html`;
+                
+                try {
+                    const indexResponse = await fetch(`${baseUrl}/games/${currentGame}/index.html`, { method: 'HEAD' });
+                    iframe.src = indexResponse.ok ? indexPath : gamePath;
+                } catch {
+                    iframe.src = gamePath;
+                }
+            };
+            
+            tryLoadGame();
+            
+            // Set viewport and MUTE AUDIO after load
+            iframe.addEventListener('load', () => {
+                setIframeViewport(iframe, device.width, device.height);
+                muteIframeAudio(iframe);
+            });
+
+            frameContainer.appendChild(iframe);
+            
+            // Add safe area overlays
+            addSafeAreaOverlays(frameContainer, device, effectiveInitialZoom);
+            
+            wrapper.appendChild(header);
+            wrapper.appendChild(frameContainer);
+            
+            // Don't append yet - reorganizePreviews will handle placement
+            wrapper.dataset.row = initialRow;
+            
+            // Store wrapper reference for reorganization
+            wrapper._deviceId = fullDeviceId;
+            
+            // Add to container (will be reorganized)
+            previewContainer.appendChild(wrapper);
+            reorganizePreviews();
+        }
+        
+        // Add safe area overlays (notch, home indicator, status bar) to a frame container
+        function addSafeAreaOverlays(frameContainer, device, zoom) {
+            // Remove any existing overlays first
+            frameContainer.querySelectorAll('.safe-area-overlay, .notch-overlay, .dynamic-island-overlay, .punch-hole-overlay, .home-indicator-overlay').forEach(el => el.remove());
+            
+            if (!showSafeAreas) return;
+            if (!device.safeTop && !device.safeBottom) return;
+            
+            // Top safe area
+            if (device.safeTop) {
+                const topOverlay = document.createElement('div');
+                topOverlay.className = 'safe-area-overlay safe-area-top';
+                topOverlay.style.height = `${device.safeTop * zoom}px`;
+                
+                const topLabel = document.createElement('span');
+                topLabel.className = 'safe-area-label';
+                topLabel.textContent = `${device.safeTop}px`;
+                topOverlay.appendChild(topLabel);
+                
+                frameContainer.appendChild(topOverlay);
+            }
+            
+            // Bottom safe area (home indicator region)
+            if (device.safeBottom) {
+                const bottomOverlay = document.createElement('div');
+                bottomOverlay.className = 'safe-area-overlay safe-area-bottom';
+                bottomOverlay.style.height = `${device.safeBottom * zoom}px`;
+                
+                const bottomLabel = document.createElement('span');
+                bottomLabel.className = 'safe-area-label bottom-label';
+                bottomLabel.textContent = `${device.safeBottom}px`;
+                bottomOverlay.appendChild(bottomLabel);
+                
+                frameContainer.appendChild(bottomOverlay);
+                
+                // Add home indicator bar for iPhones with Face ID
+                if (device.notch === 'notch' || device.notch === 'dynamic-island') {
+                    const homeIndicator = document.createElement('div');
+                    homeIndicator.className = 'home-indicator-overlay';
+                    homeIndicator.style.width = `${134 * zoom}px`;
+                    homeIndicator.style.height = `${5 * zoom}px`;
+                    homeIndicator.style.bottom = `${8 * zoom}px`;
+                    frameContainer.appendChild(homeIndicator);
+                }
+            }
+            
+            // Add notch/Dynamic Island/punch-hole overlay
+            if (device.notch === 'notch' && device.notchWidth && device.notchHeight) {
+                const notch = document.createElement('div');
+                notch.className = 'notch-overlay';
+                notch.style.width = `${device.notchWidth * zoom}px`;
+                notch.style.height = `${device.notchHeight * zoom}px`;
+                notch.style.borderRadius = `0 0 ${16 * zoom}px ${16 * zoom}px`;
+                frameContainer.appendChild(notch);
+            } else if (device.notch === 'dynamic-island' && device.notchWidth && device.notchHeight) {
+                const island = document.createElement('div');
+                island.className = 'dynamic-island-overlay';
+                island.style.width = `${device.notchWidth * zoom}px`;
+                island.style.height = `${device.notchHeight * zoom}px`;
+                island.style.top = `${12 * zoom}px`;
+                island.style.borderRadius = `${18 * zoom}px`;
+                frameContainer.appendChild(island);
+            } else if (device.notch === 'punch-hole') {
+                const punchHole = document.createElement('div');
+                punchHole.className = 'punch-hole-overlay';
+                punchHole.style.width = `${20 * zoom}px`;
+                punchHole.style.height = `${20 * zoom}px`;
+                punchHole.style.top = `${8 * zoom}px`;
+                frameContainer.appendChild(punchHole);
+            }
+        }
+        
+        // Update safe area overlays on all previews
+        function updateAllSafeAreaOverlays() {
+            const wrappers = previewContainer.querySelectorAll('.preview-wrapper');
+            wrappers.forEach(wrapper => {
+                const deviceId = wrapper._deviceId;
+                if (!deviceId || !activePreviews[deviceId]) return;
+                
+                const device = getDeviceInfo(deviceId);
+                if (!device) return;
+                
+                const frameContainer = wrapper.querySelector('.preview-frame-container');
+                const iframe = wrapper.querySelector('.preview-iframe');
+                if (!frameContainer || !iframe) return;
+                
+                const dprScale = getEffectiveDprScale(deviceId);
+                const baseZoom = activePreviews[deviceId].zoom;
+                const effectiveZoom = baseZoom * dprScale;
+                
+                addSafeAreaOverlays(frameContainer, device, effectiveZoom);
+            });
+        }
+
+        // Get effective DPR scale for a device
+        function getEffectiveDprScale(fullDeviceId) {
+            const device = getDeviceInfo(fullDeviceId);
+            if (!device) return 1;
+            
+            if (dprScaleMode === 'device') {
+                return device.dpr || 1;
+            }
+            return dprScaleMode;
+        }
+        
+        // Apply DPR scale to all existing previews
+        function applyDprScaleToAllPreviews() {
+            const wrappers = previewContainer.querySelectorAll('.preview-wrapper');
+            wrappers.forEach(wrapper => {
+                const deviceId = wrapper._deviceId;
+                if (!deviceId || !activePreviews[deviceId]) return;
+                
+                const device = getDeviceInfo(deviceId);
+                if (!device) return;
+                
+                const iframe = wrapper.querySelector('.preview-iframe');
+                const frameContainer = wrapper.querySelector('.preview-frame-container');
+                const zoomLevel = wrapper.querySelector('.zoom-level');
+                const label = wrapper.querySelector('.preview-label');
+                
+                if (!iframe || !frameContainer) return;
+                
+                const dprScale = getEffectiveDprScale(deviceId);
+                const baseZoom = activePreviews[deviceId].zoom;
+                const effectiveZoom = baseZoom * dprScale;
+                
+                // Update iframe transform
+                iframe.style.transform = `scale(${effectiveZoom})`;
+                frameContainer.style.height = `${Math.min(device.height * effectiveZoom, 900)}px`;
+                
+                // Update label to show DPR info
+                if (dprScaleMode !== 1) {
+                    label.textContent = `${device.name} (${device.width}×${device.height}) @ ${dprScale}× DPR`;
+                } else {
+                    label.textContent = `${device.name} (${device.width}×${device.height})`;
+                }
+                
+                // Update safe area overlays with new zoom
+                addSafeAreaOverlays(frameContainer, device, effectiveZoom);
+            });
+        }
+        
+        // Apply TRUE PHYSICAL SIZE to all previews
+        // This scales each device so it appears at its actual real-world size on your monitor
+        function applyTrueSizeToAllPreviews() {
+            const wrappers = previewContainer.querySelectorAll('.preview-wrapper');
+            if (wrappers.length === 0) {
+                showMessage('No devices to resize. Add some devices first!', true);
+                return;
+            }
+            
+            wrappers.forEach(wrapper => {
+                const deviceId = wrapper._deviceId;
+                if (!deviceId || !activePreviews[deviceId]) return;
+                
+                const device = getDeviceInfo(deviceId);
+                if (!device || !device.diag) return;
+                
+                const iframe = wrapper.querySelector('.preview-iframe');
+                const frameContainer = wrapper.querySelector('.preview-frame-container');
+                const zoomLevel = wrapper.querySelector('.zoom-level');
+                const label = wrapper.querySelector('.preview-label');
+                
+                if (!iframe || !frameContainer) return;
+                
+                // Calculate the true physical size scale
+                const trueSizeScale = getTrueSizeScale(device);
+                const phys = getPhysicalDimensions(device);
+                
+                // Update the preview
+                iframe.style.transform = `scale(${trueSizeScale})`;
+                iframe.dataset.currentZoom = trueSizeScale;
+                activePreviews[deviceId].zoom = trueSizeScale;
+                
+                // Update zoom display
+                if (zoomLevel) {
+                    zoomLevel.textContent = `${Math.round(trueSizeScale * 100)}%`;
+                }
+                
+                // Update frame container height
+                frameContainer.style.height = `${Math.min(device.height * trueSizeScale, 900)}px`;
+                
+                // Update label to show physical dimensions
+                if (label) {
+                    label.textContent = `${device.name} (${phys.width.toFixed(1)}" × ${phys.height.toFixed(1)}" TRUE SIZE)`;
+                }
+            });
+            
+            showMessage(`📏 All devices scaled to TRUE physical size @ ${monitorPPI} PPI`);
+        }
+        
+        // Reorganize previews into rows based on row assignments
+        function reorganizePreviews() {
+            // Get all preview wrappers
+            const wrappers = Array.from(previewContainer.querySelectorAll('.preview-wrapper'));
+            
+            // Group by row number
+            const rowGroups = {};
+            wrappers.forEach(wrapper => {
+                const deviceId = wrapper._deviceId;
+                if (!deviceId || !activePreviews[deviceId]) return;
+                
+                const row = activePreviews[deviceId].row;
+                if (!rowGroups[row]) rowGroups[row] = [];
+                rowGroups[row].push(wrapper);
+            });
+
+            // Clear container
+            previewContainer.innerHTML = '';
+
+            // Create rows in order
+            const rowNumbers = Object.keys(rowGroups).map(Number).sort((a, b) => a - b);
+            rowNumbers.forEach(rowNum => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'preview-row';
+                rowDiv.dataset.rowNumber = rowNum;
+                
+                rowGroups[rowNum].forEach(wrapper => {
+                    rowDiv.appendChild(wrapper);
+                });
+                
+                previewContainer.appendChild(rowDiv);
+            });
+
+            // Show welcome if no previews
+            if (wrappers.length === 0) {
+                showWelcomeMessage();
+            }
+        }
+
+        // Mute all audio in an iframe (prevents cacophony from multiple previews)
+        function muteIframeAudio(iframe) {
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                const iframeWin = iframe.contentWindow;
+                
+                // Inject a script that aggressively mutes everything
+                const muteScript = iframeDoc.createElement('script');
+                muteScript.id = 'layout-tool-mute-script';
+                muteScript.textContent = `
+                    (function() {
+                        // Mute all existing audio/video
+                        document.querySelectorAll('audio, video').forEach(el => {
+                            el.muted = true;
+                            el.volume = 0;
+                            try { el.pause(); } catch(e) {}
+                        });
+                        
+                        // Override Audio constructor
+                        const OriginalAudio = window.Audio;
+                        window.Audio = function(...args) {
+                            const audio = new OriginalAudio(...args);
+                            audio.muted = true;
+                            audio.volume = 0;
+                            return audio;
+                        };
+                        
+                        // Override AudioContext
+                        const OrigAudioContext = window.AudioContext || window.webkitAudioContext;
+                        if (OrigAudioContext) {
+                            window.AudioContext = window.webkitAudioContext = class MutedAudioContext extends OrigAudioContext {
+                                constructor(...args) {
+                                    super(...args);
+                                    this._mutedGain = this.createGain();
+                                    this._mutedGain.gain.value = 0;
+                                    this._mutedGain.connect(super.destination);
+                                }
+                                get destination() {
+                                    return this._mutedGain;
+                                }
+                            };
+                        }
+                        
+                        // Suspend any existing audio contexts
+                        if (window.Phaser && window.Phaser.Sound) {
+                            // Phaser-specific muting
+                            try {
+                                if (window.game && window.game.sound) {
+                                    window.game.sound.mute = true;
+                                    window.game.sound.volume = 0;
+                                }
+                            } catch(e) {}
+                        }
+                        
+                        // MutationObserver to catch dynamically added audio
+                        const observer = new MutationObserver(mutations => {
+                            mutations.forEach(mutation => {
+                                mutation.addedNodes.forEach(node => {
+                                    if (node.tagName === 'AUDIO' || node.tagName === 'VIDEO') {
+                                        node.muted = true;
+                                        node.volume = 0;
+                                    }
+                                    if (node.querySelectorAll) {
+                                        node.querySelectorAll('audio, video').forEach(el => {
+                                            el.muted = true;
+                                            el.volume = 0;
+                                        });
+                                    }
+                                });
+                            });
+                        });
+                        observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+                        
+                        console.log('🔇 Layout Tool: Audio muted');
+                    })();
+                `;
+                
+                if (!iframeDoc.getElementById('layout-tool-mute-script')) {
+                    (iframeDoc.head || iframeDoc.documentElement).appendChild(muteScript);
+                }
+                
+            } catch (error) {
+                console.warn('Could not mute iframe audio:', error);
+            }
+        }
+
+        // Set proper viewport for iframe
+        function setIframeViewport(iframe, width, height) {
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                
+                // Update or add viewport meta tag
+                let viewport = iframeDoc.querySelector('meta[name="viewport"]');
+                if (!viewport) {
+                    viewport = iframeDoc.createElement('meta');
+                    viewport.name = 'viewport';
+                    iframeDoc.head.appendChild(viewport);
+                }
+                
+                // Set viewport to device dimensions
+                viewport.content = `width=${width}, height=${height}, initial-scale=1.0, maximum-scale=1.0, user-scalable=no`;
+                
+            } catch (error) {
+                console.error('Error setting iframe viewport:', error);
+            }
+        }
+
+
+        // Show status message
+        function showMessage(text, isError = false) {
+            const msg = document.createElement('div');
+            msg.className = isError ? 'status-message error-message' : 'status-message';
+            msg.textContent = text;
+            document.body.appendChild(msg);
+
+            setTimeout(() => {
+                msg.style.opacity = '0';
+                setTimeout(() => msg.remove(), 300);
+            }, 3000);
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Layout control buttons
+            document.getElementById('save-layout-btn').addEventListener('click', saveLayout);
+            document.getElementById('load-layout-btn').addEventListener('click', loadLayout);
+            document.getElementById('load-preconfig-btn').addEventListener('click', loadPreconfigLayout);
+            document.getElementById('delete-layout-btn').addEventListener('click', deleteLayout);
+            document.getElementById('clear-all-btn').addEventListener('click', clearAllPreviews);
+            document.getElementById('soft-refresh-btn').addEventListener('click', softRefreshAllPreviews);
+            document.getElementById('refresh-all-btn').addEventListener('click', hardRefreshAllPreviews);
+            
+            // DPR toggle button - cycles through 1x, 2x, 3x, device
+            const dprToggleBtn = document.getElementById('dpr-toggle-btn');
+            dprToggleBtn.addEventListener('click', () => {
+                if (dprScaleMode === 1) {
+                    dprScaleMode = 2;
+                    dprToggleBtn.textContent = '📱 DPR: 2×';
+                    dprToggleBtn.style.background = '#2a4a3a';
+                    dprToggleBtn.style.borderColor = '#44ff88';
+                    dprToggleBtn.style.color = '#44ff88';
+                } else if (dprScaleMode === 2) {
+                    dprScaleMode = 3;
+                    dprToggleBtn.textContent = '📱 DPR: 3×';
+                    dprToggleBtn.style.background = '#4a4a2a';
+                    dprToggleBtn.style.borderColor = '#ffdd44';
+                    dprToggleBtn.style.color = '#ffdd44';
+                } else if (dprScaleMode === 3) {
+                    dprScaleMode = 'device';
+                    dprToggleBtn.textContent = '📱 DPR: Auto';
+                    dprToggleBtn.style.background = '#4a2a4a';
+                    dprToggleBtn.style.borderColor = '#ff88ff';
+                    dprToggleBtn.style.color = '#ff88ff';
+                } else {
+                    dprScaleMode = 1;
+                    dprToggleBtn.textContent = '📱 DPR: 1×';
+                    dprToggleBtn.style.background = '#2a3a4a';
+                    dprToggleBtn.style.borderColor = '#44aaff';
+                    dprToggleBtn.style.color = '#44aaff';
+                }
+                // Update all existing previews with new DPR scale
+                applyDprScaleToAllPreviews();
+                showMessage(`DPR scale set to ${dprScaleMode === 'device' ? 'Auto (per device)' : dprScaleMode + '×'}`);
+            });
+            
+            // Safe Area toggle button
+            const safeAreaToggleBtn = document.getElementById('safe-area-toggle-btn');
+            safeAreaToggleBtn.addEventListener('click', () => {
+                showSafeAreas = !showSafeAreas;
+                if (showSafeAreas) {
+                    safeAreaToggleBtn.textContent = '📐 Safe Areas: ON';
+                    safeAreaToggleBtn.style.background = '#2a4a2a';
+                    safeAreaToggleBtn.style.borderColor = '#44ff44';
+                    safeAreaToggleBtn.style.color = '#44ff44';
+                } else {
+                    safeAreaToggleBtn.textContent = '📐 Safe Areas: OFF';
+                    safeAreaToggleBtn.style.background = '#4a2a2a';
+                    safeAreaToggleBtn.style.borderColor = '#ff6666';
+                    safeAreaToggleBtn.style.color = '#ff6666';
+                }
+                updateAllSafeAreaOverlays();
+                showMessage(`Safe area overlays: ${showSafeAreas ? 'ON' : 'OFF'}`);
+            });
+            
+            // Monitor size selector
+            const monitorSelect = document.getElementById('monitor-size-select');
+            monitorSelect.addEventListener('change', (e) => {
+                if (e.target.value === 'custom') {
+                    const customPPI = prompt('Enter your monitor PPI (pixels per inch):', monitorPPI);
+                    if (customPPI && !isNaN(parseFloat(customPPI))) {
+                        monitorPPI = parseFloat(customPPI);
+                        // Add custom option
+                        const customOption = document.createElement('option');
+                        customOption.value = monitorPPI;
+                        customOption.textContent = `Custom (${monitorPPI} PPI)`;
+                        customOption.selected = true;
+                        monitorSelect.insertBefore(customOption, monitorSelect.lastElementChild);
+                        showMessage(`Monitor PPI set to ${monitorPPI}`);
+                    } else {
+                        // Reset to previous
+                        monitorSelect.value = monitorPPI;
+                    }
+                } else {
+                    monitorPPI = parseFloat(e.target.value);
+                    showMessage(`Monitor: ${e.target.options[e.target.selectedIndex].text}`);
+                }
+            });
+            
+            // True Size button - sets all previews to their real physical size
+            document.getElementById('true-size-btn').addEventListener('click', applyTrueSizeToAllPreviews);
+
+            // Collapse all devices button - START COLLAPSED by default
+            const collapseAllBtn = document.getElementById('collapse-all-btn');
+            const deviceSelectorInner = document.querySelector('.device-selector-inner');
+            // Start collapsed
+            deviceSelectorInner.classList.add('collapsed');
+            collapseAllBtn.classList.add('collapsed');
+            collapseAllBtn.textContent = '▶ DEVICES';
+            
+            collapseAllBtn.addEventListener('click', () => {
+                deviceSelectorInner.classList.toggle('collapsed');
+                collapseAllBtn.classList.toggle('collapsed');
+                if (deviceSelectorInner.classList.contains('collapsed')) {
+                    collapseAllBtn.textContent = '▶ DEVICES';
+                } else {
+                    collapseAllBtn.textContent = '▼ DEVICES';
+                }
+            });
+            
+            // Panel toggle button
+            const layoutContainer = document.getElementById('layout-container');
+            const sidebarToggle = document.getElementById('sidebar-toggle');
+            
+            sidebarToggle.addEventListener('click', () => {
+                layoutContainer.classList.toggle('sidebar-hidden');
+                sidebarToggle.classList.toggle('active', !layoutContainer.classList.contains('sidebar-hidden'));
+                sidebarToggle.textContent = layoutContainer.classList.contains('sidebar-hidden') ? '📁 GAMES' : '📁 GAMES ✓';
+            });
+            
+            // Initialize button state
+            sidebarToggle.classList.add('active');
+            sidebarToggle.textContent = '📁 GAMES ✓';
+
+            // No column buttons anymore - using flexible row system
+
+            // Device checkboxes (delegated event listener)
+            deviceSelector.addEventListener('change', (e) => {
+                if (e.target.type === 'checkbox') {
+                    const fullDeviceId = e.target.value;
+                    
+                    if (e.target.checked) {
+                        // Add preview - only need a game selected
+                        if (currentGame) {
+                            // Remove welcome message if present
+                            const welcome = previewContainer.querySelector('.welcome-message');
+                            if (welcome) welcome.remove();
+                            
+                            // Find highest row number currently in use, start new preview there
+                            const currentRows = Object.values(activePreviews).map(p => p.row || 1);
+                            const maxRow = currentRows.length > 0 ? Math.max(...currentRows) : 0;
+                            
+                            createPreview(fullDeviceId, 1.0, maxRow + 1);
+                        } else {
+                            e.target.checked = false;
+                            showMessage('Select a game first!', true);
+                        }
+                    } else {
+                        // Remove preview
+                        const wrapper = previewContainer.querySelector(`[data-device-id="${fullDeviceId}"]`);
+                        if (wrapper) {
+                            wrapper.remove();
+                            delete activePreviews[fullDeviceId];
+                            reorganizePreviews();
+                        }
+                        
+                        // Show welcome message if no previews left
+                        if (Object.keys(activePreviews).length === 0) {
+                            showWelcomeMessage();
+                        }
+                    }
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                // Ctrl+Shift+S to save layout
+                if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'S') {
+                    e.preventDefault();
+                    saveLayout();
+                }
+                // Ctrl+Shift+L to load layout
+                if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'L') {
+                    e.preventDefault();
+                    loadLayout();
+                }
+            });
+        }
+
+        // Start the app - wait for load event so Tauri module is ready
+        window.addEventListener('load', () => {
+            init();
+        });
+    </script>
+</body>
+</html>
+
+

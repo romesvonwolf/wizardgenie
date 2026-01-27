@@ -1246,7 +1246,7 @@ export default function GeneratePage() {
                         )}
                       </div>
                       <div className="flex flex-col overflow-hidden">
-                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#888]'}`}>
+                        <span className={`text-[13px] font-medium truncate ${isSelected ? 'text-white' : 'text-[#a3a3a3]'}`}>
                           {model.name}
                         </span>
                         <div className="flex items-center gap-2 text-[9px] text-[#444]">
@@ -1297,10 +1297,10 @@ export default function GeneratePage() {
 
       {/* MOBILE MODELS - Compact horizontal scroll or list? User says scroll is cumbersome. Let's make it a tiny grid. */}
       <div className="md:hidden pt-20 px-4">
-        <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-3">
+        <div className="bg-[#111] border border-[#333] rounded-xl p-3">
           <button 
             onClick={() => setMobilePickerOpen(!mobilePickerOpen)}
-            className="w-full flex items-center justify-between text-xs text-[#888]"
+            className="w-full flex items-center justify-between text-xs text-[#a3a3a3]"
           >
             <span>Model Selection ({selectedModels.size})</span>
             <svg className={`w-4 h-4 transition-transform ${mobilePickerOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1316,7 +1316,7 @@ export default function GeneratePage() {
                     key={key}
                     onClick={() => toggleModel(key)}
                     className={`text-left p-2 rounded-lg border text-[11px] transition-all ${
-                      isSelected ? 'bg-[#0f1626] border-[#8fb4ff]/30 text-white' : 'bg-black/20 border-[#222] text-[#555]'
+                      isSelected ? 'bg-[#0f1626] border-[#8fb4ff]/30 text-white' : 'bg-black/20 border-[#333] text-[#555]'
                     }`}
                   >
                     <div className="font-medium truncate">{model.name}</div>
@@ -1336,7 +1336,7 @@ export default function GeneratePage() {
           {/* Prompt + Reference Row */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 mb-4">
             {/* Prompt Box */}
-            <div className="bg-[#0a0a0a] border border-[#222] rounded-xl p-4 flex flex-col">
+            <div className="bg-[#111] border border-[#333] rounded-xl p-4 flex flex-col">
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -1363,7 +1363,7 @@ export default function GeneratePage() {
                           selectedAspect === ratio
                             ? 'bg-white text-black'
                             : allowed
-                              ? 'bg-[#111] text-[#777] hover:text-white border border-[#222]'
+                              ? 'bg-[#111] text-[#777] hover:text-white border border-[#333]'
                               : 'bg-[#0e0e0e] text-[#444] border border-[#1b1b1b] opacity-50 cursor-not-allowed'
                         }`}
                       >
@@ -1389,7 +1389,7 @@ export default function GeneratePage() {
                         className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                           batchSize === n
                             ? 'bg-white text-black'
-                            : 'bg-[#111] text-[#666] hover:text-white border border-[#222]'
+                            : 'bg-[#111] text-[#666] hover:text-white border border-[#333]'
                         }`}
                       >
                         {n}
@@ -1409,7 +1409,7 @@ export default function GeneratePage() {
               className={`border border-dashed rounded-xl p-4 transition-all cursor-pointer flex flex-col h-full min-h-[180px] ${
                 isDraggingOver
                   ? 'border-[#8fb4ff] bg-[#8fb4ff]/10'
-                  : 'border-[#222] hover:border-[#444] bg-[#0a0a0a]'
+                  : 'border-[#333] hover:border-[#444] bg-[#111]'
               }`}
             >
               <div className="flex items-center gap-2 text-[#666] text-xs mb-3">
@@ -1510,7 +1510,7 @@ export default function GeneratePage() {
                   placeholder="Search prompts..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-[#111] border border-[#222] rounded-lg px-3 py-1.5 pl-8 text-xs text-white placeholder-[#555] w-44 focus:border-[#8fb4ff]/50 focus:outline-none transition-colors"
+                  className="bg-[#111] border border-[#333] rounded-lg px-3 py-1.5 pl-8 text-xs text-white placeholder-[#555] w-44 focus:border-[#8fb4ff]/50 focus:outline-none transition-colors"
                 />
                 <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#555]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="11" cy="11" r="8"></circle>
@@ -1537,7 +1537,7 @@ export default function GeneratePage() {
                   step={1}
                   value={gridColumns}
                   onChange={(e) => setGridColumns(Number(e.target.value))}
-                  className="w-28 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                  className="w-28 accent-[#8fb4ff] h-1 bg-[#333] rounded-full appearance-none cursor-pointer"
                 />
                 <span className="text-[#8fb4ff]">{gridColumns}</span>
               </div>
@@ -1549,7 +1549,7 @@ export default function GeneratePage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-2 py-1 rounded-full border ${
-                    showFavoritesOnly ? 'border-[#222] text-[#666]' : 'border-[#8fb4ff]/50 text-[#8fb4ff]'
+                    showFavoritesOnly ? 'border-[#333] text-[#666]' : 'border-[#8fb4ff]/50 text-[#8fb4ff]'
                   }`}
                 >
                   All
@@ -1561,7 +1561,7 @@ export default function GeneratePage() {
                     setOpenCollectionName('')
                   }}
                   className={`px-2 py-1 rounded-full border ${
-                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#222] text-[#666]'
+                    showFavoritesOnly ? 'border-[#8fb4ff]/50 text-[#8fb4ff]' : 'border-[#333] text-[#666]'
                   }`}
                 >
                   Favorites
@@ -1621,7 +1621,7 @@ export default function GeneratePage() {
                     setLightboxImage(image)
                   }
                 }}
-                className={`relative bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden group ${
+                className={`relative bg-[#111] border border-[#1a1a1a] rounded-2xl overflow-hidden group ${
                   image.status === 'completed' ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
                 style={{ aspectRatio: image.aspectRatio.replace(':', '/') }}
@@ -1718,7 +1718,7 @@ export default function GeneratePage() {
             )}
             
             {!openCollectionId && visibleImages.length === 0 && [1, 2, 3, 4].map(i => (
-              <div key={i} className="bg-[#0a0a0a] rounded-2xl aspect-square flex items-center justify-center border border-[#111]">
+              <div key={i} className="bg-[#111] rounded-2xl aspect-square flex items-center justify-center border border-[#111]">
                 <div className="w-12 h-[1px] bg-white/5" />
               </div>
             ))}
@@ -1789,7 +1789,7 @@ export default function GeneratePage() {
                 <span className="text-[9px] font-bold text-[#8fb4ff] uppercase tracking-[0.15em] bg-[#8fb4ff]/10 px-2.5 py-0.5 rounded-full border border-[#8fb4ff]/20">{lightboxImage.modelName}</span>
                 <span className="text-[9px] font-bold text-[#555] uppercase tracking-[0.15em] bg-white/5 px-2.5 py-0.5 rounded-full border border-white/10">{lightboxImage.aspectRatio}</span>
               </div>
-              <p className="text-[#888] text-xs leading-relaxed truncate px-4" title={lightboxImage.prompt}>{lightboxImage.prompt}</p>
+              <p className="text-[#a3a3a3] text-xs leading-relaxed truncate px-4" title={lightboxImage.prompt}>{lightboxImage.prompt}</p>
               <div className="flex justify-center gap-3 mt-4">
                 <button onClick={() => { reuseImage(lightboxImage); setLightboxImage(null) }} className="px-6 py-2 bg-white text-black rounded-lg text-xs font-bold cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all">Use Prompt</button>
                 <button onClick={() => navigator.clipboard.writeText(lightboxImage.prompt)} className="px-6 py-2 border border-[#333] text-white rounded-lg text-xs font-bold cursor-pointer hover:border-white transition-all">Copy</button>
@@ -1839,7 +1839,7 @@ export default function GeneratePage() {
                     <select
                       value={(modelParams[expandedModel]?.[pKey] as string) ?? p.default}
                       onChange={(e) => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: e.target.value } }))}
-                      className="w-full bg-black border border-[#222] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
+                      className="w-full bg-black border border-[#333] rounded-md px-2 py-1.5 text-xs text-white outline-none focus:border-[#8fb4ff] cursor-pointer"
                     >
                       {p.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
@@ -1848,7 +1848,7 @@ export default function GeneratePage() {
                       <button
                         onClick={() => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: !(prev[expandedModel]?.[pKey] ?? p.default) } }))}
                         className={`w-full py-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer border relative ${
-                          (modelParams[expandedModel]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#222]'
+                          (modelParams[expandedModel]?.[pKey] ?? p.default) ? 'bg-[#8fb4ff] text-black border-[#8fb4ff]' : 'bg-[#111] text-[#666] border-[#333]'
                         }`}
                       >
                         <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-opacity-60">
@@ -1869,7 +1869,7 @@ export default function GeneratePage() {
                         step={p.step || 1}
                         value={(modelParams[expandedModel]?.[pKey] as number) ?? p.default}
                         onChange={(e) => setModelParams(prev => ({ ...prev, [expandedModel]: { ...prev[expandedModel], [pKey]: Number(e.target.value) } }))}
-                        className="flex-1 accent-[#8fb4ff] h-1 bg-[#222] rounded-full appearance-none cursor-pointer"
+                        className="flex-1 accent-[#8fb4ff] h-1 bg-[#333] rounded-full appearance-none cursor-pointer"
                       />
                       <span className="text-[10px] font-mono text-[#8fb4ff] w-8 text-right font-bold">{String(modelParams[expandedModel]?.[pKey] ?? p.default)}</span>
                     </div>

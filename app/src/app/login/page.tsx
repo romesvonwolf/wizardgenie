@@ -47,12 +47,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-black flex flex-col">
-      {/* Subtle glow effect */}
-      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(255,171,0,0.05)_0%,transparent_70%)] pointer-events-none" />
-      
       {/* Header */}
-      <header className="flex items-center justify-between p-6 md:px-10">
-        <span className="text-2xl font-bold text-white tracking-tight">WizardGenie</span>
+      <header className="flex items-center justify-between p-6 md:px-10 border-b border-[#333]">
+        <span className="text-xl font-bold text-white tracking-tight">WIZARDGENIE</span>
       </header>
 
       {/* Main content */}
@@ -63,7 +60,7 @@ export default function LoginPage() {
             <h1 className="text-4xl md:text-5xl font-semibold text-white tracking-tight mb-4">
               Create the universe.
             </h1>
-            <p className="text-gray-500 text-lg">
+            <p className="text-[#a3a3a3] text-lg">
               Sign in to access your AI creative studio.
             </p>
           </div>
@@ -74,7 +71,7 @@ export default function LoginPage() {
             <button
               onClick={handleGoogleLogin}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 bg-white text-black px-6 py-4 rounded-full font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 bg-white text-black px-6 py-4 rounded-md font-medium hover:bg-zinc-200 transition-colors disabled:opacity-50 cursor-pointer"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
@@ -99,9 +96,9 @@ export default function LoginPage() {
 
             {/* Divider */}
             <div className="flex items-center gap-4">
-              <div className="flex-1 h-px bg-gray-800" />
-              <span className="text-gray-600 text-sm">or</span>
-              <div className="flex-1 h-px bg-gray-800" />
+              <div className="flex-1 h-px bg-[#333]" />
+              <span className="text-[#a3a3a3] text-sm">or</span>
+              <div className="flex-1 h-px bg-[#333]" />
             </div>
 
             {/* Magic Link Form */}
@@ -113,13 +110,13 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email"
                   required
-                  className="w-full bg-[#0a0a0a] border border-gray-800 text-white px-6 py-4 rounded-full text-base focus:outline-none focus:border-[#ffab00] focus:ring-1 focus:ring-[#ffab00] transition-colors placeholder:text-gray-600"
+                  className="w-full bg-[#111] border border-[#333] text-white px-6 py-4 rounded-md text-base focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors placeholder:text-[#a3a3a3]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loading || !email}
-                className="w-full bg-transparent border border-gray-800 text-white px-6 py-4 rounded-full font-semibold hover:border-white hover:bg-white/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-transparent border border-[#333] text-white px-6 py-4 rounded-md font-medium hover:border-white hover:bg-white/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Sending...' : 'Send Magic Link'}
               </button>
@@ -128,7 +125,7 @@ export default function LoginPage() {
             {/* Message */}
             {message && (
               <div
-                className={`text-center py-3 px-4 rounded-lg ${
+                className={`text-center py-3 px-4 rounded-md ${
                   message.type === 'success'
                     ? 'bg-green-500/10 text-green-400 border border-green-500/20'
                     : 'bg-red-500/10 text-red-400 border border-red-500/20'
@@ -140,13 +137,13 @@ export default function LoginPage() {
           </div>
 
           {/* Terms */}
-          <p className="text-center text-gray-600 text-sm mt-8">
+          <p className="text-center text-[#a3a3a3] text-sm mt-8">
             By signing in, you agree to our{' '}
-            <a href="#" className="text-gray-400 hover:text-white transition-colors">
+            <a href="#" className="text-white hover:underline transition-colors">
               Terms of Service
             </a>{' '}
             and{' '}
-            <a href="#" className="text-gray-400 hover:text-white transition-colors">
+            <a href="#" className="text-white hover:underline transition-colors">
               Privacy Policy
             </a>
           </p>
@@ -154,8 +151,8 @@ export default function LoginPage() {
       </main>
 
       {/* Footer */}
-      <footer className="py-6 text-center">
-        <p className="text-gray-700 text-sm">© 2026 WizardGenie. All rights reserved.</p>
+      <footer className="py-6 text-center border-t border-[#333]">
+        <p className="text-[#a3a3a3] text-sm">© 2026 WizardGenie. All rights reserved.</p>
       </footer>
     </div>
   )

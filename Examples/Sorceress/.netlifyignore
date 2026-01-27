@@ -1,0 +1,18 @@
+# Don't deploy these to the web
+src-tauri/
+sorceress-helper/
+Games/
+zipbackups/
+node_modules/
+target/
+utils/
+*.bat
+*.lnk
+package-lock.json
+Cargo.lock
+.git/
+.gitignore
+memory-bank/
+DOCS/
+Builds/
+

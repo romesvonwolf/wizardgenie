@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sorceress - Game Testing Arena</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <script src="Player.js"></script>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0;
+            background: #000; 
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <script>
+        console.log('🎮 Starting Mousington SIMPLE...');
+
+        // NO PHYSICS - Pure position-based movement (like Diablo actually works)
+        class GameScene extends Phaser.Scene {
+            constructor() {
+                super('GameScene');
+            }
+
+            preload() {
+                console.log('✅ Preload starting...');
+                
+                // Preload player character
+                Player.preload(this);
+                
+                // Load tileset for testing
+                this.load.image('desert_tile', 'tilesets/desert_tile.png');
+                
+                // Error handling
+                this.load.on('loaderror', (file) => {
+                    console.error('❌ Failed to load:', file.key, file.src);
+                    console.error('Current URL:', window.location.href);
+                });
+                
+                this.load.on('complete', () => {
+                    console.log('✅ All assets loaded successfully!');
+                });
+            }
+
+            create() {
+                console.log('✅ Create scene');
+                
+                // Dynamic background based on screen size
+                const w = this.scale.width;
+                const h = this.scale.height;
+                
+                // TILESET TEST - Display desert tile
+                console.log('🏜️ Testing desert tileset...');
+                
+                // Scale down tiles by 2x (0.5 scale)
+                const originalTileSize = 1024;
+                const tileScale = 0.5; // Zoom out 2x
+                const tileSize = originalTileSize * tileScale; // 512px effective size
+                
+                const tilesX = Math.ceil(w / tileSize) + 1;
+                const tilesY = Math.ceil(h / tileSize) + 1;
+                
+                for (let row = 0; row < tilesY; row++) {
+                    for (let col = 0; col < tilesX; col++) {
+                        const tile = this.add.image(col * tileSize, row * tileSize, 'desert_tile');
+                        tile.setOrigin(0, 0); // Top-left origin for tiling
+                        tile.setScale(tileScale); // Scale down 2x
+                        tile.setDepth(-100); // Behind everything
+                    }
+                }
+                
+                console.log(`✅ Tiled desert across ${tilesX}x${tilesY} = ${tilesX * tilesY} tiles at ${tileScale}x scale`);
+                
+                // Create particle emitters
+                // Impact particles (when projectile hits enemy)
+                this.impactParticles = this.add.particles(0, 0, null, {
+                    speed: { min: 50, max: 200 },
+                    angle: { min: 0, max: 360 },
+                    scale: { start: 1, end: 0 },
+                    lifespan: 400,
+                    quantity: 15,
+                    blendMode: 'ADD',
+                    tint: [0xffff00, 0xffaa00, 0xff8800]
+                });
+                this.impactParticles.stop();
+                
+                // Enemy death particles (bigger explosion)
+                this.deathParticles = this.add.particles(0, 0, null, {
+                    speed: { min: 100, max: 300 },
+                    angle: { min: 0, max: 360 },
+                    scale: { start: 1.5, end: 0 },
+                    lifespan: 600,
+                    quantity: 30,
+                    blendMode: 'ADD',
+                    tint: [0xff4444, 0xff8844, 0xffff44],
+                    gravityY: 100
+                });
+                this.deathParticles.stop();
+
+                // PLAYER - Create player instance
+                this.playerX = w / 2;
+                this.playerY = h / 2;
+                this.playerSpeed = 3;
+                this.targetX = 512;
+                this.targetY = 384;
+                this.isMoving = false;
+
+                // Create player using Player class
+                this.player = new Player(this, this.playerX, this.playerY);
+                this.player.create();
+                this.playerSprite = this.player.sprite;
+                this.playerSprite.setDepth(100); // Make sure player is above tiles
+                
+                // LIGHTING SYSTEM - Sun and shadows
+                this.sunAngle = -45; // Angle in degrees (-45 = sun from top-left)
+                this.shadowLength = 60; // How long the shadow extends
+                this.shadowStretch = 1.5; // Shadow elongation
+                
+                // Create directional shadow using graphics
+                this.playerShadow = this.add.graphics();
+                this.playerShadow.setDepth(1); // Just above ground, below player
+                
+                // Optional: Ambient lighting overlay
+                this.ambientLight = this.add.rectangle(w/2, h/2, w * 2, h * 2, 0x000000, 0.15);
+                this.ambientLight.setDepth(500); // Above tiles, below player
+                this.ambientLight.setBlendMode(Phaser.BlendModes.MULTIPLY);
+                
+                // Visual sun indicator (in corner)
+                const sunIndicatorX = w - 80;
+                const sunIndicatorY = 50;
+                this.add.circle(sunIndicatorX, sunIndicatorY, 30, 0x222222, 0.5)
+                    .setScrollFactor(0).setDepth(1001);
+                this.sunIndicator = this.add.circle(sunIndicatorX, sunIndicatorY, 8, 0xffdd44)
+                    .setScrollFactor(0).setDepth(1002);
+                this.add.text(sunIndicatorX, sunIndicatorY + 45, 'SUN', {
+                    fontSize: '10px', color: '#ffdd44'
+                }).setOrigin(0.5).setScrollFactor(0).setDepth(1002);
+
+                // Input
+                this.keys = this.input.keyboard.addKeys('W,S,A,D');
+                
+                // Disable right-click context menu
+                this.input.mouse.disableContextMenu();
+                
+                // Mouse button handling - left-click for movement
+                this.input.on('pointerdown', (p) => {
+                    if (p.leftButtonDown()) {
+                        // Left click: Move to location
+                        this.targetX = p.x;
+                        this.targetY = p.y;
+                        this.isMoving = true;
+                    }
+                    // Note: Right-click is handled by Player class
+                });
+                
+                console.log('🎮 Game input handlers set up');
+                
+                // Initialize projectiles array (no physics groups needed)
+                this.projectilesList = [];
+                
+                // Initialize enemies (DISABLED for clean testing environment)
+                this.enemies = [];
+                this.enemyProjectiles = [];
+                
+                // ENEMIES DISABLED - uncomment to re-enable:
+                // this.spawnWave(5);
+                // this.time.addEvent({
+                //     delay: 10000,
+                //     callback: () => this.spawnWave(3),
+                //     loop: true
+                // });
+
+                // UI
+                this.add.text(10, 10, 'Left Click: Move | Right Click: Shoot | WASD: Up/Down/Left/Right', {
+                    color: '#0f0', fontSize: '14px', backgroundColor: '#000000aa', padding: { x: 5, y: 3 }
+                }).setScrollFactor(0).setDepth(1000);
+                
+                // Tileset info
+                this.add.text(10, 35, 'TILESET: desert_tile.png (1024x1024 @ 0.5x scale = 512px tiles)', {
+                    color: '#ffaa44', fontSize: '12px', backgroundColor: '#000000aa', padding: { x: 5, y: 3 }
+                }).setScrollFactor(0).setDepth(1000);
+                
+                // Lighting controls info
+                this.sunInfoText = this.add.text(10, 60, 'SUN: -45° (Top-Left) | Q/E: Rotate Sun', {
+                    color: '#ffff88', fontSize: '12px', backgroundColor: '#000000aa', padding: { x: 5, y: 3 }
+                }).setScrollFactor(0).setDepth(1000);
+                
+                // Add sun rotation controls
+                this.qKey = this.input.keyboard.addKey('Q');
+                this.eKey = this.input.keyboard.addKey('E');
+            }
+            
+            spawnWave(count) {
+                const w = this.scale.width;
+                const h = this.scale.height;
+                
+                for (let i = 0; i < count; i++) {
+                    // Random spawn at screen edges
+                    const side = Phaser.Math.Between(0, 3);
+                    let x, y;
+                    
+                    switch(side) {
+                        case 0: x = Phaser.Math.Between(0, w); y = -50; break; // Top
+                        case 1: x = w + 50; y = Phaser.Math.Between(0, h); break; // Right
+                        case 2: x = Phaser.Math.Between(0, w); y = h + 50; break; // Bottom
+                        case 3: x = -50; y = Phaser.Math.Between(0, h); break; // Left
+                    }
+                    
+                    // 50% chance of ranged vs melee
+                    const type = Math.random() < 0.5 ? 'ranged' : 'melee';
+                    const color = type === 'ranged' ? 0xff4444 : 0xff8844; // Red for ranged, orange for melee
+                    
+                    const enemy = {
+                        sprite: this.add.circle(x, y, 16, color),
+                        type: type,
+                        x: x,
+                        y: y,
+                        speed: type === 'ranged' ? 1.5 : 2.5, // Melee faster
+                        health: type === 'ranged' ? 2 : 3, // Melee tankier
+                        lastShot: 0,
+                        shootCooldown: 2000, // 2 seconds between shots
+                        attackRange: type === 'ranged' ? 300 : 40 // Ranged stays back, melee gets close
+                    };
+                    
+                    this.enemies.push(enemy);
+                }
+                
+                console.log(`🔴 Spawned ${count} enemies (${this.enemies.length} total)`);
+            }
+            
+            shootProjectile(targetX, targetY) {
+                // Calculate direction towards target
+                const dx = targetX - this.playerX;
+                const dy = targetY - this.playerY;
+                const angle = Math.atan2(dy, dx);
+                
+                // Create projectile with velocity data
+                const speed = 8; // pixels per frame
+                const projectile = {
+                    sprite: this.add.rectangle(this.playerX, this.playerY, 8, 8, 0xffff00),
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    lifetime: 0,
+                    maxLifetime: 120 // 2 seconds at 60fps
+                };
+                
+                // Add to projectiles array
+                if (!this.projectilesList) {
+                    this.projectilesList = [];
+                }
+                this.projectilesList.push(projectile);
+                
+                console.log('💥 Projectile fired!');
+            }
+            
+            drawDirectionalShadow() {
+                // Clear previous shadow
+                this.playerShadow.clear();
+                
+                // Calculate shadow direction (opposite of sun)
+                const sunRad = Phaser.Math.DegToRad(this.sunAngle);
+                
+                // Shadow extends AWAY from sun (opposite direction)
+                const shadowAngle = sunRad + Math.PI;
+                
+                // Create stretched shadow polygon
+                const baseWidth = 30; // Shadow width at character
+                const tipWidth = 5;   // Shadow width at far end
+                const length = this.shadowLength;
+                
+                // Shadow base at character's FEET (offset down by 60px)
+                const feetOffsetY = 40;
+                const shadowBaseX = this.playerX;
+                const shadowBaseY = this.playerY + feetOffsetY;
+                
+                // Shadow base points (at character's feet)
+                const perpAngle = shadowAngle + Math.PI / 2;
+                const base1X = shadowBaseX + Math.cos(perpAngle) * baseWidth / 2;
+                const base1Y = shadowBaseY + Math.sin(perpAngle) * baseWidth / 2;
+                const base2X = shadowBaseX - Math.cos(perpAngle) * baseWidth / 2;
+                const base2Y = shadowBaseY - Math.sin(perpAngle) * baseWidth / 2;
+                
+                // Shadow tip points (extended away from sun)
+                const tipCenterX = shadowBaseX + Math.cos(shadowAngle) * length;
+                const tipCenterY = shadowBaseY + Math.sin(shadowAngle) * length;
+                const tip1X = tipCenterX + Math.cos(perpAngle) * tipWidth / 2;
+                const tip1Y = tipCenterY + Math.sin(perpAngle) * tipWidth / 2;
+                const tip2X = tipCenterX - Math.cos(perpAngle) * tipWidth / 2;
+                const tip2Y = tipCenterY - Math.sin(perpAngle) * tipWidth / 2;
+                
+                // Draw shadow as polygon (trapezoid)
+                this.playerShadow.fillStyle(0x000000, 0.5);
+                this.playerShadow.beginPath();
+                this.playerShadow.moveTo(base1X, base1Y);
+                this.playerShadow.lineTo(base2X, base2Y);
+                this.playerShadow.lineTo(tip2X, tip2Y);
+                this.playerShadow.lineTo(tip1X, tip1Y);
+                this.playerShadow.closePath();
+                this.playerShadow.fill();
+                
+                // Add ground shadow (ellipse at feet)
+                this.playerShadow.fillStyle(0x000000, 0.3);
+                this.playerShadow.fillEllipse(shadowBaseX, shadowBaseY, 35, 15);
+            }
+
+            update() {
+                // Sun rotation controls
+                if (this.qKey.isDown) {
+                    this.sunAngle -= 2; // Rotate counter-clockwise
+                }
+                if (this.eKey.isDown) {
+                    this.sunAngle += 2; // Rotate clockwise
+                }
+                
+                // Wrap angle
+                if (this.sunAngle < -180) this.sunAngle += 360;
+                if (this.sunAngle > 180) this.sunAngle -= 360;
+                
+                // Update sun info and visual indicator
+                const sunDir = this.sunAngle < -135 ? 'Top-Left' :
+                              this.sunAngle < -45 ? 'Top-Right' :
+                              this.sunAngle < 45 ? 'Right' :
+                              this.sunAngle < 135 ? 'Bottom-Right' : 'Bottom-Left';
+                this.sunInfoText.setText(`SUN: ${Math.round(this.sunAngle)}° (${sunDir}) | Q/E: Rotate Sun`);
+                
+                // Update sun indicator position (shows sun direction visually)
+                const sunIndicatorX = this.scale.width - 80;
+                const sunIndicatorY = 50;
+                const sunRad = Phaser.Math.DegToRad(this.sunAngle);
+                const indicatorRadius = 20;
+                this.sunIndicator.setPosition(
+                    sunIndicatorX + Math.cos(sunRad) * indicatorRadius,
+                    sunIndicatorY + Math.sin(sunRad) * indicatorRadius
+                );
+                
+                // WASD movement - ABSOLUTE directions (up/down/left/right)
+                let vx = 0, vy = 0;
+                
+                if (this.keys.W.isDown) vy -= 1;  // Up
+                if (this.keys.S.isDown) vy += 1;  // Down
+                if (this.keys.A.isDown) vx -= 1;  // Left
+                if (this.keys.D.isDown) vx += 1;  // Right
+
+                // Click-to-move
+                if (vx === 0 && vy === 0 && this.isMoving) {
+                    const dx = this.targetX - this.playerX;
+                    const dy = this.targetY - this.playerY;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if (dist > 5) {
+                        vx = dx / dist;
+                        vy = dy / dist;
+                    } else {
+                        this.isMoving = false;
+                    }
+                }
+
+                // Apply movement
+                if (vx !== 0 || vy !== 0) {
+                    const mag = Math.sqrt(vx*vx + vy*vy);
+                    this.playerX += (vx / mag) * this.playerSpeed;
+                    this.playerY += (vy / mag) * this.playerSpeed;
+                    
+                    // Stop click movement if using WASD
+                    if (this.keys.W.isDown || this.keys.S.isDown || 
+                        this.keys.A.isDown || this.keys.D.isDown) {
+                        this.isMoving = false;
+                    }
+                }
+
+                // Bounds (dynamic based on screen size)
+                const w = this.scale.width;
+                const h = this.scale.height;
+                this.playerX = Phaser.Math.Clamp(this.playerX, 16, w - 16);
+                this.playerY = Phaser.Math.Clamp(this.playerY, 16, h - 16);
+
+                // Update player position
+                this.player.setPosition(this.playerX, this.playerY);
+                
+                // Draw directional shadow
+                this.drawDirectionalShadow();
+                
+                // Update character animation
+                const isMoving = vx !== 0 || vy !== 0 || this.isMoving;
+                this.player.updateAnimation(isMoving, vx);
+                
+                // Update player (includes projectiles)
+                this.player.update();
+                
+                // Handle player projectile collisions with enemies
+                this.player.checkProjectileCollisions(this.enemies, (enemy, proj) => {
+                    // Damage enemy
+                    enemy.health--;
+                    console.log(`💥 Hit enemy! Health: ${enemy.health}`);
+                    
+                    // Impact particles
+                    this.impactParticles.emitParticleAt(enemy.x, enemy.y, 15);
+                    
+                    // Remove enemy if dead
+                    if (enemy.health <= 0) {
+                        console.log('💀 Enemy defeated!');
+                        this.deathParticles.emitParticleAt(enemy.x, enemy.y, 30);
+                        enemy.sprite.destroy();
+                        const idx = this.enemies.indexOf(enemy);
+                        if (idx > -1) this.enemies.splice(idx, 1);
+                    }
+                });
+                
+                // Update OLD projectiles system (for compatibility)
+                if (this.projectilesList) {
+                    for (let i = this.projectilesList.length - 1; i >= 0; i--) {
+                        const proj = this.projectilesList[i];
+                        
+                        // Move projectile
+                        proj.sprite.x += proj.vx;
+                        proj.sprite.y += proj.vy;
+                        
+                        // Increase lifetime
+                        proj.lifetime++;
+                        
+                        // Check collision with enemies
+                        for (let j = this.enemies.length - 1; j >= 0; j--) {
+                            const enemy = this.enemies[j];
+                            const dist = Phaser.Math.Distance.Between(
+                                proj.sprite.x, proj.sprite.y,
+                                enemy.sprite.x, enemy.sprite.y
+                            );
+                            
+                            if (dist < 20) {
+                                // Hit enemy - IMPACT PARTICLES!
+                                this.impactParticles.emitParticleAt(proj.sprite.x, proj.sprite.y);
+                                
+                                enemy.health--;
+                                proj.sprite.destroy();
+                                this.projectilesList.splice(i, 1);
+                                
+                                // Flash enemy white
+                                enemy.sprite.setFillStyle(0xffffff);
+                                this.time.delayedCall(100, () => {
+                                    if (enemy.sprite.active) {
+                                        const color = enemy.type === 'ranged' ? 0xff4444 : 0xff8844;
+                                        enemy.sprite.setFillStyle(color);
+                                    }
+                                });
+                                
+                                // Kill enemy if health depleted
+                                if (enemy.health <= 0) {
+                                    // BIG DEATH EXPLOSION!
+                                    this.deathParticles.emitParticleAt(enemy.sprite.x, enemy.sprite.y);
+                                    this.screenShake(150, 0.01);
+                                    
+                                    enemy.sprite.destroy();
+                                    this.enemies.splice(j, 1);
+                                    console.log('💀 Enemy killed!');
+                                }
+                                break;
+                            }
+                        }
+                        
+                        // Remove if expired or off-screen
+                        if (proj.lifetime > proj.maxLifetime || 
+                            proj.sprite.x < -100 || proj.sprite.x > w + 100 ||
+                            proj.sprite.y < -100 || proj.sprite.y > h + 100) {
+                            proj.sprite.destroy();
+                            this.projectilesList.splice(i, 1);
+                        }
+                    }
+                }
+                
+                // Update enemies
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const enemy = this.enemies[i];
+                    
+                    // Calculate distance to player
+                    const dx = this.playerX - enemy.sprite.x;
+                    const dy = this.playerY - enemy.sprite.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (enemy.type === 'ranged') {
+                        // RANGED AI: Keep distance and shoot
+                        if (distance > enemy.attackRange) {
+                            // Move towards player
+                            enemy.sprite.x += (dx / distance) * enemy.speed;
+                            enemy.sprite.y += (dy / distance) * enemy.speed;
+                        } else if (distance < enemy.attackRange - 50) {
+                            // Back away if too close
+                            enemy.sprite.x -= (dx / distance) * enemy.speed;
+                            enemy.sprite.y -= (dy / distance) * enemy.speed;
+                        }
+                        
+                        // Shoot at player
+                        const now = Date.now();
+                        if (now - enemy.lastShot > enemy.shootCooldown && distance < 400) {
+                            enemy.lastShot = now;
+                            this.enemyShoot(enemy.sprite.x, enemy.sprite.y, this.playerX, this.playerY);
+                        }
+                    } else {
+                        // MELEE AI: Chase player aggressively
+                        if (distance > enemy.attackRange) {
+                            enemy.sprite.x += (dx / distance) * enemy.speed;
+                            enemy.sprite.y += (dy / distance) * enemy.speed;
+                        } else {
+                            // Attack! (damage player on contact)
+                            // We'll just push player away for now
+                            const knockbackDist = 30;
+                            const angle = Math.atan2(dy, dx);
+                            this.playerX += Math.cos(angle) * knockbackDist;
+                            this.playerY += Math.sin(angle) * knockbackDist;
+                            console.log('💥 Melee hit!');
+                        }
+                    }
+                }
+                
+                // Update enemy projectiles
+                for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+                    const proj = this.enemyProjectiles[i];
+                    
+                    proj.sprite.x += proj.vx;
+                    proj.sprite.y += proj.vy;
+                    proj.lifetime++;
+                    
+                    // Check collision with player
+                    const dist = Phaser.Math.Distance.Between(
+                        proj.sprite.x, proj.sprite.y,
+                        this.playerX, this.playerY
+                    );
+                    
+                    if (dist < 30) {
+                        // Hit player
+                        proj.sprite.destroy();
+                        this.enemyProjectiles.splice(i, 1);
+                        this.screenShake(10, 0.3);
+                        console.log('🩸 Player hit!');
+                        continue;
+                    }
+                    
+                    // Remove if expired or off-screen
+                    if (proj.lifetime > proj.maxLifetime || 
+                        proj.sprite.x < -100 || proj.sprite.x > w + 100 ||
+                        proj.sprite.y < -100 || proj.sprite.y > h + 100) {
+                        proj.sprite.destroy();
+                        this.enemyProjectiles.splice(i, 1);
+                    }
+                }
+                
+                // Update enemy count UI (disabled)
+                // this.enemyCountText.setText(`Enemies: ${this.enemies.length}`);
+            }
+            
+            enemyShoot(fromX, fromY, toX, toY) {
+                const dx = toX - fromX;
+                const dy = toY - fromY;
+                const angle = Math.atan2(dy, dx);
+                
+                const speed = 5;
+                const projectile = {
+                    sprite: this.add.circle(fromX, fromY, 4, 0xff0000),
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    lifetime: 0,
+                    maxLifetime: 120
+                };
+                
+                this.enemyProjectiles.push(projectile);
+            }
+            
+            screenShake(duration, intensity) {
+                this.cameras.main.shake(duration, intensity);
+            }
+        }
+
+        const config = {
+            type: Phaser.AUTO,
+            width: window.innerWidth,
+            height: window.innerHeight,
+            scene: [GameScene],
+            backgroundColor: '#000',
+            parent: 'body',
+            scale: {
+                mode: Phaser.Scale.RESIZE,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            }
+        };
+
+        const game = new Phaser.Game(config);
+        console.log('✅ Game created!');
+    </script>
+</body>
+</html>
+

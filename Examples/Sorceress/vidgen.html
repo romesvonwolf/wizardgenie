@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VidGen - Sorceress</title>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #0a1a1a 50%, #1a0a1a 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: rgba(17, 17, 17, 0.95);
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            padding: 12px 15px;
+            background: linear-gradient(90deg, #1a2a2a, #1a1a2a);
+            border-bottom: 2px solid #44ffff;
+            font-size: 14px;
+            color: #44ffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .section {
+            padding: 15px;
+            border-bottom: 1px solid #333;
+        }
+
+        .section-title {
+            color: #888;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        /* Image Upload */
+        .upload-zone {
+            border: 2px dashed #444;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #0a0a0a;
+            min-height: 80px;
+        }
+
+        .upload-zone:hover {
+            border-color: #44ffff;
+            background: rgba(68, 255, 255, 0.05);
+        }
+
+        .upload-zone.has-images {
+            padding: 10px;
+            border-style: solid;
+            border-color: #44ff44;
+            cursor: default;
+        }
+
+        .upload-zone.drag-over {
+            border-color: #44ffff;
+            background: rgba(68, 255, 255, 0.1);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .upload-text {
+            color: #888;
+            font-size: 11px;
+        }
+
+        .upload-text-small {
+            font-size: 9px;
+            color: #555;
+            margin-top: 5px;
+        }
+
+        /* Batch Image Grid */
+        .batch-images-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .batch-image-item {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 2px solid #333;
+            transition: all 0.2s;
+        }
+
+        .batch-image-item:hover {
+            border-color: #44ffff;
+        }
+
+        .batch-image-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .batch-image-remove {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 18px;
+            height: 18px;
+            background: rgba(255, 68, 68, 0.9);
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .batch-image-item:hover .batch-image-remove {
+            opacity: 1;
+        }
+
+        .batch-image-count {
+            font-size: 11px;
+            color: #44ff44;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .batch-image-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .upload-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .upload-btn {
+            flex: 1;
+            padding: 8px;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        .upload-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .upload-btn.add-more {
+            background: rgba(68, 255, 255, 0.1);
+            border-color: rgba(68, 255, 255, 0.3);
+            color: #44ffff;
+        }
+
+        .upload-btn.add-more:hover {
+            background: rgba(68, 255, 255, 0.2);
+        }
+
+        /* Model Selection */
+        .model-card {
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .model-card:hover {
+            border-color: #555;
+        }
+
+        .model-card.selected {
+            background: rgba(68, 255, 255, 0.08);
+            border-color: #44ffff;
+        }
+
+        .model-card-header {
+            padding: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .model-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: #44ffff;
+            cursor: pointer;
+        }
+
+        .model-info {
+            flex: 1;
+        }
+
+        .model-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .model-name {
+            font-size: 13px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .model-cost {
+            font-size: 10px;
+            color: #44ff44;
+            background: rgba(68, 255, 68, 0.1);
+            padding: 3px 8px;
+            border-radius: 10px;
+        }
+
+        .model-desc {
+            font-size: 10px;
+            color: #888;
+        }
+
+        .model-params-toggle {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 10px;
+            cursor: pointer;
+            padding: 4px 8px;
+            transition: all 0.2s;
+        }
+
+        .model-params-toggle:hover {
+            color: #44ffff;
+        }
+
+        .model-params-toggle.open {
+            transform: rotate(180deg);
+        }
+
+        .model-params {
+            display: none;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid #333;
+        }
+
+        .model-params.open {
+            display: block;
+        }
+
+        .model-param {
+            margin-bottom: 12px;
+        }
+
+        .model-param:last-child {
+            margin-bottom: 0;
+        }
+
+        .model-param-label {
+            display: flex;
+            justify-content: space-between;
+            color: #888;
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+
+        .model-param-value {
+            color: #44ffff;
+        }
+
+        .model-param-slider {
+            width: 100%;
+            accent-color: #44ffff;
+        }
+
+        .model-param-desc {
+            font-size: 9px;
+            color: #555;
+            margin-top: 4px;
+            font-style: italic;
+        }
+
+        .model-param-select {
+            width: 100%;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 8px;
+            border-radius: 5px;
+            font-size: 11px;
+        }
+
+        .model-param-checkbox {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            cursor: pointer;
+            font-size: 11px;
+            color: #aaa;
+        }
+
+        /* Batch Size Selector */
+        .batch-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .batch-btn {
+            flex: 1;
+            padding: 10px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            color: #888;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .batch-btn:hover {
+            border-color: #555;
+            color: #fff;
+        }
+
+        .batch-btn.selected {
+            background: rgba(68, 255, 255, 0.15);
+            border-color: #44ffff;
+            color: #44ffff;
+        }
+
+        /* Parameters */
+        .param-group {
+            margin-bottom: 15px;
+        }
+
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            color: #888;
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+
+        .param-value {
+            color: #44ffff;
+        }
+
+        .param-slider {
+            width: 100%;
+            accent-color: #44ffff;
+        }
+
+        .param-desc {
+            font-size: 10px;
+            color: #555;
+            margin-top: 4px;
+            font-style: italic;
+        }
+        
+        .param-checkbox {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            cursor: pointer;
+            font-size: 12px;
+            color: #888;
+        }
+        
+        .param-checkbox input {
+            accent-color: #44ffff;
+        }
+
+        .param-select {
+            width: 100%;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+
+        /* Prompt */
+        .prompt-input {
+            width: 100%;
+            min-height: 80px;
+            background: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+
+        .prompt-input:focus {
+            outline: none;
+            border-color: #44ffff;
+        }
+
+        .prompt-hint {
+            font-size: 9px;
+            color: #555;
+            margin-top: 5px;
+        }
+
+        /* Generate Button */
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #44ffff, #44aaff);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(68, 255, 255, 0.4);
+        }
+
+        .generate-btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .generate-btn.clicked {
+            transform: scale(0.95);
+            box-shadow: 0 2px 5px rgba(68, 255, 255, 0.3);
+        }
+        
+        .generate-btn:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Lightbox Modal */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .lightbox.active {
+            display: flex;
+        }
+
+        .lightbox-content {
+            max-width: 90vw;
+            max-height: 90vh;
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+
+        .lightbox-video-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .lightbox-video {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .lightbox-info {
+            width: 320px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            padding: 20px;
+            flex-shrink: 0;
+        }
+
+        .lightbox-model {
+            color: #44ffff;
+            font-size: 12px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .lightbox-prompt-label {
+            color: #888;
+            font-size: 10px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .lightbox-prompt {
+            background: #0a0a0a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            color: #fff;
+            font-size: 13px;
+            line-height: 1.5;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+
+        .lightbox-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .lightbox-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .lightbox-btn.primary {
+            background: linear-gradient(135deg, #44ffff, #44aaff);
+            color: #000;
+        }
+
+        .lightbox-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(68, 255, 255, 0.3);
+        }
+
+        .lightbox-btn.secondary {
+            background: #333;
+            color: #fff;
+        }
+
+        .lightbox-btn.secondary:hover {
+            background: #444;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 32px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .lightbox-close:hover {
+            color: #fff;
+        }
+
+        /* Cost Estimate */
+        .cost-estimate {
+            text-align: center;
+            padding: 12px;
+            background: rgba(68, 255, 255, 0.1);
+            border: 1px solid rgba(68, 255, 255, 0.3);
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .cost-label {
+            font-size: 10px;
+            color: #888;
+        }
+
+        .cost-value {
+            font-size: 20px;
+            color: #44ffff;
+            font-weight: bold;
+        }
+
+        .cost-breakdown {
+            font-size: 9px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        /* Main Area */
+        .main {
+            display: flex;
+            flex-direction: column;
+            background: #0a0a0a;
+            overflow: hidden;
+        }
+
+        .main-header {
+            padding: 15px 20px;
+            background: #111;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .main-title {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .main-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 8px 15px;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .action-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        /* Video Gallery */
+        .gallery {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            align-content: start;
+        }
+
+        .gallery-item {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+
+        .gallery-item:hover {
+            border-color: #44ffff;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .gallery-video-wrapper {
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .gallery-video {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            display: block;
+        }
+
+        .model-badge {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.85);
+            color: #44ffff;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            border: 1px solid rgba(68, 255, 255, 0.3);
+        }
+
+        .quick-delete {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 28px;
+            height: 28px;
+            background: rgba(255, 68, 68, 0.9);
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .gallery-video-wrapper:hover .quick-delete {
+            opacity: 1;
+        }
+
+        .gallery-info {
+            padding: 12px;
+            padding-bottom: 16px;
+        }
+
+        .gallery-model {
+            font-size: 10px;
+            color: #44ffff;
+            margin-bottom: 4px;
+        }
+
+        .gallery-prompt {
+            font-size: 10px;
+            color: #888;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .gallery-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .gallery-btn {
+            flex: 1;
+            padding: 10px 6px;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #aaa;
+            font-size: 16px;
+            cursor: pointer;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gallery-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .gallery-btn.delete-btn {
+            background: rgba(255, 68, 68, 0.15);
+            border-color: rgba(255, 68, 68, 0.3);
+            color: #ff6666;
+        }
+
+        .gallery-btn.delete-btn:hover {
+            background: rgba(255, 68, 68, 0.3);
+            color: #ff4444;
+        }
+
+        /* Empty State */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #444;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .empty-title {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .empty-subtitle {
+            font-size: 12px;
+            color: #444;
+            max-width: 400px;
+        }
+
+        /* Progress */
+        .progress-container {
+            padding: 15px;
+            background: rgba(68, 136, 255, 0.1);
+            border: 1px solid rgba(68, 136, 255, 0.3);
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .progress-label {
+            font-size: 11px;
+            color: #4488ff;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #222;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #44ffff, #4488ff);
+            transition: width 0.3s;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+        
+        /* Video Promo for Non-Logged In Users - In Gallery */
+        .video-promo-state {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            text-align: center;
+            height: 100%;
+            grid-column: 1 / -1;
+        }
+        
+        .video-promo-state.visible {
+            display: flex;
+        }
+        
+        .video-promo-title {
+            font-size: 22px;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #44ffff, #ff44ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .video-promo-subtitle {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 20px;
+        }
+        
+        .video-promo-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            aspect-ratio: 16 / 9;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #444;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+        
+        .video-promo-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .video-promo-cta {
+            margin-top: 25px;
+        }
+        
+        .video-promo-btn {
+            display: inline-block;
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #6c5ce7, #a855f7);
+            color: #fff;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .video-promo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(168, 85, 247, 0.4);
+        }
+        
+        .video-promo-note {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .video-promo-note a {
+            color: #44ffff;
+            text-decoration: none;
+        }
+        
+        .video-promo-note a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h3>🎬 VIDEO GENERATOR</h3>
+            
+            <!-- Motion Prompt (Top) -->
+            <div class="section">
+                <div class="section-title">Motion Prompt</div>
+                <textarea class="prompt-input" id="prompt-input" placeholder="Describe the motion you want... e.g., 'camera slowly zooms in while leaves flutter in the wind'"></textarea>
+                <div class="prompt-hint">Describe camera movement, subject motion, or atmosphere changes</div>
+            </div>
+
+            <!-- Source Images (Batch Upload) -->
+            <div class="section">
+                <div class="section-title">Source Images (Required)</div>
+                <div class="upload-zone" id="upload-zone" onclick="handleUploadZoneClick(event)">
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Click to upload or drag & drop<br>PNG, JPG up to 10MB each</div>
+                    <div class="upload-text-small">📦 Upload multiple images for batch generation</div>
+                </div>
+                <input type="file" id="image-input" accept="image/*" multiple style="display: none;" onchange="handleImageUpload(event)">
+            </div>
+
+            <!-- Batch Size -->
+            <div class="section">
+                <div class="section-title">Videos Per Model</div>
+                <div class="batch-selector" id="batch-selector"></div>
+            </div>
+
+            <!-- Generate Button & Cost -->
+            <div class="section">
+                <button class="generate-btn" id="generate-btn" onclick="generateVideos()" disabled>
+                    🎬 Generate Video
+                </button>
+                <div class="cost-estimate">
+                    <div class="cost-label">Estimated Cost</div>
+                    <div class="cost-value" id="cost-estimate">$0.00</div>
+                    <div class="cost-breakdown" id="cost-breakdown">Select a model</div>
+                </div>
+            </div>
+
+            <!-- Model Selection (with inline params) -->
+            <div class="section">
+                <div class="section-title">Video Models (select multiple)</div>
+                <div id="model-list"></div>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="main">
+            <div class="main-header">
+                <span class="main-title" id="gallery-title">Generated Videos (0)</span>
+                <div class="main-actions">
+                    <button class="action-btn" onclick="downloadAll()">📥 Download All</button>
+                    <button class="action-btn" onclick="clearGallery()">🗑️ Clear</button>
+                    <button class="action-btn" onclick="resetAllPreferences()" style="color: #ff6666;">⚙️ Reset</button>
+                </div>
+            </div>
+            <div class="gallery" id="gallery">
+                <!-- Video Promo for Non-Logged In Users -->
+                <div class="video-promo-state" id="video-promo">
+                    <h2 class="video-promo-title">🎬 AI Video Generation</h2>
+                    <p class="video-promo-subtitle">Learn more about the Sorceress Game Creation Suite</p>
+                    
+                    <div class="video-promo-wrapper">
+                        <iframe 
+                            src="https://www.youtube.com/embed/0nP9r_foxe4?start=440" 
+                            title="Sorceress - AI Video Generation"
+                            frameborder="0" 
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                            allowfullscreen>
+                        </iframe>
+                    </div>
+                    
+                    <div class="video-promo-cta">
+                        <a href="/login.html?redirect=/vidgen.html" class="video-promo-btn">Sign In to Use VidGen →</a>
+                    </div>
+                    
+                    <p class="video-promo-note">
+                        New to Sorceress? <a href="/billing.html">Get lifetime access — $49</a> to unlock all AI-powered tools.
+                    </p>
+                </div>
+                
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">🎬</div>
+                    <div class="empty-title">No videos generated yet</div>
+                    <div class="empty-subtitle">
+                        Upload a source image, select a video model, and click Generate to create AI videos from your image.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div class="lightbox" id="lightbox" onclick="closeLightboxOnBackdrop(event)">
+        <button class="lightbox-close" onclick="closeLightbox()">×</button>
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <div class="lightbox-video-container">
+                <video id="lightbox-video" class="lightbox-video" controls autoplay loop></video>
+            </div>
+            <div class="lightbox-info">
+                <div class="lightbox-model" id="lightbox-model"></div>
+                <div class="lightbox-prompt-label">Motion Prompt</div>
+                <div class="lightbox-prompt" id="lightbox-prompt"></div>
+                <div class="lightbox-actions">
+                    <button class="lightbox-btn secondary" onclick="usePromptFromLightbox()">📝 Reuse Prompt</button>
+                    <button class="lightbox-btn secondary" onclick="copyPromptFromLightbox()">📋 Copy Prompt</button>
+                    <button class="lightbox-btn primary" onclick="downloadVideoFromLightbox()">📥 Download</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===============================
+        // VIDEO MODEL DEFINITIONS
+        // ===============================
+        const VIDEO_MODELS = {
+            'wan-2.2-fast': {
+                id: 'wan-video/wan-2.2-i2v-fast',
+                name: 'Wan 2.2 I2V Fast',
+                costPerSecond: { '480p': 0.01, '720p': 0.02 },
+                quality: 'Best Budget',
+                description: 'Fast, affordable video generation with good quality',
+                params: {
+                    frames: { label: 'Frames', type: 'int', default: 81, min: 81, max: 121, step: 8, description: '81@16fps≈5s, 121@16fps≈7.5s' },
+                    resolution: { label: 'Resolution', type: 'enum', default: '720p', options: ['480p', '720p'], description: '480p=$0.01/s, 720p=$0.02/s' },
+                    shift: { label: 'Motion Amount', type: 'float', default: 5.0, min: 1.0, max: 10.0, step: 0.5, description: 'Camera movement intensity' },
+                    fps: { label: 'FPS', type: 'int', default: 16, min: 8, max: 24, step: 1, description: 'Frames per second' },
+                    fast: { label: 'Turbo Mode', type: 'bool', default: true, description: 'Faster with minimal quality loss' }
+                },
+                buildPayload: (imageBase64, prompt, params) => ({
+                    image: imageBase64,
+                    prompt: prompt || '',
+                    num_frames: params.frames ?? 81,
+                    aspect_ratio: '16:9',
+                    sample_shift: params.shift ?? 5.0,
+                    sample_guide_scale: 5.0,
+                    frames_per_second: params.fps ?? 16,
+                    resolution: params.resolution ?? '720p',
+                    safety_checker: false,
+                    go_fast: params.fast ?? true
+                }),
+                getDuration: (params) => (params.frames || 81) / (params.fps || 16),
+                getCost: (params) => {
+                    const duration = (params.frames || 81) / (params.fps || 16);
+                    const rate = params.resolution === '480p' ? 0.01 : 0.02;
+                    return duration * rate;
+                }
+            },
+            'kling-v2.5': {
+                id: 'kwaivgi/kling-v2.5-turbo-pro',
+                name: 'Kling v2.5 Turbo Pro',
+                costPerSecond: 0.07,
+                quality: 'Excellent',
+                description: 'High quality, realistic motion and physics',
+                params: {
+                    duration: { label: 'Duration', type: 'enum', default: '5', options: ['5', '10'], description: 'Video length in seconds' },
+                    cfg_scale: { label: 'Prompt Strength', type: 'float', default: 0.5, min: 0.0, max: 1.0, step: 0.1, description: 'Motion prompt adherence' }
+                },
+                buildPayload: (imageBase64, prompt, params) => ({
+                    start_image: imageBase64,
+                    prompt: prompt || '',
+                    duration: parseInt(params.duration) || 5,
+                    cfg_scale: params.cfg_scale ?? 0.5,
+                    aspect_ratio: '16:9'
+                }),
+                getDuration: (params) => parseInt(params.duration) || 5,
+                getCost: (params) => (parseInt(params.duration) || 5) * 0.07
+            },
+            'kling-v1.6': {
+                id: 'kwaivgi/kling-v1.6-standard',
+                name: 'Kling v1.6 Standard',
+                costPerSecond: 0.05,
+                quality: 'Good',
+                description: 'Good balance of quality and cost',
+                params: {
+                    duration: { label: 'Duration', type: 'enum', default: '5', options: ['5', '10'], description: 'Video length in seconds' },
+                    cfg_scale: { label: 'Prompt Strength', type: 'float', default: 0.5, min: 0.0, max: 1.0, step: 0.1, description: 'Motion prompt adherence' }
+                },
+                buildPayload: (imageBase64, prompt, params) => ({
+                    start_image: imageBase64,
+                    prompt: prompt || '',
+                    duration: parseInt(params.duration) || 5,
+                    cfg_scale: params.cfg_scale ?? 0.5,
+                    aspect_ratio: '16:9'
+                }),
+                getDuration: (params) => parseInt(params.duration) || 5,
+                getCost: (params) => (parseInt(params.duration) || 5) * 0.05
+            }
+        };
+
+        // ===============================
+        // STATE
+        // ===============================
+        let selectedModels = new Set(['wan-2.2-fast']);
+        let batchSize = 1;
+        // Batch image support
+        let sourceImages = []; // Array of { file, base64, id }
+        let generatedVideos = [];
+        let activeGenerations = 0;
+        let modelParams = {}; // { modelKey: { paramKey: value } }
+        
+        // Lazy loading state
+        let allSavedVideos = [];
+        let loadedVideoCount = 0;
+        const VIDEOS_PER_BATCH = 12;
+        let isLoadingMore = false;
+
+        // ===============================
+        // PREFERENCES
+        // ===============================
+        const PREFS_KEY = 'sorceress_vidgen_prefs';
+        const PREFS_FILE = 'vidgen.json';
+        
+        function getLocalServerUrl() {
+            return localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+        }
+        
+        async function saveVideoToLocal(videoData) {
+            try {
+                const timestamp = new Date().toISOString();
+                const response = await fetch(getLocalServerUrl() + '/api/save-file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        folder: 'videos',
+                        url: videoData.videoUrl,
+                        meta: {
+                            prompt: videoData.prompt,
+                            model: videoData.modelName,
+                            modelKey: videoData.modelKey,
+                            duration: videoData.duration,
+                            cost: videoData.cost,
+                            timestamp
+                        }
+                    })
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('✅ Video saved to local server:', result.path);
+                    // Store filename for later deletion
+                    const filename = result.path.split('/').pop();
+                    videoData.filename = filename;
+                    return result.path;
+                }
+            } catch (e) {
+                console.log('📁 Local server not running - video not saved locally');
+            }
+            return null;
+        }
+        
+        async function loadLocalVideos() {
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/list/videos');
+                if (response.ok) {
+                    const videos = await response.json();
+                    console.log(`📁 Loaded ${videos.length} saved videos from local server`);
+                    return videos;
+                }
+            } catch (e) {
+                // Server not running
+            }
+            return [];
+        }
+        
+        async function loadSavedVideos() {
+            allSavedVideos = await loadLocalVideos();
+            loadedVideoCount = 0;
+            
+            if (allSavedVideos.length > 0) {
+                document.getElementById('empty-state').style.display = 'none';
+                // Load first batch
+                await loadMoreVideos();
+                // Setup scroll listener for lazy loading
+                setupLazyLoadScroll();
+            }
+        }
+        
+        async function loadMoreVideos() {
+            if (isLoadingMore || loadedVideoCount >= allSavedVideos.length) return;
+            
+            isLoadingMore = true;
+            const gallery = document.getElementById('gallery');
+            const endIndex = Math.min(loadedVideoCount + VIDEOS_PER_BATCH, allSavedVideos.length);
+            
+            console.log(`🎬 Loading videos ${loadedVideoCount + 1} to ${endIndex} of ${allSavedVideos.length}`);
+            
+            for (let i = loadedVideoCount; i < endIndex; i++) {
+                const vid = allSavedVideos[i];
+                const filename = vid.path.split('/').pop();
+                
+                // Fetch video as blob to bypass mixed content blocking
+                let videoUrl = getLocalServerUrl() + vid.path;
+                try {
+                    const blobUrl = await fetchVideoAsBlob(videoUrl);
+                    if (blobUrl) videoUrl = blobUrl;
+                } catch (e) {
+                    console.log('Could not fetch video as blob, using direct URL');
+                }
+                
+                const videoData = {
+                    id: filename || Date.now() + Math.random(),
+                    modelKey: vid.modelKey || vid.model || 'unknown',
+                    modelName: vid.model || 'Unknown',
+                    prompt: vid.prompt || '',
+                    videoUrl: videoUrl,
+                    duration: vid.duration || 5,
+                    cost: vid.cost || 0,
+                    timestamp: vid.timestamp || '',
+                    filename: filename,
+                    isLocal: true
+                };
+                
+                generatedVideos.push(videoData);
+                const item = createGalleryItemHTML(videoData);
+                gallery.appendChild(item);
+            }
+            
+            loadedVideoCount = endIndex;
+            updateGalleryTitle();
+            isLoadingMore = false;
+        }
+        
+        function setupLazyLoadScroll() {
+            const gallery = document.getElementById('gallery');
+            gallery.addEventListener('scroll', () => {
+                // Check if scrolled near bottom (within 200px)
+                const scrollBottom = gallery.scrollHeight - gallery.scrollTop - gallery.clientHeight;
+                if (scrollBottom < 200 && !isLoadingMore && loadedVideoCount < allSavedVideos.length) {
+                    loadMoreVideos();
+                }
+            });
+        }
+
+        async function fetchVideoAsBlob(url) {
+            try {
+                const response = await fetch(url);
+                const buffer = await response.arrayBuffer();
+                const blob = new Blob([buffer], { type: 'video/mp4' });
+                return URL.createObjectURL(blob);
+            } catch (e) {
+                console.log('Blob fetch failed:', e);
+                return null;
+            }
+        }
+        
+        function savePreferences() {
+            const prefs = { 
+                selectedModels: Array.from(selectedModels),
+                batchSize,
+                modelParams 
+            };
+            localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+            
+            // Try local server
+            fetch(getLocalServerUrl() + '/api/save-prefs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ file: PREFS_FILE, data: prefs })
+            }).catch(() => {});
+        }
+        
+        async function loadPreferences() {
+            // Try local server first
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/prefs/' + PREFS_FILE);
+                if (response.ok) {
+                    const prefs = await response.json();
+                    applyPreferences(prefs);
+                    console.log('✅ Loaded VidGen preferences from local server');
+                    return;
+                }
+            } catch (e) {}
+            
+            // Fall back to localStorage
+            try {
+                const stored = localStorage.getItem(PREFS_KEY);
+                if (stored) {
+                    const prefs = JSON.parse(stored);
+                    applyPreferences(prefs);
+                }
+            } catch (e) {}
+        }
+
+        function applyPreferences(prefs) {
+            // Handle migration from old single-model format
+            if (prefs.selectedModel && !prefs.selectedModels) {
+                selectedModels = new Set([prefs.selectedModel]);
+            } else if (prefs.selectedModels && Array.isArray(prefs.selectedModels)) {
+                selectedModels = new Set(prefs.selectedModels.filter(key => VIDEO_MODELS[key]));
+            }
+            
+            if (prefs.batchSize) batchSize = prefs.batchSize;
+            if (prefs.modelParams) modelParams = prefs.modelParams;
+        }
+
+        function syncUIWithState() {
+            // Sync model checkboxes and cards
+            document.querySelectorAll('.model-card').forEach(card => {
+                const key = card.dataset.model;
+                const checkbox = document.getElementById(`model-${key}`);
+                const isSelected = selectedModels.has(key);
+                if (checkbox) checkbox.checked = isSelected;
+                card.classList.toggle('selected', isSelected);
+            });
+            
+            // Sync batch size
+            document.querySelectorAll('.batch-btn').forEach(btn => {
+                btn.classList.toggle('selected', parseInt(btn.dataset.count) === batchSize);
+            });
+            
+            // Sync model parameters (sliders, checkboxes, etc.)
+            for (const [modelKey, params] of Object.entries(modelParams)) {
+                for (const [paramKey, value] of Object.entries(params)) {
+                    // Update slider/input
+                    const input = document.getElementById(`param-${modelKey}-${paramKey}`);
+                    if (input) {
+                        if (input.type === 'checkbox') {
+                            input.checked = value === true || value === 'true';
+                        } else {
+                            input.value = value;
+                        }
+                    }
+                    // Update display value
+                    const valueDisplay = document.getElementById(`pval-${modelKey}-${paramKey}`);
+                    if (valueDisplay) {
+                        valueDisplay.textContent = value;
+                    }
+                }
+            }
+        }
+
+        // ===============================
+        // INITIALIZATION
+        // ===============================
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check if user is logged in - show video promo if not
+            const loggedIn = await isAuthenticated();
+            const videoPromo = document.getElementById('video-promo');
+            const emptyState = document.getElementById('empty-state');
+            
+            if (!loggedIn && videoPromo) {
+                videoPromo.classList.add('visible');
+                if (emptyState) emptyState.style.display = 'none';
+                console.log('🎬 Showing video promo for non-logged in user');
+            }
+            
+            await loadPreferences();
+            renderModelList();
+            renderBatchSelector();
+            syncUIWithState();
+            updateCostEstimate();
+            setupDragDrop();
+            // Load saved videos from local server
+            loadSavedVideos();
+        });
+
+        function renderModelList() {
+            const list = document.getElementById('model-list');
+            list.innerHTML = '';
+            
+            for (const [key, model] of Object.entries(VIDEO_MODELS)) {
+                const isSelected = selectedModels.has(key);
+                const card = document.createElement('div');
+                card.className = 'model-card' + (isSelected ? ' selected' : '');
+                card.dataset.model = key;
+                
+                const costDisplay = typeof model.costPerSecond === 'object' 
+                    ? `$${model.costPerSecond['480p']}-${model.costPerSecond['720p']}/s`
+                    : `$${model.costPerSecond.toFixed(2)}/s`;
+                
+                // Build params HTML
+                let paramsHTML = '<div class="model-params" id="params-' + key + '">';
+                for (const [paramKey, param] of Object.entries(model.params)) {
+                    const value = modelParams[key]?.[paramKey] ?? param.default;
+                    const descHtml = param.description ? `<div class="model-param-desc">${param.description}</div>` : '';
+                    
+                    if (param.type === 'int' || param.type === 'float') {
+                        paramsHTML += `
+                            <div class="model-param">
+                                <div class="model-param-label">
+                                    <span>${param.label}</span>
+                                    <span class="model-param-value" id="pval-${key}-${paramKey}">${value}</span>
+                                </div>
+                                <input type="range" class="model-param-slider"
+                                    id="param-${key}-${paramKey}"
+                                    min="${param.min}" max="${param.max}" step="${param.step || 1}"
+                                    value="${value}"
+                                    oninput="updateModelParam('${key}', '${paramKey}', this.value)">
+                                ${descHtml}
+                            </div>
+                        `;
+                    } else if (param.type === 'enum') {
+                        const options = param.options.map(opt => 
+                            `<option value="${opt}" ${opt === value ? 'selected' : ''}>${opt}</option>`
+                        ).join('');
+                        paramsHTML += `
+                            <div class="model-param">
+                                <div class="model-param-label"><span>${param.label}</span></div>
+                                <select class="model-param-select" id="param-${key}-${paramKey}"
+                                    onchange="updateModelParam('${key}', '${paramKey}', this.value)">
+                                    ${options}
+                                </select>
+                                ${descHtml}
+                            </div>
+                        `;
+                    } else if (param.type === 'bool') {
+                        paramsHTML += `
+                            <div class="model-param">
+                                <label class="model-param-checkbox">
+                                    <input type="checkbox" id="param-${key}-${paramKey}"
+                                        ${value ? 'checked' : ''}
+                                        onchange="updateModelParam('${key}', '${paramKey}', this.checked)">
+                                    ${param.label}
+                                </label>
+                                ${descHtml}
+                            </div>
+                        `;
+                    }
+                }
+                paramsHTML += '</div>';
+                
+                card.innerHTML = `
+                    <div class="model-card-header">
+                        <input type="checkbox" class="model-checkbox" id="model-${key}"
+                            ${isSelected ? 'checked' : ''}
+                            onclick="event.stopPropagation(); toggleModel('${key}', this.checked)">
+                        <div class="model-info" onclick="toggleModel('${key}')">
+                            <div class="model-header">
+                                <span class="model-name">${model.name}</span>
+                                <span class="model-cost">${costDisplay}</span>
+                            </div>
+                            <div class="model-desc">${model.quality} • ${model.description}</div>
+                        </div>
+                        <button class="model-params-toggle" onclick="event.stopPropagation(); toggleModelParams('${key}')" title="Settings">▼</button>
+                    </div>
+                    ${paramsHTML}
+                `;
+                
+                list.appendChild(card);
+            }
+        }
+
+        function toggleModel(key, forceState) {
+            const checkbox = document.getElementById(`model-${key}`);
+            const card = document.querySelector(`[data-model="${key}"]`);
+            
+            if (forceState !== undefined) {
+                if (forceState) {
+                    selectedModels.add(key);
+                } else {
+                    selectedModels.delete(key);
+                }
+            } else {
+                // Toggle
+                if (selectedModels.has(key)) {
+                    selectedModels.delete(key);
+                } else {
+                    selectedModels.add(key);
+                }
+            }
+            
+            const isSelected = selectedModels.has(key);
+            if (checkbox) checkbox.checked = isSelected;
+            if (card) card.classList.toggle('selected', isSelected);
+            
+            updateCostEstimate();
+            updateGenerateButton();
+            savePreferences();
+        }
+
+        function toggleModelParams(key) {
+            const paramsDiv = document.getElementById(`params-${key}`);
+            const card = document.querySelector(`[data-model="${key}"]`);
+            const toggle = card?.querySelector('.model-params-toggle');
+            
+            if (paramsDiv) {
+                paramsDiv.classList.toggle('open');
+                if (toggle) toggle.classList.toggle('open', paramsDiv.classList.contains('open'));
+            }
+        }
+
+        function updateModelParam(modelKey, paramKey, value) {
+            if (!modelParams[modelKey]) modelParams[modelKey] = {};
+            
+            const model = VIDEO_MODELS[modelKey];
+            const paramDef = model?.params?.[paramKey];
+            
+            if (paramDef) {
+                if (paramDef.type === 'bool') {
+                    modelParams[modelKey][paramKey] = value === true || value === 'true';
+                } else if (paramDef.type === 'int') {
+                    modelParams[modelKey][paramKey] = parseInt(value, 10);
+                } else if (paramDef.type === 'float') {
+                    modelParams[modelKey][paramKey] = parseFloat(value);
+                } else {
+                    modelParams[modelKey][paramKey] = value;
+                }
+            } else {
+                modelParams[modelKey][paramKey] = value;
+            }
+            
+            const valueDisplay = document.getElementById(`pval-${modelKey}-${paramKey}`);
+            if (valueDisplay) valueDisplay.textContent = value;
+            
+            updateCostEstimate();
+            savePreferences();
+        }
+
+        function renderBatchSelector() {
+            const container = document.getElementById('batch-selector');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'batch-btn' + (batchSize === i ? ' selected' : '');
+                btn.textContent = i;
+                btn.dataset.count = i;
+                btn.onclick = () => setBatchSize(i);
+                container.appendChild(btn);
+            }
+        }
+
+        function setBatchSize(size) {
+            batchSize = size;
+            document.querySelectorAll('.batch-btn').forEach(btn => {
+                btn.classList.toggle('selected', parseInt(btn.dataset.count) === size);
+            });
+            updateCostEstimate();
+            savePreferences();
+        }
+
+        // Legacy function - no longer used
+        function renderParams() {
+            // Params are now inline with model cards
+            const model = VIDEO_MODELS[selectedModel];
+            container.innerHTML = '';
+            
+            for (const [key, param] of Object.entries(model.params)) {
+                const group = document.createElement('div');
+                group.className = 'param-group';
+                
+                const value = modelParams[key] ?? param.default;
+                const descHtml = param.description ? `<div class="param-desc">${param.description}</div>` : '';
+                
+                if (param.type === 'int' || param.type === 'float') {
+                    group.innerHTML = `
+                        <div class="param-label">
+                            <span>${param.label}</span>
+                            <span class="param-value" id="param-value-${key}">${value}</span>
+                        </div>
+                        <input type="range" class="param-slider" 
+                            id="param-${key}"
+                            min="${param.min}" 
+                            max="${param.max}" 
+                            step="${param.step || 1}"
+                            value="${value}"
+                            oninput="updateParam('${key}', this.value)">
+                        ${descHtml}
+                    `;
+                } else if (param.type === 'enum') {
+                    group.innerHTML = `
+                        <div class="param-label">
+                            <span>${param.label}</span>
+                        </div>
+                        <select class="param-select" id="param-${key}" onchange="updateParam('${key}', this.value)">
+                            ${param.options.map(opt => `<option value="${opt}" ${value === opt ? 'selected' : ''}>${opt}${key === 'duration' ? ' seconds' : ''}</option>`).join('')}
+                        </select>
+                        ${descHtml}
+                    `;
+                } else if (param.type === 'bool') {
+                    group.innerHTML = `
+                        <label class="param-checkbox">
+                            <input type="checkbox" ${value ? 'checked' : ''} onchange="updateParam('${key}', this.checked)">
+                            <span>${param.label}</span>
+                        </label>
+                        ${descHtml}
+                    `;
+                }
+                
+                container.appendChild(group);
+            }
+        }
+
+        function updateParam(key, value) {
+            const model = VIDEO_MODELS[selectedModel];
+            const paramDef = model?.params?.[key];
+            
+            if (paramDef) {
+                if (paramDef.type === 'bool') {
+                    modelParams[key] = value === true || value === 'true';
+                } else if (paramDef.type === 'int') {
+                    modelParams[key] = parseInt(value, 10);
+                } else if (paramDef.type === 'float') {
+                    modelParams[key] = parseFloat(value);
+                } else {
+                    modelParams[key] = value;
+                }
+            } else {
+                modelParams[key] = parseFloat(value) || value;
+            }
+            
+            const valueDisplay = document.getElementById(`param-value-${key}`);
+            if (valueDisplay) valueDisplay.textContent = value;
+            updateCostEstimate();
+            savePreferences();
+        }
+
+        function updateCostEstimate() {
+            if (selectedModels.size === 0) {
+                document.getElementById('cost-estimate').textContent = '$0.00';
+                document.getElementById('cost-breakdown').textContent = 'Select a model';
+                updateGenerateButton();
+                return;
+            }
+            
+            const imageCount = Math.max(1, sourceImages.length); // At least 1 for cost preview
+            let totalCost = 0;
+            let breakdown = [];
+            
+            for (const modelKey of selectedModels) {
+                const model = VIDEO_MODELS[modelKey];
+                if (!model) continue;
+                
+                // Get params for this model
+                const params = {};
+                for (const key in model.params) {
+                    params[key] = modelParams[modelKey]?.[key] ?? model.params[key].default;
+                }
+                
+                // Cost per image × batch size × number of images
+                const costPerImage = model.getCost(params) * batchSize;
+                const totalModelCost = costPerImage * imageCount;
+                const duration = model.getDuration(params);
+                
+                totalCost += totalModelCost;
+                
+                // Show breakdown including image count if > 1
+                if (imageCount > 1) {
+                    breakdown.push(`${model.name}: ${imageCount}×${batchSize}×${duration.toFixed(0)}s`);
+                } else {
+                    breakdown.push(`${model.name}: ${batchSize}x${duration.toFixed(0)}s`);
+                }
+            }
+            
+            document.getElementById('cost-estimate').textContent = `$${totalCost.toFixed(2)}`;
+            
+            // Show total video count if multiple images
+            const totalVideos = imageCount * batchSize * selectedModels.size;
+            if (imageCount > 1) {
+                document.getElementById('cost-breakdown').textContent = 
+                    `${totalVideos} videos total • ` + breakdown.join(' • ');
+            } else {
+                document.getElementById('cost-breakdown').textContent = breakdown.join(' • ') || 'Select a model';
+            }
+            
+            updateGenerateButton();
+        }
+
+        function updateGenerateButton() {
+            const btn = document.getElementById('generate-btn');
+            // Disable if no source images or no models selected
+            btn.disabled = sourceImages.length === 0 || selectedModels.size === 0;
+            
+            // Show count in button if multiple images/videos
+            const totalVideos = sourceImages.length * batchSize * selectedModels.size;
+            if (totalVideos > 1) {
+                btn.textContent = `🎬 Generate ${totalVideos} Videos`;
+            } else {
+                btn.textContent = '🎬 Generate Video';
+            }
+        }
+
+        // ===============================
+        // IMAGE UPLOAD (BATCH)
+        // ===============================
+        function setupDragDrop() {
+            const zone = document.getElementById('upload-zone');
+            
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+            
+            zone.addEventListener('dragleave', (e) => {
+                // Only remove if leaving the zone entirely
+                if (!zone.contains(e.relatedTarget)) {
+                    zone.classList.remove('drag-over');
+                }
+            });
+            
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                
+                const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+                if (files.length > 0) {
+                    processImages(files);
+                }
+            });
+        }
+
+        function handleUploadZoneClick(event) {
+            // Don't trigger file input if clicking on buttons or images
+            if (event.target.closest('.batch-image-remove') || 
+                event.target.closest('.upload-btn')) {
+                return;
+            }
+            document.getElementById('image-input').click();
+        }
+
+        function handleImageUpload(event) {
+            const files = Array.from(event.target.files);
+            if (files.length > 0) {
+                processImages(files);
+            }
+            // Reset input so same files can be selected again
+            event.target.value = '';
+        }
+
+        async function processImages(files) {
+            for (const file of files) {
+                // Check for duplicates by filename
+                if (sourceImages.some(img => img.file.name === file.name && img.file.size === file.size)) {
+                    console.log(`⏭️ Skipping duplicate: ${file.name}`);
+                    continue;
+                }
+                
+                const base64 = await readFileAsDataURL(file);
+                sourceImages.push({
+                    id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                    file: file,
+                    base64: base64
+                });
+            }
+            
+            renderUploadZone();
+            updateCostEstimate();
+            updateGenerateButton();
+            console.log(`📷 ${sourceImages.length} images ready for batch generation`);
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderUploadZone() {
+            const zone = document.getElementById('upload-zone');
+            
+            if (sourceImages.length === 0) {
+                zone.classList.remove('has-images');
+                zone.innerHTML = `
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Click to upload or drag & drop<br>PNG, JPG up to 10MB each</div>
+                    <div class="upload-text-small">📦 Upload multiple images for batch generation</div>
+                `;
+                return;
+            }
+            
+            zone.classList.add('has-images');
+            
+            let html = `
+                <div class="batch-image-count">
+                    <span>📷 ${sourceImages.length} image${sourceImages.length > 1 ? 's' : ''} selected</span>
+                    <div class="batch-image-actions">
+                        <button class="upload-btn add-more" onclick="event.stopPropagation(); document.getElementById('image-input').click()">+ Add More</button>
+                        <button class="upload-btn" onclick="event.stopPropagation(); clearAllImages()">🗑️ Clear All</button>
+                    </div>
+                </div>
+                <div class="batch-images-grid">
+            `;
+            
+            for (const img of sourceImages) {
+                html += `
+                    <div class="batch-image-item" data-id="${img.id}">
+                        <img src="${img.base64}" alt="${img.file.name}" title="${img.file.name}">
+                        <button class="batch-image-remove" onclick="event.stopPropagation(); removeImage('${img.id}')" title="Remove">×</button>
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            zone.innerHTML = html;
+        }
+
+        function removeImage(id) {
+            sourceImages = sourceImages.filter(img => img.id !== id);
+            renderUploadZone();
+            updateCostEstimate();
+            updateGenerateButton();
+        }
+
+        function clearAllImages() {
+            sourceImages = [];
+            renderUploadZone();
+            updateCostEstimate();
+            updateGenerateButton();
+        }
+
+        // ===============================
+        // VIDEO GENERATION (BATCH)
+        // ===============================
+        async function generateVideos() {
+            // Require subscription to generate videos
+            if (!await requireSubscriptionForAction('generate AI videos')) {
+                return;
+            }
+            
+            if (sourceImages.length === 0) {
+                alert('Please upload at least one source image');
+                return;
+            }
+            
+            if (selectedModels.size === 0) {
+                alert('Please select at least one model');
+                return;
+            }
+            
+            // Check API key
+            if (!SorceressAPI.hasApiKey()) {
+                SorceressNav.openSettings();
+                return;
+            }
+            
+            const apiKey = SorceressAPI.getApiKey();
+            const prompt = document.getElementById('prompt-input').value.trim();
+            const btn = document.getElementById('generate-btn');
+            
+            // Click animation
+            btn.classList.add('clicked');
+            setTimeout(() => btn.classList.remove('clicked'), 150);
+            
+            // Hide empty state
+            document.getElementById('empty-state').style.display = 'none';
+            
+            // Build generation jobs - for each image × each model × batch size
+            const jobs = [];
+            for (const sourceImg of sourceImages) {
+                for (const modelKey of selectedModels) {
+                    const model = VIDEO_MODELS[modelKey];
+                    if (!model) continue;
+                    
+                    // Get params for this model
+                    const params = {};
+                    for (const key in model.params) {
+                        params[key] = modelParams[modelKey]?.[key] ?? model.params[key].default;
+                    }
+                    
+                    // Create batch jobs for this model + image combination
+                    for (let i = 0; i < batchSize; i++) {
+                        jobs.push({
+                            modelKey,
+                            model,
+                            params,
+                            prompt,
+                            batchIndex: i,
+                            sourceImage: sourceImg // Include the specific source image
+                        });
+                    }
+                }
+            }
+            
+            const totalVideos = jobs.length;
+            console.log(`🎬 Starting ${totalVideos} video generation jobs (${sourceImages.length} images × ${selectedModels.size} models × ${batchSize} batch)`);
+            
+            // Add placeholders for all jobs
+            const placeholders = [];
+            for (const job of jobs) {
+                const placeholderId = `placeholder-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                // Show source image filename in placeholder for clarity
+                const imageName = job.sourceImage.file.name.substring(0, 15) + (job.sourceImage.file.name.length > 15 ? '...' : '');
+                addPlaceholderToGallery(placeholderId, job.model.name, imageName);
+                placeholders.push({ id: placeholderId, job });
+            }
+            
+            // Generate videos with rate limiting
+            // - Max 2 concurrent requests to avoid overwhelming Replicate
+            // - 1 second delay between batches to stay within rate limits
+            const MAX_CONCURRENT = 2;
+            const BATCH_DELAY_MS = 1000; // 1 second between batches
+            const results = [];
+            
+            for (let i = 0; i < placeholders.length; i += MAX_CONCURRENT) {
+                const batch = placeholders.slice(i, i + MAX_CONCURRENT);
+                
+                // Add delay before starting next batch (except for first batch)
+                if (i > 0) {
+                    console.log(`⏱️ Rate limit: waiting ${BATCH_DELAY_MS}ms before next batch...`);
+                    await new Promise(r => setTimeout(r, BATCH_DELAY_MS));
+                }
+                
+                console.log(`🎬 Starting batch ${Math.floor(i / MAX_CONCURRENT) + 1}/${Math.ceil(placeholders.length / MAX_CONCURRENT)}`);
+                
+                const batchResults = await Promise.allSettled(
+                    batch.map(({ id, job }) => generateSingleVideo(job, apiKey, id))
+                );
+                results.push(...batchResults);
+            }
+            
+            const successful = results.filter(r => r.status === 'fulfilled').length;
+            const failed = results.filter(r => r.status === 'rejected').length;
+            
+            console.log(`✅ Batch generation complete: ${successful}/${totalVideos} succeeded, ${failed} failed`);
+        }
+
+        async function generateSingleVideo(job, apiKey, placeholderId) {
+            const { modelKey, model, params, prompt, sourceImage } = job;
+            
+            activeGenerations++;
+            
+            try {
+                // Use the specific source image from the job
+                const imageBase64 = sourceImage.base64;
+                const input = model.buildPayload(imageBase64, prompt, params);
+                
+                console.log(`🎬 Generating with ${model.name}...`);
+                
+                // Create prediction
+                const createResponse = await fetch('/.netlify/functions/replicate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'create',
+                        apiKey: apiKey,
+                        model: model.id,
+                        input: input
+                    })
+                });
+                
+                if (!createResponse.ok) {
+                    const errorData = await createResponse.json().catch(() => ({}));
+                    throw new Error(errorData.error || 'Failed to create prediction');
+                }
+                
+                const prediction = await createResponse.json();
+                console.log(`📡 Prediction created for ${model.name}:`, prediction.id);
+                
+                // Update placeholder to show progress
+                updatePlaceholderProgress(placeholderId, 'Rendering...');
+                
+                // Poll for result
+                const result = await pollVideoGenerationSimple(prediction, apiKey);
+                
+                if (result && result.output) {
+                    const videoUrl = Array.isArray(result.output) ? result.output[0] : result.output;
+                    
+                    const videoData = {
+                        id: Date.now() + Math.random(),
+                        modelKey,
+                        modelName: model.name,
+                        prompt,
+                        videoUrl,
+                        duration: model.getDuration(params),
+                        cost: model.getCost(params),
+                        timestamp: new Date().toISOString(),
+                        sourceImageName: sourceImage.file.name // Track which source image was used
+                    };
+                    
+                    replacePlaceholderWithVideo(placeholderId, videoData);
+                    console.log(`✅ Video generated with ${model.name} from ${sourceImage.file.name}`);
+                    return videoData;
+                } else {
+                    throw new Error('No output received');
+                }
+                
+            } catch (error) {
+                const errorMsg = error.message || 'Unknown error';
+                console.error(`❌ Video generation failed for ${model.name}:`, errorMsg);
+                markPlaceholderFailed(placeholderId, model.name, errorMsg);
+                throw error;
+            } finally {
+                activeGenerations--;
+            }
+        }
+
+        async function pollVideoGenerationSimple(prediction, apiKey, maxAttempts = 300) {
+            const pollUrl = prediction.urls?.get || `https://api.replicate.com/v1/predictions/${prediction.id}`;
+            
+            for (let i = 0; i < maxAttempts; i++) {
+                await new Promise(r => setTimeout(r, 2000));
+                
+                try {
+                    const response = await fetch('/.netlify/functions/replicate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'poll',
+                            apiKey: apiKey,
+                            pollUrl: pollUrl
+                        })
+                    });
+                    
+                    if (!response.ok) continue;
+                    
+                    const status = await response.json();
+                    
+                    if (status.status === 'succeeded') {
+                        return status;
+                    } else if (status.status === 'failed' || status.status === 'canceled') {
+                        throw new Error(status.error || 'Generation failed');
+                    }
+                } catch (e) {
+                    if (e.message.includes('Generation failed')) throw e;
+                }
+            }
+            
+            throw new Error('Timeout waiting for video');
+        }
+
+        function addPlaceholderToGallery(id, modelName, imageName = '') {
+            const gallery = document.getElementById('gallery');
+            const placeholder = document.createElement('div');
+            placeholder.className = 'gallery-item';
+            placeholder.id = id;
+            placeholder.dataset.placeholder = 'true';
+            
+            const imageInfo = imageName ? `<div style="font-size: 9px; color: #555; margin-top: 4px;">📷 ${imageName}</div>` : '';
+            
+            placeholder.innerHTML = `
+                <div class="gallery-video-wrapper" style="display: flex; align-items: center; justify-content: center; aspect-ratio: 16/9; background: #111;">
+                    <div style="text-align: center; color: #888;">
+                        <div style="font-size: 32px; margin-bottom: 10px;">⏳</div>
+                        <div style="font-size: 12px;" class="placeholder-status">Generating...</div>
+                        ${imageInfo}
+                    </div>
+                    <div class="model-badge">${modelName}</div>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-model">Generating video...</div>
+                    <div class="gallery-prompt">Please wait</div>
+                </div>
+            `;
+            
+            gallery.insertBefore(placeholder, gallery.firstChild);
+            updateGalleryTitle();
+        }
+
+        function updatePlaceholderProgress(id, status) {
+            const placeholder = document.getElementById(id);
+            if (placeholder) {
+                const statusEl = placeholder.querySelector('.placeholder-status');
+                if (statusEl) statusEl.textContent = status;
+            }
+        }
+
+        async function replacePlaceholderWithVideo(placeholderId, videoData) {
+            const placeholder = document.getElementById(placeholderId);
+            if (!placeholder) {
+                // Placeholder was removed, just add to gallery
+                await addVideoToGallery(videoData);
+                return;
+            }
+            
+            // Mark as local since we're saving
+            videoData.isLocal = true;
+            
+            // Add to state
+            generatedVideos.unshift(videoData);
+            
+            // Save to local server (sets filename on videoData)
+            await saveVideoToLocal(videoData);
+            
+            // Create new element
+            const newItem = createGalleryItemHTML(videoData);
+            
+            // Replace placeholder
+            placeholder.parentNode.replaceChild(newItem, placeholder);
+            updateGalleryTitle();
+        }
+
+        function markPlaceholderFailed(id, modelName, errorMessage = 'Unknown error') {
+            const placeholder = document.getElementById(id);
+            if (placeholder) {
+                // Truncate long error messages
+                const shortError = errorMessage.length > 80 
+                    ? errorMessage.substring(0, 80) + '...' 
+                    : errorMessage;
+                const fullErrorEscaped = errorMessage.replace(/"/g, '&quot;');
+                
+                placeholder.innerHTML = `
+                    <div class="gallery-video-wrapper" style="display: flex; align-items: center; justify-content: center; aspect-ratio: 16/9; background: #1a0a0a;">
+                        <div style="text-align: center; color: #ff6666; padding: 10px;">
+                            <div style="font-size: 32px; margin-bottom: 10px;">❌</div>
+                            <div style="font-size: 11px; max-width: 280px; word-wrap: break-word;" title="${fullErrorEscaped}">${shortError}</div>
+                        </div>
+                        <div class="model-badge" style="background: rgba(255, 68, 68, 0.85); color: #fff;">${modelName}</div>
+                    </div>
+                    <div class="gallery-info">
+                        <div class="gallery-model" style="color: #ff6666;">Generation failed</div>
+                        <div class="gallery-prompt" style="color: #ff8888; font-size: 9px;" title="${fullErrorEscaped}">${shortError}</div>
+                        <div class="gallery-actions">
+                            <button class="gallery-btn" onclick="navigator.clipboard.writeText('${fullErrorEscaped}'); alert('Error copied to clipboard');" title="Copy Error">📋</button>
+                            <button class="gallery-btn delete-btn" onclick="this.closest('.gallery-item').remove(); updateGalleryTitle();">🗑️ Remove</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Legacy function - kept for compatibility
+        async function generateVideo() {
+            return generateVideos();
+        }
+
+        async function pollVideoGeneration(prediction, apiKey, progressFill, progressLabel, maxAttempts = 300) {
+            const pollUrl = prediction.urls?.get || `https://api.replicate.com/v1/predictions/${prediction.id}`;
+            
+            for (let i = 0; i < maxAttempts; i++) {
+                await new Promise(r => setTimeout(r, 2000));
+                
+                // Update progress (approximate)
+                const progress = Math.min(20 + (i / maxAttempts) * 70, 90);
+                progressFill.style.width = progress + '%';
+                progressLabel.textContent = `Rendering video... (${Math.round(progress)}%)`;
+                
+                try {
+                    const response = await fetch('/.netlify/functions/replicate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'poll',
+                            apiKey: apiKey,
+                            pollUrl: pollUrl
+                        })
+                    });
+                    
+                    if (!response.ok) continue;
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'succeeded') {
+                        return result;
+                    } else if (result.status === 'failed' || result.status === 'canceled') {
+                        console.error('Prediction failed:', result.error);
+                        return null;
+                    }
+                    
+                    // Use logs for better progress estimation if available
+                    if (result.logs) {
+                        const logLines = result.logs.split('\n');
+                        progressLabel.textContent = `Rendering... ${logLines[logLines.length - 1] || ''}`;
+                    }
+                } catch (error) {
+                    console.error('Poll error:', error);
+                }
+            }
+            
+            console.error('Polling timeout');
+            return null;
+        }
+
+        // ===============================
+        // GALLERY
+        // ===============================
+        async function addVideoToGallery(videoData) {
+            // Mark as local since we're saving
+            videoData.isLocal = true;
+            
+            generatedVideos.unshift(videoData);
+            
+            // Save to local server (sets filename on videoData)
+            await saveVideoToLocal(videoData);
+            
+            const gallery = document.getElementById('gallery');
+            const item = createGalleryItemHTML(videoData);
+            gallery.insertBefore(item, gallery.firstChild);
+            updateGalleryTitle();
+        }
+
+        function createGalleryItemHTML(videoData) {
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+            item.dataset.id = videoData.id;
+            
+            const promptEscaped = (videoData.prompt || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            const cost = typeof videoData.cost === 'number' ? videoData.cost.toFixed(2) : '0.00';
+            
+            // Show source image name if available
+            const sourceInfo = videoData.sourceImageName 
+                ? `<span style="color: #666; font-size: 9px;"> • 📷 ${videoData.sourceImageName.substring(0, 12)}${videoData.sourceImageName.length > 12 ? '...' : ''}</span>` 
+                : '';
+            
+            item.innerHTML = `
+                <div class="gallery-video-wrapper" onclick="openLightbox('${videoData.id}')">
+                    <video class="gallery-video" loop muted>
+                        <source src="${videoData.videoUrl}" type="video/mp4">
+                    </video>
+                    <div class="model-badge">${videoData.modelName}</div>
+                    <button class="quick-delete" onclick="event.stopPropagation(); removeVideo('${videoData.id}')" title="Delete">×</button>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-model">${videoData.duration || '?'}s • $${cost}${sourceInfo}</div>
+                    <div class="gallery-prompt" title="${promptEscaped}">${videoData.prompt || 'No motion prompt'}</div>
+                    <div class="gallery-actions">
+                        <button class="gallery-btn" onclick="event.stopPropagation(); downloadVideo('${videoData.id}')" title="Download">📥</button>
+                        <button class="gallery-btn" onclick="event.stopPropagation(); copyPrompt('${videoData.id}')" title="Copy Prompt">📋</button>
+                        <button class="gallery-btn" onclick="event.stopPropagation(); reusePrompt('${videoData.id}')" title="Reuse Prompt">📝</button>
+                        <button class="gallery-btn delete-btn" onclick="event.stopPropagation(); removeVideo('${videoData.id}')" title="Delete">🗑️</button>
+                    </div>
+                </div>
+            `;
+            
+            // Auto-play video on hover
+            const video = item.querySelector('video');
+            item.addEventListener('mouseenter', () => { video.play().catch(() => {}); });
+            item.addEventListener('mouseleave', () => { video.pause(); video.currentTime = 0; });
+            
+            return item;
+        }
+
+        function updateGalleryTitle() {
+            document.getElementById('gallery-title').textContent = `Generated Videos (${generatedVideos.length})`;
+        }
+
+        async function downloadVideo(id) {
+            const video = generatedVideos.find(v => v.id == id);
+            if (!video) return;
+            
+            const filename = `${video.modelKey}-${Date.now()}.mp4`;
+            
+            try {
+                // Fetch video as blob to force download (needed for cross-origin URLs)
+                const response = await fetch(video.videoUrl);
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = filename;
+                link.click();
+                
+                // Clean up blob URL after a delay
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+            } catch (e) {
+                console.error('Download failed, trying direct link:', e);
+                // Fallback: open in new tab if fetch fails
+                window.open(video.videoUrl, '_blank');
+            }
+        }
+
+        async function removeVideo(id) {
+            const video = generatedVideos.find(v => v.id == id);
+            
+            // Delete from disk if it's a local file
+            if (video && (video.isLocal || video.filename)) {
+                try {
+                    // Use filename if available, otherwise extract from originalUrl or id
+                    const filename = video.filename || 
+                                     (typeof video.id === 'string' && video.id.includes('.') ? video.id : null) ||
+                                     video.originalUrl?.split('/').pop();
+                    if (filename) {
+                        const response = await fetch(getLocalServerUrl() + '/api/delete-file', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ folder: 'videos', filename })
+                        });
+                        if (response.ok) {
+                            console.log('🗑️ Deleted from disk:', filename);
+                        } else {
+                            console.warn('⚠️ Delete may have failed:', filename, response.status);
+                        }
+                    }
+                } catch (e) {
+                    console.log('Could not delete from disk:', e);
+                }
+            }
+            
+            generatedVideos = generatedVideos.filter(v => v.id != id);
+            const item = document.querySelector(`[data-id="${id}"]`);
+            if (item) item.remove();
+            
+            if (generatedVideos.length === 0) {
+                document.getElementById('empty-state').style.display = 'flex';
+            }
+            
+            updateGalleryTitle();
+        }
+
+        function clearGallery() {
+            if (!confirm('Clear all generated videos?')) return;
+            
+            generatedVideos = [];
+            document.getElementById('gallery').innerHTML = `
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">🎬</div>
+                    <div class="empty-title">No videos generated yet</div>
+                    <div class="empty-subtitle">
+                        Upload a source image, select a video model, and click Generate to create AI videos from your image.
+                    </div>
+                </div>
+            `;
+            updateGalleryTitle();
+        }
+
+        // ===============================
+        // LIGHTBOX FUNCTIONS
+        // ===============================
+        let currentLightboxId = null;
+
+        function openLightbox(id) {
+            const video = generatedVideos.find(v => v.id == id);
+            if (!video) return;
+            
+            currentLightboxId = id;
+            
+            document.getElementById('lightbox-video').src = video.videoUrl;
+            document.getElementById('lightbox-model').innerHTML = `🎬 ${video.modelName} • ${video.duration || '?'}s`;
+            document.getElementById('lightbox-prompt').textContent = video.prompt || 'No motion prompt';
+            
+            document.getElementById('lightbox').classList.add('active');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+            document.getElementById('lightbox-video').pause();
+            document.getElementById('lightbox-video').src = '';
+            currentLightboxId = null;
+        }
+
+        function closeLightboxOnBackdrop(e) {
+            if (e.target.id === 'lightbox') {
+                closeLightbox();
+            }
+        }
+
+        function usePromptFromLightbox() {
+            const video = generatedVideos.find(v => v.id == currentLightboxId);
+            if (video && video.prompt) {
+                document.getElementById('prompt-input').value = video.prompt;
+            }
+            closeLightbox();
+        }
+
+        function copyPromptFromLightbox() {
+            const video = generatedVideos.find(v => v.id == currentLightboxId);
+            if (video && video.prompt) {
+                navigator.clipboard.writeText(video.prompt);
+            }
+        }
+
+        function downloadVideoFromLightbox() {
+            if (currentLightboxId) {
+                downloadVideo(currentLightboxId);
+            }
+        }
+
+        // Gallery helper functions
+        function copyPrompt(id) {
+            const video = generatedVideos.find(v => v.id == id);
+            if (video && video.prompt) {
+                navigator.clipboard.writeText(video.prompt);
+            }
+        }
+
+        function reusePrompt(id) {
+            const video = generatedVideos.find(v => v.id == id);
+            if (video && video.prompt) {
+                document.getElementById('prompt-input').value = video.prompt;
+            }
+        }
+
+        function downloadAll() {
+            generatedVideos.forEach((video, index) => {
+                setTimeout(() => {
+                    downloadVideo(video.id);
+                }, index * 1500);  // Increased delay for blob downloads
+            });
+        }
+
+        function resetAllPreferences() {
+            if (!confirm('Reset all preferences to defaults? This will not delete generated videos.')) return;
+            
+            localStorage.removeItem(PREFS_KEY);
+            selectedModels = new Set(['wan-2.2-fast']);
+            batchSize = 1;
+            modelParams = {};
+            
+            // Reinitialize UI
+            renderModelList();
+            renderBatchSelector();
+            syncUIWithState();
+            updateCostEstimate();
+        }
+
+        // ===============================
+        // KEYBOARD SHORTCUTS
+        // ===============================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('lightbox').classList.contains('active')) {
+                closeLightbox();
+            }
+        });
+    </script>
+</body>
+</html>
+

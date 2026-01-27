@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Spritely - Sorceress</title>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .container {
+            width: 100%;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+            position: relative;
+        }
+        
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #0a0a0a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+        }
+        
+        .loading-overlay.hidden {
+            display: none;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #333;
+            border-top-color: #aa44ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            color: #aa44ff;
+            font-size: 14px;
+        }
+        
+        /* Subscription Banner */
+        .subscription-banner {
+            display: none;
+            position: fixed;
+            top: 40px; /* Below nav bar */
+            left: 0;
+            right: 0;
+            padding: 14px 20px;
+            background: linear-gradient(135deg, rgba(108, 92, 231, 0.2), rgba(168, 85, 247, 0.2));
+            border-bottom: 1px solid rgba(168, 85, 247, 0.3);
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            font-size: 13px;
+            z-index: 100;
+        }
+        
+        .subscription-banner.visible {
+            display: flex;
+        }
+        
+        .subscription-banner.preview {
+            background: linear-gradient(135deg, rgba(255, 170, 68, 0.15), rgba(255, 136, 68, 0.15));
+            border-bottom: 1px solid rgba(255, 170, 68, 0.3);
+        }
+        
+        .subscription-banner.subscribed {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.1), rgba(0, 212, 255, 0.1));
+            border-bottom: 1px solid rgba(0, 255, 136, 0.3);
+        }
+        
+        .banner-text {
+            color: #ccc;
+        }
+        
+        .banner-text strong {
+            color: #fff;
+        }
+        
+        .banner-highlight {
+            color: #a855f7;
+        }
+        
+        .subscribed .banner-highlight {
+            color: #00ff88;
+        }
+        
+        .banner-btn {
+            padding: 8px 20px;
+            background: linear-gradient(135deg, #6c5ce7, #a855f7);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        
+        .banner-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(168, 85, 247, 0.4);
+        }
+        
+        .container.with-banner {
+            margin-top: 90px; /* 40px nav + 50px banner */
+            height: calc(100vh - 90px);
+        }
+    </style>
+</head>
+<body>
+    <!-- Subscription Banner -->
+    <div class="subscription-banner" id="subscription-banner">
+        <span class="banner-text" id="banner-text"></span>
+        <a href="billing.html" class="banner-btn" id="banner-btn">Subscribe</a>
+    </div>
+
+    <div class="container" id="container">
+        <div class="loading-overlay" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text">Checking subscription...</div>
+        </div>
+        <!-- iframe will be dynamically inserted based on subscription status -->
+    </div>
+
+    <script>
+        console.log('🎬 Spritely integration loaded!');
+        
+        // Check subscription and load iframe with appropriate access level
+        async function initSpritely() {
+            const banner = document.getElementById('subscription-banner');
+            const bannerText = document.getElementById('banner-text');
+            const bannerBtn = document.getElementById('banner-btn');
+            const container = document.getElementById('container');
+            const loading = document.getElementById('loading');
+            
+            let hasSubscription = false;
+            
+            // Check if user is authenticated
+            const authenticated = await isAuthenticated();
+            
+            if (authenticated) {
+                // Check subscription status
+                if (typeof SorceressAuth !== 'undefined' && SorceressAuth.getSubscriptionStatus) {
+                    try {
+                        const status = await SorceressAuth.getSubscriptionStatus();
+                        hasSubscription = status.isActive;
+                    } catch (error) {
+                        console.error('Error checking subscription:', error);
+                    }
+                }
+            }
+            
+            // Create iframe with appropriate referrer policy
+            const iframe = document.createElement('iframe');
+            iframe.id = 'spritely-frame';
+            iframe.src = 'https://spritely.gamemaker.academy/';
+            iframe.title = 'Spritely - AI Character Sprite Generator';
+            iframe.setAttribute('allow', 'clipboard-write');
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads allow-popups');
+            
+            if (hasSubscription) {
+                // Subscriber gets the bypass - send referrer for auto-login
+                iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+                console.log('✅ Subscriber access: Spritely auto-login enabled');
+            } else {
+                // Non-subscriber - block the referrer so they get normal Spritely (requires login)
+                iframe.setAttribute('referrerpolicy', 'no-referrer');
+                console.log('⚠️ Preview mode: Spritely login required');
+            }
+            
+            iframe.onload = () => {
+                loading.classList.add('hidden');
+            };
+            
+            container.appendChild(iframe);
+            
+            // Show appropriate banner
+            banner.classList.add('visible');
+            container.classList.add('with-banner');
+            
+            if (hasSubscription) {
+                banner.classList.add('subscribed');
+                bannerText.innerHTML = '✨ <strong>Spritely Access</strong> — You have <span class="banner-highlight">free unlimited access</span> with your Sorceress Pro subscription!';
+                bannerBtn.style.display = 'none';
+            } else {
+                banner.classList.add('preview');
+                bannerText.innerHTML = '🎬 <strong>Spritely Preview</strong> — Sorceress Pro subscribers get <span class="banner-highlight">free unlimited access</span> to Spritely!';
+                bannerBtn.textContent = 'Subscribe';
+                bannerBtn.href = 'billing.html';
+            }
+            
+            // Fallback: hide loading after 5 seconds
+            setTimeout(() => {
+                loading.classList.add('hidden');
+            }, 5000);
+        }
+        
+        // Run after auth is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(initSpritely, 500);
+        });
+    </script>
+</body>
+</html>
+

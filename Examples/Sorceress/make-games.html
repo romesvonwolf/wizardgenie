@@ -1,0 +1,2330 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Games - Sorceress</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+        }
+
+        .sidebar {
+            background: #111;
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar h3 {
+            padding: 12px 15px;
+            background: #1a1a1a;
+            border-bottom: 2px solid #333;
+            font-size: 12px;
+            color: #ff44ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .repo-input-section {
+            padding: 15px;
+            background: #1a1a1a;
+            border-bottom: 2px solid #333;
+        }
+
+        .repo-input-section label {
+            display: block;
+            color: #aaa;
+            font-size: 10px;
+            margin-bottom: 8px;
+        }
+
+        .repo-input-wrapper {
+            display: flex;
+            gap: 8px;
+        }
+
+        .repo-input-wrapper input {
+            flex: 1;
+            padding: 10px 12px;
+            background: #0a0a0a;
+            border: 1px solid #444;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            border-radius: 4px;
+        }
+
+        .repo-input-wrapper input:focus {
+            outline: none;
+            border-color: #ff44ff;
+        }
+
+        .repo-input-wrapper input::placeholder {
+            color: #555;
+        }
+
+        .add-repo-btn {
+            padding: 10px 15px;
+            background: #44ff44;
+            border: none;
+            color: #000;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .add-repo-btn:hover {
+            background: #55ff55;
+        }
+
+        .add-repo-btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .repo-hint {
+            color: #666;
+            font-size: 9px;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .game-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .game-list-header {
+            color: #888;
+            font-size: 10px;
+            padding: 8px 5px;
+            border-bottom: 1px solid #333;
+            margin-bottom: 8px;
+        }
+
+        .game-item {
+            padding: 12px;
+            margin-bottom: 6px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+
+        .game-item:hover {
+            background: #2a2a2a;
+            border-color: #555;
+        }
+
+        .game-item.active {
+            background: #2a2a4a;
+            border-color: #ff44ff;
+        }
+
+        .game-item.loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .game-item .icon {
+            font-size: 20px;
+        }
+
+        .game-item .info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .game-item .name {
+            font-weight: bold;
+            color: #fff;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .game-item .repo-url {
+            color: #666;
+            font-size: 9px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-top: 3px;
+        }
+
+        .game-item .actions {
+            display: flex;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .game-item:hover .actions {
+            opacity: 1;
+        }
+
+        .action-btn {
+            background: #333;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 4px 8px;
+            font-size: 10px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .action-btn:hover {
+            background: #444;
+        }
+
+        .action-btn.delete {
+            background: #ff4444;
+            border-color: #ff6666;
+        }
+
+        .main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 10px;
+            overflow: hidden;
+            min-height: 0;
+            height: 100%;
+        }
+
+        .welcome {
+            text-align: center;
+            max-width: 650px;
+        }
+
+        .welcome h1 {
+            color: #ff44ff;
+            font-size: 36px;
+            margin-bottom: 25px;
+        }
+
+        .welcome p {
+            color: #888;
+            font-size: 13px;
+            line-height: 1.9;
+            margin-bottom: 30px;
+        }
+
+        .welcome .instructions {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 25px;
+            text-align: left;
+            margin-bottom: 30px;
+        }
+
+        .welcome .instructions h3 {
+            color: #44ff44;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .welcome .instructions ol {
+            color: #aaa;
+            font-size: 11px;
+            line-height: 2;
+            padding-left: 20px;
+        }
+
+        .welcome .instructions code {
+            background: #0a0a0a;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ff44ff;
+        }
+
+        .game-editor {
+            display: none;
+            flex-direction: column;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            padding: 5px 10px;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 5px;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #333;
+            flex-shrink: 0;
+            height: 40px;
+        }
+
+        .game-url-display {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            background: #1a1a2e;
+            border: 1px solid #333;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #888;
+            cursor: pointer;
+            transition: all 0.2s;
+            max-width: 300px;
+            overflow: hidden;
+        }
+        
+        .game-url-display:hover {
+            border-color: #ff44ff;
+            color: #fff;
+        }
+        
+        .game-url-display .url-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .game-url-display .copy-icon {
+            flex-shrink: 0;
+            opacity: 0.5;
+        }
+        
+        .game-url-display:hover .copy-icon {
+            opacity: 1;
+        }
+        
+        .game-url-display.copied {
+            border-color: #44ff44;
+            color: #44ff44;
+        }
+        
+        .game-url-display.network-url {
+            border-color: #4488ff;
+            background: #1a2a3e;
+        }
+        
+        .game-url-display.network-url:hover {
+            border-color: #66aaff;
+        }
+        
+        .game-url-display .url-label {
+            flex-shrink: 0;
+            font-size: 10px;
+        }
+
+        .editor-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .zoom-controls {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            padding: 0 10px;
+            border-left: 1px solid #555;
+        }
+
+        .zoom-label {
+            color: #888;
+            font-size: 10px;
+            margin-right: 5px;
+        }
+
+        .zoom-value {
+            color: #44ff44;
+            font-size: 11px;
+            font-weight: bold;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 8px 15px;
+            border: 1px solid #555;
+            background: #333;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            background: #444;
+        }
+
+        .btn.play {
+            background: #44ff44;
+            color: #000;
+        }
+
+        .btn.zoom {
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+
+            color: #666;
+            text-align: center;
+            font-style: italic;
+        }
+
+        .device-select {
+            padding: 8px 12px;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .device-select:hover {
+            background: #444;
+            border-color: #44ff44;
+        }
+
+        #game-canvas-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            /* Force proper sizing */
+            min-height: 400px;
+            height: calc(100vh - 150px);
+            max-height: calc(100vh - 120px);
+        }
+
+        #game-wrapper {
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            transform-origin: center center;
+            max-height: 100%;
+            max-width: 100%;
+        }
+
+        #game-iframe {
+            display: block;
+            border: none;
+        }
+
+        /* Responsive mode: iframe fills container exactly */
+        #game-wrapper.responsive-mode {
+            width: 100% !important;
+            height: 100% !important;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #game-wrapper.responsive-mode #game-iframe {
+            width: 100% !important;
+            height: 100% !important;
+            flex: 1;
+            min-height: 400px;
+        }
+
+        .info-box {
+            background: #1a1a1a;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #333;
+            margin-top: 15px;
+        }
+
+        .info-box h4 {
+            color: #44ff44;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .info-box p {
+            color: #888;
+            font-size: 10px;
+            line-height: 1.6;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #555;
+            padding: 30px 15px;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #333;
+            border-top-color: #ff44ff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-msg {
+            background: rgba(255, 68, 68, 0.1);
+            border: 1px solid #ff4444;
+            color: #ff4444;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h3>🎮 MY GAMES</h3>
+            
+            <!-- Game List -->
+            <div class="game-list" id="game-list"></div>
+            
+            <!-- Connection Status -->
+            <div class="repo-input-section">
+                <div id="server-status" style="font-size: 11px; margin-bottom: 10px; color: #888;">
+                    Checking server...
+                </div>
+                <button class="add-repo-btn" id="connect-server-btn" onclick="connectToLocalServer()" style="width: 100%;">
+                    🔄 Refresh Games
+                </button>
+                <div style="margin-top: 10px; font-size: 10px; color: #666;">
+                    Configure server in <a href="settings.html" style="color: #4488ff;">Settings</a>
+                </div>
+            </div>
+            
+        </div>
+
+        <!-- Main Area -->
+        <div class="main" id="main-area">
+            <!-- Welcome Screen -->
+            <div class="welcome" id="welcome-screen">
+                <h1>🎮 GAMES</h1>
+                <p>
+                    Preview and test your games on different screen sizes!
+                </p>
+                
+                <div class="instructions">
+                    <h3>🖥️ Getting Started</h3>
+                    <ol>
+                        <li>Go to <a href="settings.html" style="color: #4488ff;">Settings</a> to configure your games folder</li>
+                        <li>Download and run the server script</li>
+                        <li>Come back here and click <strong>Refresh Games</strong></li>
+                        <li>Click any game to play!</li>
+                    </ol>
+                    <div style="margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 4px;">
+                        <strong style="color: #44ff44;">📁 Games folder structure:</strong><br>
+                        <code style="font-size: 10px;">
+                        YourGamesFolder/<br>
+                        ├── game1/index.html<br>
+                        ├── game2/index.html<br>
+                        └── platformer/index.html
+                        </code>
+                </div>
+                </div>
+            </div>
+
+            <!-- Game Editor (hidden by default) -->
+            <div class="game-editor" id="game-editor">
+                <div class="editor-header">
+                    <div class="game-url-display" id="game-url-display" onclick="copyGameUrl()" title="Click to copy localhost URL" style="display: none;">
+                        <span class="url-text" id="game-url-text"></span>
+                        <span class="copy-icon">📋</span>
+                    </div>
+                    <div class="game-url-display network-url" id="game-network-url" onclick="copyNetworkUrl()" title="Click to copy network URL (for other devices)" style="display: none;">
+                        <span class="url-label">🌐</span>
+                        <span class="url-text" id="game-network-text"></span>
+                        <span class="copy-icon">📋</span>
+                    </div>
+                    <div class="editor-controls">
+                        <button class="btn play" onclick="reloadGame()">🔄 RELOAD</button>
+                        <button class="btn" onclick="hardRefreshGame()" title="Force reload all assets (bypass cache)">⚡ HARD REFRESH</button>
+                        <button class="btn" onclick="openInNewTab()">↗ OPEN</button>
+                        <div class="zoom-controls">
+                            <span class="zoom-label">DEVICE:</span>
+                            <select id="device-select" onchange="setDeviceSize()" class="device-select">
+                                <option value="responsive">Responsive (Fit)</option>
+                                <optgroup label="iOS Phones">
+                                    <option value="320x568">iPhone 5/SE (320×568)</option>
+                                    <option value="375x667">iPhone 6/7/8/SE2/SE3 (375×667)</option>
+                                    <option value="414x736">iPhone 6/7/8 Plus (414×736)</option>
+                                    <option value="375x812">iPhone X/XS/11 Pro (375×812)</option>
+                                    <option value="414x896">iPhone XR/11/XS Max (414×896)</option>
+                                    <option value="390x844">iPhone 12/13/14 (390×844)</option>
+                                    <option value="428x926">iPhone 12/13/14 Pro Max (428×926)</option>
+                                    <option value="393x852">iPhone 14/15/16 Pro (393×852)</option>
+                                    <option value="430x932">iPhone 14/15 Pro Max (430×932)</option>
+                                    <option value="402x874">iPhone 16 Pro (402×874)</option>
+                                    <option value="440x956">iPhone 16 Pro Max (440×956)</option>
+                                </optgroup>
+                                <optgroup label="Android Phones">
+                                    <option value="360x640">Galaxy S3/S4 (360×640)</option>
+                                    <option value="360x760">Galaxy S10e (360×760)</option>
+                                    <option value="360x780">Galaxy S21/S22/S23 (360×780)</option>
+                                    <option value="384x824">Galaxy S23/S24 Ultra (384×824)</option>
+                                    <option value="393x851">Pixel 5 (393×851)</option>
+                                    <option value="411x915">Pixel 6 (411×915)</option>
+                                    <option value="393x873">Pixel 6a (393×873)</option>
+                                    <option value="411x891">Pixel 6 Pro (411×891)</option>
+                                    <option value="412x915">Pixel 7/8/9 (412×915)</option>
+                                    <option value="412x892">Pixel 7/8 Pro (412×892)</option>
+                                    <option value="360x800">OnePlus 9 (360×800)</option>
+                                </optgroup>
+                                <optgroup label="Tablets">
+                                    <option value="768x1024">iPad Mini (768×1024)</option>
+                                    <option value="810x1080">iPad 10th gen (810×1080)</option>
+                                    <option value="820x1180">iPad Air (820×1180)</option>
+                                    <option value="834x1194">iPad Pro 11" (834×1194)</option>
+                                    <option value="1024x1366">iPad Pro 12.9" (1024×1366)</option>
+                                    <option value="800x1280">Galaxy Tab S6 (800×1280)</option>
+                                    <option value="800x1280">Galaxy Tab S7/S8/S9 (800×1280)</option>
+                                    <option value="800x1280">Pixel Tablet (800×1280)</option>
+                                    <option value="800x1280">Surface Go (800×1280)</option>
+                                    <option value="912x1368">Surface Pro (912×1368)</option>
+                                </optgroup>
+                                <optgroup label="Laptops">
+                                    <option value="1280x800">MacBook Air 13" (1280×800)</option>
+                                    <option value="1440x900">MacBook Pro 13" (1440×900)</option>
+                                    <option value="1680x1050">MacBook Pro 15" (1680×1050)</option>
+                                    <option value="1366x768">Laptop HD (1366×768)</option>
+                                    <option value="1920x1080">Laptop Full HD (1920×1080)</option>
+                                </optgroup>
+                                <optgroup label="Desktop Monitors">
+                                    <option value="1920x1080">Full HD (1920×1080)</option>
+                                    <option value="2560x1440">QHD (2560×1440)</option>
+                                    <option value="3840x2160">4K UHD (3840×2160)</option>
+                                    <option value="2560x1080">Ultrawide 21:9 (2560×1080)</option>
+                                    <option value="3440x1440">Ultrawide QHD (3440×1440)</option>
+                                </optgroup>
+                                <optgroup label="Gaming & TV">
+                                    <option value="1280x720">720p TV (1280×720)</option>
+                                    <option value="1920x1080">1080p TV (1920×1080)</option>
+                                    <option value="3840x2160">4K TV (3840×2160)</option>
+                                    <option value="1280x800">Steam Deck (1280×800)</option>
+                                    <option value="1280x720">Nintendo Switch (1280×720)</option>
+                                </optgroup>
+                                <optgroup label="Desktop">
+                                    <option value="laptop-sm">Laptop Small (1280×720)</option>
+                                <option value="laptop">Laptop (1366×768)</option>
+                                    <option value="laptop-lg">Laptop Large (1440×900)</option>
+                                    <option value="desktop-hd">Desktop HD (1920×1080)</option>
+                                    <option value="desktop-2k">Desktop 2K (2560×1440)</option>
+                                    <option value="desktop-4k">Desktop 4K (3840×2160)</option>
+                                </optgroup>
+                                <optgroup label="iOS Screenshots">
+                                    <option value="440x956">iPhone 16 Pro Max 6.9" (440×956 → 1320×2868)</option>
+                                    <option value="1024x1366">iPad Pro 13" (1024×1366 → 2048×2732)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="zoom-controls">
+                            <span class="zoom-label">ZOOM:</span>
+                            <button class="btn zoom" onclick="zoomOut()" title="Zoom Out">−</button>
+                            <span class="zoom-value" id="zoom-display">100%</span>
+                            <button class="btn zoom" onclick="zoomIn()" title="Zoom In">+</button>
+                            <button class="btn" onclick="resetZoom()" title="Reset Zoom">↻</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="game-canvas-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Storage key for saved games
+        const STORAGE_KEY = 'sorceress_game_repos';
+        const SERVER_URL_KEY = 'sorceress_server_url';
+        
+        let currentGame = null;
+        let savedGames = [];
+        let localGames = []; // Games from local server
+        let serverUrl = localStorage.getItem(SERVER_URL_KEY) || 'http://localhost:8080';
+        let serverLocalIp = null; // Local network IP from server
+        let serverPort = 8080;
+        let zoomLevel = 1.0;
+
+        // Update page title based on selected game
+        function updatePageTitle(gameName = null) {
+            if (gameName) {
+                document.title = `${gameName} - Sorceress`;
+            } else {
+                document.title = 'Games - Sorceress';
+            }
+        }
+
+        // ========== INITIALIZATION ==========
+        
+        window.addEventListener('DOMContentLoaded', () => {
+            // Get server URL from Dashboard config
+            serverUrl = localStorage.getItem(SERVER_URL_KEY) || 'http://localhost:8080';
+            
+            // Auto-connect to load games
+            setTimeout(() => {
+                connectToLocalServer();
+            }, 500);
+        });
+        
+        // Note: browseForFolder, downloadServerScript, generateWindowsBat, generateUnixSh 
+        // functions below are no longer used - server config moved to Dashboard
+        
+        async function browseForFolder() {
+            // No longer used - keeping for reference
+            console.log('Server config is now in Dashboard');
+        }
+        
+        function downloadServerScript(platform) {
+            // No longer used - keeping for reference
+            console.log('Server config is now in Dashboard');
+        }
+        
+        function generateWindowsBat(folderPath, port) {
+            return ''; // No longer used
+        }
+        
+        function generateUnixSh(folderPath, port) {
+            return ''; // No longer used
+        }
+        
+        async function browseForFolderOld() {
+            const hintEl = document.getElementById('folder-browse-hint');
+            const pathInput = document.getElementById('games-folder-path');
+            
+            // Check if File System Access API is supported
+            if (!('showDirectoryPicker' in window)) {
+                hintEl.innerHTML = '⚠️ Folder picker not supported in this browser.<br>Please type or paste the path manually.';
+                hintEl.style.display = 'block';
+                hintEl.style.background = '#2a2a1a';
+                hintEl.style.color = '#ffaa00';
+                return;
+            }
+            
+            try {
+                const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+                const folderName = dirHandle.name;
+                
+                // Count games in folder to confirm it's the right one
+                let gameCount = 0;
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'directory') {
+                        try {
+                            await entry.getFileHandle('index.html');
+                            gameCount++;
+                        } catch (e) {
+                            // No index.html
+                        }
+                    }
+                }
+                
+                // Show confirmation and prompt for path
+                hintEl.innerHTML = `✓ Selected: <strong>${folderName}</strong> (${gameCount} games found)<br><br>` +
+                    `<span style="color: #aaa;">Browser security prevents getting the full path.</span><br>` +
+                    `<span style="color: #fff;">Please paste the full path in the box above.</span>`;
+                hintEl.style.display = 'block';
+                hintEl.style.background = '#1a2a1a';
+                hintEl.style.color = '#44ff44';
+                
+                // Focus the path input
+                pathInput.focus();
+                pathInput.placeholder = `Paste full path to "${folderName}" here...`;
+                
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    console.error('Folder picker error:', err);
+                    hintEl.innerHTML = '❌ ' + err.message;
+                    hintEl.style.display = 'block';
+                    hintEl.style.background = '#2a1a1a';
+                    hintEl.style.color = '#ff4444';
+                }
+            }
+        }
+        
+        function downloadServerScript(platform) {
+            const folderPath = document.getElementById('games-folder-path').value.trim();
+            const port = document.getElementById('server-port').value || '8080';
+            
+            if (!folderPath) {
+                alert('Please enter your games folder path first!\n\nExample: C:\\Users\\YourName\\Games');
+                document.getElementById('games-folder-path').focus();
+                return;
+            }
+            
+            // Save for next time
+            localStorage.setItem('sorceress_games_folder', folderPath);
+            localStorage.setItem('sorceress_server_port', port);
+            
+            // Update the server URL to match the port
+            document.getElementById('server-url').value = `http://localhost:${port}`;
+            serverUrl = `http://localhost:${port}`;
+            localStorage.setItem(SERVER_URL_KEY, serverUrl);
+            
+            let content, filename, mimeType;
+            
+            if (platform === 'windows') {
+                content = generateWindowsBat(folderPath, port);
+                filename = 'sorceress-game-server.bat';
+                mimeType = 'application/bat';
+            } else {
+                content = generateUnixSh(folderPath, port);
+                filename = 'sorceress-game-server.sh';
+                mimeType = 'application/x-sh';
+            }
+            
+            // Create and download the file
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            console.log(`📥 Downloaded ${filename} for ${folderPath}:${port}`);
+        }
+        
+        function generateWindowsBat(folderPath, port) {
+            // Escape backslashes for the Python string
+            const pyPath = folderPath.replace(/\\/g, '\\\\');
+            
+            return `@echo off
+setlocal EnableDelayedExpansion
+title Sorceress Game Server
+color 0A
+
+echo.
+echo  ========================================
+echo   SORCERESS LOCAL GAME SERVER
+echo  ========================================
+echo.
+echo  Games: ${folderPath}
+echo  Port:  ${port}
+echo.
+
+:: Check if Python is installed
+python --version >nul 2>&1
+if %errorlevel% neq 0 (
+    echo  [ERROR] Python is not installed!
+    echo.
+    echo  Please install Python from:
+    echo  https://www.python.org/downloads/
+    echo.
+    echo  Make sure to check "Add Python to PATH"
+    echo.
+    pause
+    exit /b 1
+)
+
+:: Check if folder exists
+if not exist "${folderPath}" (
+    echo  [ERROR] Games folder not found!
+    echo.
+    pause
+    exit /b 1
+)
+
+:: Check if port is already in use
+echo  Checking if port ${port} is available...
+netstat -ano | findstr ":${port}" | findstr "LISTENING" > "%TEMP%\\port_check.txt"
+for %%A in ("%TEMP%\\port_check.txt") do if %%~zA gtr 0 (
+    echo.
+    echo  [WARNING] Port ${port} is already in use!
+    echo.
+    echo  Process using this port:
+    for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":${port}" ^| findstr "LISTENING"') do (
+        echo  PID: %%p
+        for /f "tokens=1" %%n in ('tasklist /fi "PID eq %%p" /fo csv /nh 2^>nul') do echo  Name: %%~n
+        echo.
+        set /p KILL_IT="  Kill this process and start server? (Y/N): "
+        if /i "!KILL_IT!"=="Y" (
+            echo  Killing process %%p...
+            taskkill /F /PID %%p >nul 2>&1
+            timeout /t 2 /nobreak >nul
+            echo  Process killed. Starting server...
+            echo.
+        ) else (
+            echo.
+            echo  Server not started. Try a different port.
+            echo.
+            pause
+            exit /b 1
+        )
+    )
+)
+del "%TEMP%\\port_check.txt" 2>nul
+
+:: Create data directories
+if not exist "${folderPath}\\sorceress-data" mkdir "${folderPath}\\sorceress-data"
+if not exist "${folderPath}\\sorceress-data\\prefs" mkdir "${folderPath}\\sorceress-data\\prefs"
+if not exist "${folderPath}\\sorceress-data\\images" mkdir "${folderPath}\\sorceress-data\\images"
+
+:: Write Python server script to temp file
+(
+echo import http.server
+echo import socketserver
+echo import json
+echo import os
+echo import base64
+echo import urllib.request
+echo from datetime import datetime
+echo from urllib.parse import urlparse, parse_qs
+echo.
+echo DIRECTORY = r"${folderPath}"
+echo DATA_DIR = os.path.join^(DIRECTORY, 'sorceress-data'^)
+echo PREFS_DIR = os.path.join^(DATA_DIR, 'prefs'^)
+echo IMAGES_DIR = os.path.join^(DATA_DIR, 'images'^)
+echo PORT = ${port}
+echo.
+echo class SorceressHandler^(http.server.SimpleHTTPRequestHandler^):
+echo     def __init__^(self, *args, **kwargs^):
+echo         super^(^).__init__^(*args, directory=DIRECTORY, **kwargs^)
+echo.
+echo     def end_headers^(self^):
+echo         self.send_header^('Access-Control-Allow-Origin', '*'^)
+echo         self.send_header^('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'^)
+echo         self.send_header^('Access-Control-Allow-Headers', '*'^)
+echo         self.send_header^('Cache-Control', 'no-store'^)
+echo         super^(^).end_headers^(^)
+echo.
+echo     def do_OPTIONS^(self^):
+echo         self.send_response^(200^)
+echo         self.end_headers^(^)
+echo.
+echo     def do_GET^(self^):
+echo         if self.path.startswith^('/api/prefs/'^):
+echo             self.handle_get_prefs^(^)
+echo         elif self.path == '/api/images':
+echo             self.handle_list_images^(^)
+echo         else:
+echo             path = self.path.split^('?'^)[0]
+echo             if path.endswith^('.html'^) or path.endswith^('/'^):
+echo                 self.serve_with_screenshot_script^(^)
+echo             else:
+echo                 super^(^).do_GET^(^)
+echo.
+echo     def serve_with_screenshot_script^(self^):
+echo         path = self.translate_path^(self.path^)
+echo         if os.path.isdir^(path^):
+echo             path = os.path.join^(path, 'index.html'^)
+echo         if not os.path.exists^(path^):
+echo             super^(^).do_GET^(^)
+echo             return
+echo         try:
+echo             with open^(path, 'r', encoding='utf-8'^) as f:
+echo                 content = f.read^(^)
+echo             script = '''
+echo ^<script^>
+echo window.addEventListener^('message', function^(e^) {
+echo     if ^(e.data ^&^& e.data.type === 'sorceress-capture'^) {
+echo         var canvas = document.querySelector^('canvas'^);
+echo         if ^(!canvas^) { window.parent.postMessage^({type: 'sorceress-capture-error', error: 'No canvas'^}, '*'^); return; }
+echo         try {
+echo             var dataUrl = canvas.toDataURL^('image/png'^);
+echo             fetch^('http://localhost:''' + str^(PORT^) + '''/api/save-screenshot', {
+echo                 method: 'POST', headers: {'Content-Type': 'application/json'},
+echo                 body: JSON.stringify^({image: dataUrl, game: e.data.game, size: e.data.size}^)
+echo             }^).then^(function^(r^){return r.json^(^);}^).then^(function^(j^){
+echo                 window.parent.postMessage^({type: 'sorceress-capture-done', filename: j.filename, success: j.success}, '*'^);
+echo             }^).catch^(function^(err^){ window.parent.postMessage^({type: 'sorceress-capture-error', error: err.toString^(^)}, '*'^); }^);
+echo         } catch^(err^) { window.parent.postMessage^({type: 'sorceress-capture-error', error: err.toString^(^)}, '*'^); }
+echo     }
+echo }^);
+echo console.log^('Screenshot capture ready'^);
+echo ^</script^>'''
+echo             if '^</body^>' in content:
+echo                 content = content.replace^('^</body^>', script + '^</body^>'^)
+echo             else:
+echo                 content += script
+echo             self.send_response^(200^)
+echo             self.send_header^('Content-Type', 'text/html'^)
+echo             self.send_header^('Content-Length', len^(content.encode^('utf-8'^)^)^)
+echo             self.end_headers^(^)
+echo             self.wfile.write^(content.encode^('utf-8'^)^)
+echo         except Exception as ex:
+echo             print^(f'  [ERROR] Inject failed: {ex}'^)
+echo             super^(^).do_GET^(^)
+echo.
+echo     def do_POST^(self^):
+echo         content_len = int^(self.headers.get^('Content-Length', 0^)^)
+echo         body = self.rfile.read^(content_len^).decode^('utf-8'^)
+echo         try:
+echo             data = json.loads^(body^) if body else ^{^}
+echo         except:
+echo             data = ^{^}
+echo.
+echo         if self.path == '/api/save-prefs':
+echo             self.handle_save_prefs^(data^)
+echo         elif self.path == '/api/save-image':
+echo             self.handle_save_image^(data^)
+echo         elif self.path == '/api/save-screenshot':
+echo             self.handle_save_screenshot^(data^)
+echo         else:
+echo             self.send_response^(404^)
+echo             self.end_headers^(^)
+echo.
+echo     def handle_get_prefs^(self^):
+echo         filename = self.path.split^('/'^)[-1]
+echo         filepath = os.path.join^(PREFS_DIR, filename^)
+echo         if os.path.exists^(filepath^):
+echo             with open^(filepath, 'r'^) as f:
+echo                 self.send_response^(200^)
+echo                 self.send_header^('Content-Type', 'application/json'^)
+echo                 self.end_headers^(^)
+echo                 self.wfile.write^(f.read^(^).encode^(^)^)
+echo         else:
+echo             self.send_response^(200^)
+echo             self.send_header^('Content-Type', 'application/json'^)
+echo             self.end_headers^(^)
+echo             self.wfile.write^(b'^{^}'^)
+echo.
+echo     def handle_save_prefs^(self, data^):
+echo         filename = data.get^('file', 'default.json'^)
+echo         prefs = data.get^('data', ^{^}^)
+echo         filepath = os.path.join^(PREFS_DIR, filename^)
+echo         with open^(filepath, 'w'^) as f:
+echo             json.dump^(prefs, f, indent=2^)
+echo         print^(f'  [SAVED] Prefs: {filename}'^)
+echo         self.send_response^(200^)
+echo         self.send_header^('Content-Type', 'application/json'^)
+echo         self.end_headers^(^)
+echo         self.wfile.write^(json.dumps^(^{'success': True^}^).encode^(^)^)
+echo.
+echo     def handle_save_image^(self, data^):
+echo         image_url = data.get^('imageUrl'^)
+echo         model_name = data.get^('modelName', 'unknown'^)
+echo         prompt = data.get^('prompt', ''^)[:100]
+echo         timestamp = datetime.now^(^).strftime^('%%Y%%m%%d_%%H%%M%%S'^)
+echo         safe_model = ''.join^(c if c.isalnum^(^) else '_' for c in model_name^)
+echo         filename = f'{timestamp}_{safe_model}.png'
+echo         filepath = os.path.join^(IMAGES_DIR, filename^)
+echo         try:
+echo             urllib.request.urlretrieve^(image_url, filepath^)
+echo             meta = ^{'prompt': data.get^('prompt'^), 'model': model_name, 'timestamp': timestamp, 'url': image_url^}
+echo             with open^(filepath + '.json', 'w'^) as f:
+echo                 json.dump^(meta, f, indent=2^)
+echo             print^(f'  [SAVED] Image: {filename}'^)
+echo             self.send_response^(200^)
+echo             self.send_header^('Content-Type', 'application/json'^)
+echo             self.end_headers^(^)
+echo             self.wfile.write^(json.dumps^(^{'success': True, 'path': filepath^}^).encode^(^)^)
+echo         except Exception as e:
+echo             print^(f'  [ERROR] Save image failed: {e}'^)
+echo             self.send_response^(500^)
+echo             self.end_headers^(^)
+echo.
+echo     def handle_list_images^(self^):
+echo         images = []
+echo         if os.path.exists^(IMAGES_DIR^):
+echo             for f in os.listdir^(IMAGES_DIR^):
+echo                 if f.endswith^('.png'^):
+echo                     meta_path = os.path.join^(IMAGES_DIR, f + '.json'^)
+echo                     meta = ^{^}
+echo                     if os.path.exists^(meta_path^):
+echo                         with open^(meta_path^) as mf:
+echo                             meta = json.load^(mf^)
+echo                     images.append^(^{'filename': f, 'path': f'/sorceress-data/images/^{f^}', **meta^}^)
+echo         images.sort^(key=lambda x: x.get^('timestamp', ''^), reverse=True^)
+echo         self.send_response^(200^)
+echo         self.send_header^('Content-Type', 'application/json'^)
+echo         self.end_headers^(^)
+echo         self.wfile.write^(json.dumps^(images^).encode^(^)^)
+echo.
+echo     def handle_save_screenshot^(self, data^):
+echo         base64_data = data.get^('image', ''^)
+echo         game_name = data.get^('game', 'screenshot'^)
+echo         size_name = data.get^('size', ''^)
+echo         timestamp = datetime.now^(^).strftime^('%%Y%%m%%d_%%H%%M%%S'^)
+echo         safe_game = ''.join^(c if c.isalnum^(^) else '_' for c in game_name^)
+echo         filename = f'{safe_game}_{size_name}_{timestamp}.png'
+echo         screenshots_dir = os.path.join^(DATA_DIR, 'screenshots'^)
+echo         os.makedirs^(screenshots_dir, exist_ok=True^)
+echo         filepath = os.path.join^(screenshots_dir, filename^)
+echo         try:
+echo             if base64_data.startswith^('data:'^):
+echo                 base64_data = base64_data.split^(',', 1^)[1]
+echo             image_bytes = base64.b64decode^(base64_data^)
+echo             with open^(filepath, 'wb'^) as f:
+echo                 f.write^(image_bytes^)
+echo             print^(f'  [SAVED] Screenshot: {filename}'^)
+echo             self.send_response^(200^)
+echo             self.send_header^('Content-Type', 'application/json'^)
+echo             self.send_header^('Access-Control-Allow-Origin', '*'^)
+echo             self.end_headers^(^)
+echo             self.wfile.write^(json.dumps^(^{'success': True, 'path': filepath, 'filename': filename^}^).encode^(^)^)
+echo         except Exception as e:
+echo             print^(f'  [ERROR] Save screenshot failed: {e}'^)
+echo             self.send_response^(500^)
+echo             self.end_headers^(^)
+echo.
+echo print^(''^)
+echo print^('  SORCERESS LOCAL SERVER'^)
+echo print^('  ======================'^)
+echo print^(f'  Games:  {DIRECTORY}'^)
+echo print^(f'  Data:   {DATA_DIR}'^)
+echo print^(f'  URL:    http://localhost:{PORT}'^)
+echo print^(''^)
+echo print^('  API Endpoints:'^)
+echo print^('    GET  /api/prefs/[file]  - Load preferences'^)
+echo print^('    POST /api/save-prefs    - Save preferences'^)
+echo print^('    POST /api/save-image    - Save generated image'^)
+echo print^('    POST /api/save-screenshot - Save screenshot (base64)'^)
+echo print^('    GET  /api/images        - List saved images'^)
+echo print^(''^)
+echo print^('  Press Ctrl+C to stop'^)
+echo print^(''^)
+echo.
+echo with socketserver.TCPServer^(^('127.0.0.1', PORT^), SorceressHandler^) as httpd:
+echo     httpd.serve_forever^(^)
+) > "%TEMP%\\sorceress_server.py"
+
+echo  Starting CORS-enabled server...
+echo.
+echo  ----------------------------------------
+echo   http://localhost:${port}
+echo  ----------------------------------------
+echo.
+echo  Click SCAN in Sorceress Games page
+echo  Press Ctrl+C to stop the server
+echo.
+
+:: Run the server (pause on error)
+python "%TEMP%\\sorceress_server.py"
+if %errorlevel% neq 0 (
+    echo.
+    echo  ========================================
+    echo   [ERROR] Server failed to start!
+    echo  ========================================
+    echo.
+    echo  Common fixes:
+    echo    1. Port ${port} may already be in use
+    echo       - Open Task Manager, end any Python process
+    echo       - Or generate a new script with different port
+    echo.
+    echo    2. Firewall may be blocking the port
+    echo       - Allow Python through Windows Firewall
+    echo.
+    pause
+)
+`;
+        }
+        
+        function generateUnixSh(folderPath, port) {
+            return `#!/bin/bash
+
+echo ""
+echo "========================================"
+echo " SORCERESS LOCAL GAME SERVER"
+echo "========================================"
+echo ""
+echo " Games Folder: ${folderPath}"
+echo " Port: ${port}"
+echo ""
+
+# Check if Python is installed
+if ! command -v python3 &> /dev/null; then
+    if ! command -v python &> /dev/null; then
+        echo "[ERROR] Python is not installed!"
+        echo ""
+        echo "Install Python:"
+        echo "  Mac: brew install python3"
+        echo "  Linux: sudo apt install python3"
+        echo ""
+        exit 1
+    fi
+    PYTHON_CMD="python"
+else
+    PYTHON_CMD="python3"
+fi
+
+# Check if folder exists
+if [ ! -d "${folderPath}" ]; then
+    echo "[ERROR] Games folder not found:"
+    echo "${folderPath}"
+    echo ""
+    echo "Please check the path and regenerate the script."
+    echo ""
+    exit 1
+fi
+
+echo "----------------------------------------"
+echo " Server running at:"
+echo " http://localhost:${port}"
+echo "----------------------------------------"
+echo ""
+echo "Go to Sorceress Games page and click SCAN"
+echo ""
+echo "Press Ctrl+C to stop the server."
+echo ""
+
+# Create data directories
+mkdir -p "${folderPath}/sorceress-data/prefs"
+mkdir -p "${folderPath}/sorceress-data/images"
+
+# Run Python with full Sorceress server
+$PYTHON_CMD -c "
+import http.server
+import socketserver
+import json
+import os
+import urllib.request
+from datetime import datetime
+from urllib.parse import urlparse
+
+PORT = ${port}
+DIRECTORY = '${folderPath}'
+DATA_DIR = os.path.join(DIRECTORY, 'sorceress-data')
+PREFS_DIR = os.path.join(DATA_DIR, 'prefs')
+IMAGES_DIR = os.path.join(DATA_DIR, 'images')
+
+class SorceressHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=DIRECTORY, **kwargs)
+    
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+    
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.end_headers()
+    
+    def do_GET(self):
+        if self.path.startswith('/api/prefs/'):
+            self.handle_get_prefs()
+        elif self.path == '/api/images':
+            self.handle_list_images()
+        else:
+            # Check if requesting HTML - inject screenshot script
+            path = self.path.split('?')[0]
+            if path.endswith('.html') or path.endswith('/'):
+                self.serve_with_screenshot_script()
+            else:
+                super().do_GET()
+    
+    def serve_with_screenshot_script(self):
+        # Serve HTML with injected screenshot capture script
+        path = self.translate_path(self.path)
+        if os.path.isdir(path):
+            path = os.path.join(path, 'index.html')
+        
+        if not os.path.exists(path):
+            super().do_GET()
+            return
+        
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            # Inject screenshot capture script before </body>
+            screenshot_script = '''
+<script>
+// Sorceress Screenshot Capture - injected by local server
+window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'sorceress-capture') {
+        var canvas = document.querySelector('canvas');
+        if (!canvas) {
+            window.parent.postMessage({type: 'sorceress-capture-error', error: 'No canvas found'}, '*');
+            return;
+        }
+        try {
+            var dataUrl = canvas.toDataURL('image/png');
+            fetch('http://localhost:''' + str(PORT) + '''/api/save-screenshot', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    image: dataUrl,
+                    game: e.data.game || 'screenshot',
+                    size: e.data.size || ''
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(j) {
+                window.parent.postMessage({type: 'sorceress-capture-done', filename: j.filename, success: j.success}, '*');
+            })
+            .catch(function(err) {
+                window.parent.postMessage({type: 'sorceress-capture-error', error: err.toString()}, '*');
+            });
+        } catch(err) {
+            window.parent.postMessage({type: 'sorceress-capture-error', error: err.toString()}, '*');
+        }
+    }
+});
+console.log('📸 Sorceress screenshot capture ready');
+<\/script>
+'''
+            if '</body>' in content:
+                content = content.replace('</body>', screenshot_script + '</body>')
+            elif '</html>' in content:
+                content = content.replace('</html>', screenshot_script + '</html>')
+            else:
+                content += screenshot_script
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html')
+            self.send_header('Content-Length', len(content.encode('utf-8')))
+            self.end_headers()
+            self.wfile.write(content.encode('utf-8'))
+        except Exception as ex:
+            print(f'  [ERROR] Inject script failed: {ex}')
+            super().do_GET()
+    
+    def do_POST(self):
+        content_len = int(self.headers.get('Content-Length', 0))
+        body = self.rfile.read(content_len).decode('utf-8')
+        try:
+            data = json.loads(body) if body else {}
+        except:
+            data = {}
+        
+        if self.path == '/api/save-prefs':
+            self.handle_save_prefs(data)
+        elif self.path == '/api/save-image':
+            self.handle_save_image(data)
+        elif self.path == '/api/save-screenshot':
+            self.handle_save_screenshot(data)
+        else:
+            self.send_response(404)
+            self.end_headers()
+    
+    def handle_get_prefs(self):
+        filename = self.path.split('/')[-1]
+        filepath = os.path.join(PREFS_DIR, filename)
+        if os.path.exists(filepath):
+            with open(filepath, 'r') as f:
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(f.read().encode())
+        else:
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(b'{}')
+    
+    def handle_save_prefs(self, data):
+        filename = data.get('file', 'default.json')
+        prefs = data.get('data', {})
+        filepath = os.path.join(PREFS_DIR, filename)
+        with open(filepath, 'w') as f:
+            json.dump(prefs, f, indent=2)
+        print(f'  [SAVED] Prefs: {filename}')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps({'success': True}).encode())
+    
+    def handle_save_image(self, data):
+        image_url = data.get('imageUrl')
+        model_name = data.get('modelName', 'unknown')
+        prompt = data.get('prompt', '')[:100]
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        safe_model = ''.join(c if c.isalnum() else '_' for c in model_name)
+        filename = f'{timestamp}_{safe_model}.png'
+        filepath = os.path.join(IMAGES_DIR, filename)
+        try:
+            urllib.request.urlretrieve(image_url, filepath)
+            meta = {'prompt': data.get('prompt'), 'model': model_name, 'timestamp': timestamp, 'url': image_url}
+            with open(filepath + '.json', 'w') as f:
+                json.dump(meta, f, indent=2)
+            print(f'  [SAVED] Image: {filename}')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({'success': True, 'path': filepath}).encode())
+        except Exception as e:
+            print(f'  [ERROR] Save image failed: {e}')
+            self.send_response(500)
+            self.end_headers()
+    
+    def handle_list_images(self):
+        images = []
+        if os.path.exists(IMAGES_DIR):
+            for f in os.listdir(IMAGES_DIR):
+                if f.endswith('.png'):
+                    meta_path = os.path.join(IMAGES_DIR, f + '.json')
+                    meta = {}
+                    if os.path.exists(meta_path):
+                        with open(meta_path) as mf:
+                            meta = json.load(mf)
+                    images.append({'filename': f, 'path': f'/sorceress-data/images/{f}', **meta})
+        images.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(images).encode())
+    
+    def handle_save_screenshot(self, data):
+        base64_data = data.get('image', '')
+        game_name = data.get('game', 'screenshot')
+        size_name = data.get('size', '')
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        safe_game = ''.join(c if c.isalnum() else '_' for c in game_name)
+        filename = f'{safe_game}_{size_name}_{timestamp}.png'
+        screenshots_dir = os.path.join(DATA_DIR, 'screenshots')
+        os.makedirs(screenshots_dir, exist_ok=True)
+        filepath = os.path.join(screenshots_dir, filename)
+        try:
+            if base64_data.startswith('data:'):
+                base64_data = base64_data.split(',', 1)[1]
+            image_bytes = base64.b64decode(base64_data)
+            with open(filepath, 'wb') as f:
+                f.write(image_bytes)
+            print(f'  [SAVED] Screenshot: {filename}')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps({'success': True, 'path': filepath, 'filename': filename}).encode())
+        except Exception as e:
+            print(f'  [ERROR] Save screenshot failed: {e}')
+            self.send_response(500)
+            self.end_headers()
+
+print('')
+print('  SORCERESS LOCAL SERVER')
+print('  ======================')
+print(f'  Games:  {DIRECTORY}')
+print(f'  Data:   {DATA_DIR}')
+print(f'  URL:    http://localhost:{PORT}')
+print('')
+print('  API Endpoints:')
+print('    GET  /api/prefs/[file]  - Load preferences')
+print('    POST /api/save-prefs    - Save preferences')
+print('    POST /api/save-image    - Save generated image')
+print('    POST /api/save-screenshot - Save screenshot (base64)')
+print('    GET  /api/images        - List saved images')
+print('')
+print('  Press Ctrl+C to stop')
+print('')
+
+with socketserver.TCPServer(('127.0.0.1', PORT), SorceressHandler) as httpd:
+    httpd.serve_forever()
+"
+`;
+        }
+        
+        async function connectToLocalServer() {
+            const statusEl = document.getElementById('server-status');
+            const btn = document.getElementById('connect-server-btn');
+            
+            // Get server URL from localStorage (set by Dashboard)
+            serverUrl = localStorage.getItem(SERVER_URL_KEY) || 'http://localhost:8080';
+            serverUrl = serverUrl.replace(/\/$/, ''); // Remove trailing slash
+            
+            statusEl.textContent = 'Connecting...';
+            statusEl.style.color = '#4488ff';
+            btn.disabled = true;
+            btn.textContent = '...';
+            
+            try {
+                // Try to fetch the /games/ path from server
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                
+                const response = await fetch(serverUrl + '/games/', { 
+                    method: 'GET',
+                    mode: 'cors',
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!response.ok) {
+                    throw new Error('Server returned ' + response.status);
+                }
+                
+                // Parse the directory listing (Python http.server returns HTML)
+                const html = await response.text();
+                const games = parseDirectoryListing(html, serverUrl + '/games');
+                
+                if (games.length === 0) {
+                    statusEl.textContent = '⚠️ Connected but no game folders found';
+                    statusEl.style.color = '#ffaa00';
+                } else {
+                    localGames = games;
+                    statusEl.innerHTML = `✓ Found <strong>${games.length}</strong> game(s)`;
+                    statusEl.style.color = '#44ff44';
+                    renderGameList();
+                }
+                
+                console.log(`🖥️ Connected to ${serverUrl}/games/, found ${games.length} games`);
+                
+                // Fetch local IP from server status
+                try {
+                    const statusResponse = await fetch(serverUrl + '/api/status');
+                    if (statusResponse.ok) {
+                        const statusData = await statusResponse.json();
+                        console.log('📡 Server status response:', statusData);
+                        if (statusData.localIp) {
+                            serverLocalIp = statusData.localIp;
+                            serverPort = statusData.port || 8080;
+                            console.log(`🌐 Local network IP: ${serverLocalIp}:${serverPort}`);
+                        } else {
+                            console.log('⚠️ Server did not return localIp - re-download server script from Settings');
+                        }
+                    }
+                } catch (e) {
+                    console.log('⚠️ Could not fetch server status:', e.message);
+                }
+                
+            } catch (err) {
+                console.error('Failed to connect to server:', err);
+                let errorMsg = 'Configure server in Settings';
+                if (err.name === 'AbortError') {
+                    errorMsg = 'Connection timed out';
+                } else if (err.message.includes('Failed to fetch')) {
+                    errorMsg = 'Start server from Settings';
+                }
+                statusEl.innerHTML = `❌ Not connected<br><span style="font-size: 9px; color: #888;">${errorMsg}</span>`;
+                statusEl.style.color = '#ff4444';
+                localGames = [];
+                renderGameList();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 Refresh Games';
+            }
+        }
+        
+        function parseDirectoryListing(html, baseUrl) {
+            // Python's http.server returns an HTML page with links
+            // Parse it to find directory entries
+            const games = [];
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const links = doc.querySelectorAll('a');
+            
+            links.forEach(link => {
+                const href = link.getAttribute('href');
+                // Directory links end with / and aren't parent (..)
+                if (href && href.endsWith('/') && !href.startsWith('..') && !href.startsWith('?')) {
+                    const name = href.replace(/\/$/, '');
+                    if (name && !name.startsWith('.')) {
+                        games.push({
+                            id: 'local_' + name,
+                            name: name,
+                            type: 'local',
+                            url: baseUrl + '/' + name + '/',
+                            addedAt: new Date().toISOString()
+                        });
+                    }
+                }
+            });
+            
+            return games;
+        }
+        
+        function openLocalGame(game) {
+            console.log('🎮 Opening local game:', game.name);
+            currentGame = game;
+            
+            // Update UI
+            document.querySelectorAll('.game-item').forEach(el => el.classList.remove('active'));
+            document.querySelector(`[data-game-id="${game.id}"]`)?.classList.add('active');
+            
+            // Show editor
+            document.getElementById('welcome-screen').style.display = 'none';
+            document.getElementById('game-editor').style.display = 'flex';
+            updatePageTitle(game.name);
+            updateGameUrlDisplay();
+            
+            // Wait for layout to complete before loading iframe
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    loadLocalGameInIframe(game);
+                });
+            });
+        }
+        
+        function loadLocalGameInIframe(game) {
+            const container = document.getElementById('game-canvas-container');
+            container.innerHTML = '';
+            
+            // Create wrapper
+            const wrapper = document.createElement('div');
+            wrapper.id = 'game-wrapper';
+            container.appendChild(wrapper);
+            
+            // Get device size
+            const deviceSelect = document.getElementById('device-select');
+            const deviceKey = deviceSelect.value;
+            const deviceSize = getDeviceSize(deviceKey);
+            
+            // Create iframe - just load the URL directly!
+            const iframe = document.createElement('iframe');
+            iframe.id = 'game-iframe';
+            iframe.src = game.url + '?t=' + Date.now(); // Cache bust
+            iframe.style.border = 'none';
+            iframe.style.display = 'block';
+            iframe.style.background = '#000';
+            
+            if (deviceSize.width && deviceSize.height) {
+                iframe.style.width = deviceSize.width + 'px';
+                iframe.style.height = deviceSize.height + 'px';
+                iframe.style.border = '2px solid #444';
+                iframe.style.borderRadius = '10px';
+            } else {
+                // Responsive mode - CSS handles sizing
+                wrapper.classList.add('responsive-mode');
+            }
+            
+            // Apply zoom after iframe loads
+            iframe.onload = () => {
+                console.log('✅ Local game iframe loaded');
+                applyZoom();
+            };
+            
+            wrapper.appendChild(iframe);
+            // Also apply zoom immediately for layout
+            requestAnimationFrame(() => applyZoom());
+            
+            console.log('✅ Local game loaded:', game.url);
+        }
+
+        // Device size presets
+        // Parse device size from dropdown value (format: "WxH" or "responsive")
+        function getDeviceSize(deviceKey) {
+            if (deviceKey === 'responsive') {
+                return { width: null, height: null };
+            }
+            const parts = deviceKey.split('x');
+            if (parts.length === 2) {
+                return { width: parseInt(parts[0]), height: parseInt(parts[1]) };
+            }
+            return { width: null, height: null };
+        }
+
+        // Load saved games on startup
+        window.addEventListener('load', () => {
+            loadSavedGames();
+            
+            // Auto-connect to local server if URL was saved
+            const savedServerUrl = localStorage.getItem(SERVER_URL_KEY);
+            if (savedServerUrl) {
+                // Try to connect after a short delay
+                setTimeout(() => {
+                    connectToLocalServer();
+                }, 500);
+            }
+        });
+
+        // Parse GitHub repo input into usable URL
+        function parseRepoInput(input) {
+            input = input.trim();
+            
+            // Already a full URL
+            if (input.startsWith('http://') || input.startsWith('https://')) {
+                // Extract owner/repo from GitHub URL
+                const match = input.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+                if (match) {
+                    return {
+                        owner: match[1],
+                        repo: match[2].replace(/\.git$/, ''),
+                        fullUrl: input
+                    };
+                }
+                return null;
+            }
+            
+            // Shorthand: owner/repo
+            const parts = input.split('/');
+            if (parts.length === 2) {
+                return {
+                    owner: parts[0],
+                    repo: parts[1],
+                    fullUrl: `https://github.com/${parts[0]}/${parts[1]}`
+                };
+            }
+            
+            return null;
+        }
+
+        // Build the game URL (try GitHub Pages first, then jsDelivr)
+        function buildGameUrl(repoInfo) {
+            // Try GitHub Pages URL first
+            // Format: https://{owner}.github.io/{repo}/
+            return `https://${repoInfo.owner}.github.io/${repoInfo.repo}/`;
+        }
+
+        // Build jsDelivr CDN URL as fallback
+        function buildCdnUrl(repoInfo) {
+            // Format: https://cdn.jsdelivr.net/gh/{owner}/{repo}@main/
+            return `https://cdn.jsdelivr.net/gh/${repoInfo.owner}/${repoInfo.repo}@main/`;
+        }
+
+        function showError(msg) {
+            const errorEl = document.getElementById('repo-error');
+            errorEl.textContent = msg;
+            errorEl.style.display = 'block';
+            setTimeout(() => {
+                errorEl.style.display = 'none';
+            }, 5000);
+        }
+
+        function hideError() {
+            document.getElementById('repo-error').style.display = 'none';
+        }
+
+        async function addGameRepo() {
+            const input = document.getElementById('repo-input');
+            const btn = document.getElementById('add-repo-btn');
+            const value = input.value.trim();
+            
+            if (!value) {
+                showError('Please enter a GitHub repo URL or shorthand.');
+                return;
+            }
+            
+            const repoInfo = parseRepoInput(value);
+            if (!repoInfo) {
+                showError('Invalid format. Use "username/repo" or a full GitHub URL.');
+                return;
+            }
+            
+            // Check if already added
+            if (savedGames.some(g => g.owner === repoInfo.owner && g.repo === repoInfo.repo)) {
+                showError('This game is already in your list.');
+                return;
+            }
+            
+            // Disable button while checking
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner"></span>';
+            hideError();
+            
+            try {
+                // Try to verify the repo exists (GitHub API)
+                const apiUrl = `https://api.github.com/repos/${repoInfo.owner}/${repoInfo.repo}`;
+                const response = await fetch(apiUrl);
+                
+                if (!response.ok) {
+                    throw new Error('Repository not found or not accessible.');
+                }
+                
+                const repoData = await response.json();
+                
+                // Add to saved games
+                const gameEntry = {
+                    id: Date.now().toString(),
+                    name: repoData.name || repoInfo.repo,
+                    owner: repoInfo.owner,
+                    repo: repoInfo.repo,
+                    description: repoData.description || '',
+                    url: buildGameUrl(repoInfo),
+                    cdnUrl: buildCdnUrl(repoInfo),
+                    addedAt: new Date().toISOString()
+                };
+                
+                savedGames.push(gameEntry);
+                saveGamesToStorage();
+                renderGameList();
+                
+                // Clear input
+                input.value = '';
+                
+                // Open the game
+                openGame(gameEntry);
+                
+                console.log('✅ Added game:', gameEntry.name);
+                
+            } catch (err) {
+                console.error('Failed to add repo:', err);
+                showError(err.message || 'Failed to add repository.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '+ ADD';
+            }
+        }
+
+        function loadSavedGames() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                savedGames = stored ? JSON.parse(stored) : [];
+            } catch (err) {
+                console.error('Failed to load saved games:', err);
+                savedGames = [];
+            }
+            renderGameList();
+        }
+
+        function saveGamesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(savedGames));
+            } catch (err) {
+                console.error('Failed to save games:', err);
+            }
+        }
+
+        function renderGameList() {
+            const list = document.getElementById('game-list');
+            list.innerHTML = '';
+            
+            // Show local games if connected, otherwise show example game
+            if (localGames.length > 0) {
+                localGames.forEach(game => {
+                    const item = createGameItem(game, true);
+                    list.appendChild(item);
+                });
+            } else {
+                // Show example game when not connected
+                showExampleGames(list);
+            }
+        }
+        
+        function showExampleGames(container) {
+            // Add header for examples
+            const header = document.createElement('div');
+            header.style.cssText = 'padding: 10px 12px; color: #888; font-size: 10px; text-transform: uppercase; border-bottom: 1px solid #333;';
+            header.textContent = '📦 Example Games';
+            container.appendChild(header);
+            
+            const exampleGames = [
+                { id: 'space-invaders', name: 'Space Invaders', url: 'examples/space-invaders/index.html' }
+            ];
+            
+            exampleGames.forEach(game => {
+                const item = document.createElement('div');
+                item.className = 'game-item';
+                item.dataset.gameId = game.id;
+                item.innerHTML = `
+                    <span class="icon">🎮</span>
+                    <span class="name">${game.name}</span>
+                    <span class="example-badge" style="font-size: 8px; background: #ff44ff; color: #fff; padding: 2px 6px; border-radius: 8px; margin-left: auto;">EXAMPLE</span>
+                `;
+                item.addEventListener('click', () => loadExampleGame(game));
+                container.appendChild(item);
+            });
+            
+            // Add connect prompt
+            const prompt = document.createElement('div');
+            prompt.style.cssText = 'padding: 15px 12px; color: #666; font-size: 11px; text-align: center; border-top: 1px solid #333; margin-top: 10px;';
+            prompt.innerHTML = '⚙️ <a href="settings.html" style="color: #ff44ff;">Configure your server</a> to load your own games';
+            container.appendChild(prompt);
+            
+            // Auto-load the first example game
+            if (exampleGames.length > 0 && !currentGame) {
+                loadExampleGame(exampleGames[0]);
+            }
+        }
+        
+        function loadExampleGame(game) {
+            currentGame = game;
+            currentGame.type = 'example';
+            
+            // Show editor, hide welcome
+            document.getElementById('welcome-screen').style.display = 'none';
+            document.getElementById('game-editor').style.display = 'flex';
+            updatePageTitle(game.name);
+            updateGameUrlDisplay();
+            
+            // Get container
+            const container = document.getElementById('game-canvas-container');
+            container.innerHTML = '';
+            
+            // Create wrapper
+            const wrapper = document.createElement('div');
+            wrapper.id = 'game-wrapper';
+            wrapper.className = 'responsive-mode';
+            container.appendChild(wrapper);
+            
+            // Create iframe
+            const iframe = document.createElement('iframe');
+            iframe.id = 'game-iframe';
+            iframe.src = game.url;
+            iframe.style.border = 'none';
+            iframe.style.display = 'block';
+            iframe.style.background = '#000';
+            iframe.style.width = '100%';
+            iframe.style.height = '100%';
+            
+            iframe.onload = () => {
+                console.log('✅ Example game loaded');
+                applyZoom();
+            };
+            
+            wrapper.appendChild(iframe);
+            
+            // Update game item selection
+            document.querySelectorAll('.game-item').forEach(el => el.classList.remove('selected'));
+            document.querySelector(`[data-game-id="${game.id}"]`)?.classList.add('selected');
+            
+            // Apply zoom after layout
+            requestAnimationFrame(() => applyZoom());
+        }
+
+        function createGameItem(game, isLocal = false) {
+            const div = document.createElement('div');
+            div.className = 'game-item';
+            div.dataset.gameId = game.id;
+
+            const icon = document.createElement('span');
+            icon.className = 'icon';
+            icon.textContent = isLocal ? '📁' : '🎮';
+
+            const info = document.createElement('div');
+            info.className = 'info';
+            
+            const nameSpan = document.createElement('div');
+            nameSpan.className = 'name';
+            nameSpan.textContent = game.name;
+            
+            const repoSpan = document.createElement('div');
+            repoSpan.className = 'repo-url';
+            repoSpan.textContent = isLocal ? 'Local folder' : `${game.owner}/${game.repo}`;
+            
+            info.appendChild(nameSpan);
+            info.appendChild(repoSpan);
+
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+
+            if (!isLocal) {
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'action-btn delete';
+            deleteBtn.textContent = '✕';
+            deleteBtn.title = 'Remove game';
+            deleteBtn.onclick = (e) => {
+                e.stopPropagation();
+                removeGame(game.id);
+            };
+            actions.appendChild(deleteBtn);
+            }
+
+            div.appendChild(icon);
+            div.appendChild(info);
+            div.appendChild(actions);
+
+            div.onclick = () => {
+                if (isLocal) {
+                    openLocalGame(game);
+                } else {
+                    openGame(game);
+                }
+            };
+
+            return div;
+        }
+
+        function removeGame(gameId) {
+            if (!confirm('Remove this game from your list?')) return;
+            
+            savedGames = savedGames.filter(g => g.id !== gameId);
+            saveGamesToStorage();
+            renderGameList();
+            
+            if (currentGame && currentGame.id === gameId) {
+                currentGame = null;
+                document.getElementById('welcome-screen').style.display = 'block';
+                document.getElementById('game-editor').style.display = 'none';
+                document.getElementById('game-canvas-container').innerHTML = '';
+                updatePageTitle(); // Reset to default title
+            }
+            
+            console.log('🗑️ Removed game');
+        }
+
+        function openGame(game) {
+            console.log('🎮 Opening game:', game.name);
+            currentGame = game;
+
+            // Update UI
+            document.querySelectorAll('.game-item').forEach(el => el.classList.remove('active'));
+            document.querySelector(`[data-game-id="${game.id}"]`)?.classList.add('active');
+
+            // Show editor, hide welcome
+            document.getElementById('welcome-screen').style.display = 'none';
+            document.getElementById('game-editor').style.display = 'flex';
+            updatePageTitle(game.name);
+            updateGameUrlDisplay();
+
+            // Update zoom display
+            document.getElementById('zoom-display').textContent = `${Math.round(zoomLevel * 100)}%`;
+
+            // Wait for layout to complete before loading iframe
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+            loadGameInIframe(game);
+                });
+            });
+        }
+
+        function loadGameInIframe(game) {
+            const container = document.getElementById('game-canvas-container');
+            container.innerHTML = '';
+
+            // Create wrapper
+            const wrapper = document.createElement('div');
+            wrapper.id = 'game-wrapper';
+            container.appendChild(wrapper);
+
+            // Get device size
+            const deviceSelect = document.getElementById('device-select');
+            const deviceKey = deviceSelect.value;
+            const deviceSize = getDeviceSize(deviceKey);
+
+            // Create iframe
+            const iframe = document.createElement('iframe');
+            iframe.id = 'game-iframe';
+            iframe.style.border = 'none';
+            iframe.style.display = 'block';
+            iframe.style.background = '#000';
+            
+            // Try GitHub Pages URL first
+            iframe.src = game.url + '?t=' + Date.now();
+            
+            // Handle load errors - try CDN fallback
+            iframe.onerror = () => {
+                console.log('⚠️ GitHub Pages failed, trying CDN...');
+                iframe.src = game.cdnUrl + 'index.html?t=' + Date.now();
+            };
+
+            // Apply device size
+            if (deviceSize.width && deviceSize.height) {
+                iframe.style.width = deviceSize.width + 'px';
+                iframe.style.height = deviceSize.height + 'px';
+                iframe.style.border = '2px solid #444';
+                iframe.style.borderRadius = '10px';
+            } else {
+                // Responsive mode - CSS handles sizing
+                wrapper.classList.add('responsive-mode');
+            }
+
+            // Apply zoom after iframe loads
+            iframe.onload = () => {
+                console.log('✅ Game iframe loaded');
+                applyZoom();
+            };
+
+            wrapper.appendChild(iframe);
+            // Also apply zoom immediately for layout
+            requestAnimationFrame(() => applyZoom());
+
+            console.log(`✅ Loading game from ${game.url}`);
+        }
+
+        function reloadGame() {
+            if (!currentGame) return;
+            
+            const iframe = document.getElementById('game-iframe');
+            if (iframe) {
+                try {
+                    // Try to get the current page URL from the iframe
+                    // This works for same-origin (local server) games
+                    const currentUrl = iframe.contentWindow.location.href;
+                    if (currentUrl && currentUrl !== 'about:blank') {
+                        console.log('🔄 Reloading current page:', currentUrl);
+                        iframe.src = currentUrl;
+                        return;
+                    }
+                } catch (e) {
+                    // Cross-origin - can't access iframe location
+                    // Fall back to reloading base game URL
+                    console.log('🔄 Cross-origin iframe, reloading base URL');
+                }
+            }
+            
+            // Fallback: reload from base game URL
+            if (currentGame.type === 'local') {
+                loadLocalGameInIframe(currentGame);
+            } else {
+            loadGameInIframe(currentGame);
+            }
+        }
+
+        function hardRefreshGame() {
+            // Force a complete cache bypass by reloading with hardRefresh parameter
+            if (!currentGame) return;
+            
+            const cacheBuster = Date.now() + '_' + Math.random().toString(36).substring(7);
+            const iframe = document.getElementById('game-iframe');
+            
+            // Try to get current page URL for same-origin iframes
+            let urlToReload = currentGame.url;
+            if (iframe) {
+                try {
+                    const currentUrl = iframe.contentWindow.location.href;
+                    if (currentUrl && currentUrl !== 'about:blank') {
+                        // Use current page, not base URL
+                        urlToReload = currentUrl.split('?')[0];
+                        console.log('⚡ Hard refresh current page:', urlToReload);
+                    }
+                } catch (e) {
+                    // Cross-origin, use base URL
+                    console.log('⚡ Cross-origin, hard refresh base URL');
+                }
+            }
+            
+            // Add cache buster
+            const baseUrl = urlToReload.split('?')[0];
+            const refreshUrl = baseUrl + '?hardRefresh=' + cacheBuster;
+            
+            if (iframe) {
+                iframe.src = refreshUrl;
+            } else {
+                // Fallback: use existing load functions
+                const originalUrl = currentGame.url;
+                currentGame.url = refreshUrl;
+                
+            if (currentGame.type === 'local') {
+                loadLocalGameInIframe(currentGame);
+            } else {
+                loadGameInIframe(currentGame);
+            }
+            
+            currentGame.url = originalUrl;
+            }
+            
+            console.log('⚡ Hard refresh completed');
+        }
+
+        function openInNewTab() {
+            if (!currentGame) return;
+            // Both local server games and GitHub games now have URLs
+            const url = currentGame.url || currentGame.cdnUrl;
+            if (url) {
+                window.open(url, '_blank');
+        }
+            }
+
+        function updateGameUrlDisplay() {
+            const urlDisplay = document.getElementById('game-url-display');
+            const urlText = document.getElementById('game-url-text');
+            const networkDisplay = document.getElementById('game-network-url');
+            const networkText = document.getElementById('game-network-text');
+            
+            if (!currentGame || !currentGame.url) {
+                urlDisplay.style.display = 'none';
+                networkDisplay.style.display = 'none';
+                return;
+            }
+            
+            // Show localhost URL
+            urlText.textContent = currentGame.url;
+            urlDisplay.style.display = 'flex';
+            
+            // Show network URL if available (for local games only)
+            if (serverLocalIp && currentGame.type === 'local' && currentGame.url.includes('localhost')) {
+                const networkUrl = currentGame.url.replace('localhost', serverLocalIp);
+                networkText.textContent = networkUrl;
+                networkDisplay.style.display = 'flex';
+                } else {
+                networkDisplay.style.display = 'none';
+            }
+        }
+        
+        function copyGameUrl() {
+            if (!currentGame) return;
+            
+            const urlDisplay = document.getElementById('game-url-display');
+            const url = currentGame.url || currentGame.cdnUrl;
+            
+            if (url) {
+                navigator.clipboard.writeText(url).then(() => {
+                    // Show copied feedback
+                    urlDisplay.classList.add('copied');
+                    const urlText = document.getElementById('game-url-text');
+                    const originalText = urlText.textContent;
+                    urlText.textContent = '✓ Copied!';
+                    
+                    setTimeout(() => {
+                        urlDisplay.classList.remove('copied');
+                        urlText.textContent = originalText;
+                    }, 1500);
+                });
+        }
+        }
+        
+        function copyNetworkUrl() {
+            if (!currentGame || !serverLocalIp) return;
+            
+            const networkDisplay = document.getElementById('game-network-url');
+            const networkUrl = currentGame.url.replace('localhost', serverLocalIp);
+            
+            navigator.clipboard.writeText(networkUrl).then(() => {
+                // Show copied feedback
+                networkDisplay.classList.add('copied');
+                const networkText = document.getElementById('game-network-text');
+                const originalText = networkText.textContent;
+                networkText.textContent = '✓ Copied!';
+                
+                setTimeout(() => {
+                    networkDisplay.classList.remove('copied');
+                    networkText.textContent = originalText;
+                }, 1500);
+            });
+            }
+            
+        // Repo input removed - server config now in Dashboard
+
+        // Zoom functions
+        function zoomIn() {
+            if (zoomLevel >= 2.0) return;
+            zoomLevel += 0.1;
+            applyZoom();
+        }
+        
+        function zoomOut() {
+            if (zoomLevel <= 0.3) return;
+            zoomLevel -= 0.1;
+            applyZoom();
+            }
+
+        function resetZoom() {
+            zoomLevel = 1.0;
+            applyZoom();
+        }
+
+        function setDeviceSize() {
+            if (!currentGame) return;
+            
+            const iframe = document.getElementById('game-iframe');
+            const wrapper = document.getElementById('game-wrapper');
+            
+            // If no iframe exists yet, load the game
+            if (!iframe) {
+                if (currentGame.type === 'local') {
+                    loadLocalGameInIframe(currentGame);
+                } else {
+                    loadGameInIframe(currentGame);
+                }
+                return;
+            }
+            
+            // Get new device size
+            const deviceSelect = document.getElementById('device-select');
+            const deviceKey = deviceSelect.value;
+            const deviceSize = getDeviceSize(deviceKey);
+            
+            // Update iframe dimensions
+            if (deviceSize.width && deviceSize.height) {
+                iframe.style.width = deviceSize.width + 'px';
+                iframe.style.height = deviceSize.height + 'px';
+                iframe.style.border = '2px solid #444';
+                iframe.style.borderRadius = '10px';
+                wrapper.classList.remove('responsive-mode');
+            } else {
+                // Responsive mode
+                wrapper.classList.add('responsive-mode');
+            }
+            
+            // Re-apply zoom to adjust scaling
+            applyZoom();
+            
+            // Dispatch resize event to iframe to trigger game's resize handlers
+            try {
+                if (iframe.contentWindow) {
+                    iframe.contentWindow.dispatchEvent(new Event('resize'));
+                }
+            } catch (e) {
+                // Cross-origin iframe, can't dispatch event
+                console.log('Could not dispatch resize event to iframe');
+            }
+        }
+
+        function applyZoom() {
+            const container = document.getElementById('game-canvas-container');
+            const wrapper = document.getElementById('game-wrapper');
+            const iframe = document.getElementById('game-iframe');
+
+            if (!iframe || !container || !wrapper) return;
+
+            document.getElementById('zoom-display').textContent = `${Math.round(zoomLevel * 100)}%`;
+
+            const deviceSelect = document.getElementById('device-select');
+            const deviceKey = deviceSelect.value;
+            const deviceSize = getDeviceSize(deviceKey);
+
+            if (!deviceSize.width || !deviceSize.height) {
+                // Responsive mode - let CSS handle sizing
+                wrapper.classList.add('responsive-mode');
+                wrapper.style.transform = `scale(${zoomLevel})`;
+                wrapper.style.transformOrigin = 'center center';
+                return;
+            }
+            
+            wrapper.classList.remove('responsive-mode');
+
+            const containerWidth = container.clientWidth - 40;
+            const containerHeight = container.clientHeight - 40;
+
+            const scaleX = containerWidth / deviceSize.width;
+            const scaleY = containerHeight / deviceSize.height;
+            const fitScale = Math.min(scaleX, scaleY);
+            const finalScale = fitScale * zoomLevel;
+
+            wrapper.style.width = (deviceSize.width * finalScale) + 'px';
+            wrapper.style.height = (deviceSize.height * finalScale) + 'px';
+
+            iframe.style.transform = `scale(${finalScale})`;
+            iframe.style.transformOrigin = 'top left';
+            iframe.style.position = 'absolute';
+            iframe.style.top = '0';
+            iframe.style.left = '0';
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (document.getElementById('game-editor').style.display !== 'none') {
+                applyZoom();
+            }
+        });
+    </script>
+</body>
+
+</html>

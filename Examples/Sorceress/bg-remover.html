@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BG Remover - Sorceress</title>
+    <script>
+        // Tauri API - only available in Tauri app, not browser
+        window.tauriInvoke = null;
+    </script>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+        }
+        
+        .sidebar {
+            background: #111;
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        
+        .sidebar h3 {
+            color: #ff44ff;
+            font-size: 14px;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #333;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        .control-group label {
+            display: block;
+            color: #aaa;
+            font-size: 10px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        
+        .upload-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background: #44ff44;
+            color: #000;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        .upload-btn:hover {
+            background: #55ff55;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        
+        .btn:hover {
+            background: #444;
+        }
+        
+        .btn.primary {
+            background: #4488ff;
+            border-color: #5599ff;
+        }
+        
+        .btn.primary:hover {
+            background: #5599ff;
+        }
+        
+        .btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        
+        .info {
+            background: #1a1a1a;
+            padding: 10px;
+            border-radius: 3px;
+            border: 1px solid #333;
+            margin-top: 10px;
+        }
+        
+        .info-line {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            margin-bottom: 5px;
+            color: #888;
+        }
+        
+        .info-line span:last-child {
+            color: #44ff44;
+            font-weight: bold;
+        }
+        
+        .main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            position: relative;
+            overflow: auto;
+            padding: 20px;
+        }
+        
+        .canvas-wrapper {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .canvas-wrapper.active {
+            display: block;
+        }
+        
+        .image-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            padding: 20px;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+        }
+        
+        .image-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: #111;
+            border: 2px solid #333;
+            border-radius: 5px;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .image-box:hover {
+            border-color: #44ff44;
+            transform: translateY(-2px);
+        }
+        
+        .image-box.selected {
+            border-color: #4488ff;
+            background: #1a1a2a;
+        }
+        
+        .image-box.processed {
+            border-color: #44ff44;
+        }
+        
+        .image-box.processing {
+            border-color: #ffaa44;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .image-label {
+            color: #aaa;
+            font-size: 9px;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .image-status {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 3px 6px;
+            border-radius: 3px;
+            font-size: 8px;
+            font-weight: bold;
+        }
+        
+        .image-status.pending {
+            color: #888;
+        }
+        
+        .image-status.processing {
+            color: #ffaa44;
+        }
+        
+        .image-status.complete {
+            color: #44ff44;
+        }
+        
+        .image-canvas {
+            display: block;
+            width: 100%;
+            height: 150px;
+            object-fit: contain;
+            border: 1px solid #222;
+            background: 
+                repeating-conic-gradient(#0a0a0a 0% 25%, #151515 0% 50%) 
+                50% / 10px 10px;
+            image-rendering: pixelated;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #666;
+            max-width: 500px;
+        }
+        
+        .empty-state h2 {
+            color: #888;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+        
+        .empty-state p {
+            font-size: 12px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        .preview-sidebar {
+            background: #111;
+            border-left: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        
+        .preview-sidebar h3 {
+            color: #ff44ff;
+            font-size: 14px;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #333;
+        }
+        
+        .save-options {
+            margin-bottom: 15px;
+        }
+        
+        input[type="text"], select {
+            width: 100%;
+            padding: 8px;
+            background: #0a0a0a;
+            border: 1px solid #555;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            border-radius: 3px;
+            margin-bottom: 10px;
+        }
+        
+        select {
+            cursor: pointer;
+        }
+        
+        select:hover {
+            border-color: #44ff44;
+        }
+        
+        .instructions {
+            background: #1a1a1a;
+            padding: 15px;
+            border-radius: 3px;
+            border: 1px solid #333;
+            margin-top: 15px;
+        }
+        
+        .instructions h4 {
+            color: #44ff44;
+            font-size: 11px;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .instructions li {
+            font-size: 10px;
+            color: #888;
+            margin-bottom: 6px;
+            padding-left: 15px;
+            position: relative;
+        }
+        
+        .instructions li:before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: #44ff44;
+        }
+        
+        .status-message {
+            padding: 10px;
+            background: #1a1a1a;
+            border: 1px solid #555;
+            border-radius: 3px;
+            margin-top: 10px;
+            font-size: 10px;
+            text-align: center;
+        }
+        
+        .status-message.processing {
+            border-color: #4488ff;
+            color: #4488ff;
+        }
+        
+        .status-message.success {
+            border-color: #44ff44;
+            color: #44ff44;
+        }
+        
+        .status-message.error {
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Left Sidebar: Controls -->
+        <div class="sidebar">
+            <h3>🪄 BG REMOVER v4</h3>
+            
+            <div class="control-group">
+                <label>Upload Image(s)</label>
+                <button class="upload-btn" onclick="document.getElementById('file-input').click()">📁 CHOOSE IMAGE(S)</button>
+                <input type="file" id="file-input" accept="image/*" multiple style="display: none;">
+            </div>
+            
+            <div class="control-group">
+                <label>AI Model</label>
+                <select id="model-select">
+                    <option value="bria/remove-background">Bria RMBG 2.0 (~$0.0026/image)</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Actions</label>
+                <button class="btn primary" id="remove-bg-btn" disabled>🪄 REMOVE BACKGROUND</button>
+                <button class="btn primary" id="batch-remove-btn" disabled style="display: none;">🪄 PROCESS ALL (<span id="batch-count">0</span>)</button>
+                <button class="btn" id="reset-btn" disabled>↺ RESET</button>
+            </div>
+            
+            <div id="image-info" class="info" style="display: none;">
+                <div class="info-line">
+                    <span>Images Loaded:</span>
+                    <span id="images-loaded">0</span>
+                </div>
+                <div class="info-line">
+                    <span>Processed:</span>
+                    <span id="images-processed">0</span>
+                </div>
+                <div class="info-line">
+                    <span>Status:</span>
+                    <span id="status">Ready</span>
+                </div>
+            </div>
+            
+            <div id="status-message" class="status-message" style="display: none;"></div>
+            
+            <div class="instructions">
+                <h4>📖 How to Use</h4>
+                <ul>
+                    <li>Upload one or more images</li>
+                    <li>Single: Click on image to process</li>
+                    <li>Batch: Use "Process All" button</li>
+                    <li>AI removes backgrounds</li>
+                    <li>Save individually or batch save</li>
+                    <li>Original filenames preserved</li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- Main Canvas Area -->
+        <div class="main" id="main-area">
+            <div class="empty-state">
+                <h2>🪄 BG REMOVER</h2>
+                <p>
+                    Upload one or more images to remove backgrounds using AI.<br><br>
+                    Powered by Bria AI's RMBG 2.0 model, this tool uses advanced AI
+                    to seamlessly remove backgrounds while preserving fine details
+                    and creating natural, transparent edges.<br><br>
+                    Perfect for creating sprite cutouts, product photos, and clean assets.<br><br>
+                    <strong>Batch processing supported!</strong> Upload multiple images at once.
+                </p>
+            </div>
+            <div class="canvas-wrapper" id="canvas-wrapper">
+                <div class="image-container" id="image-container">
+                    <!-- Images will be added dynamically here -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Sidebar: Save -->
+        <div class="preview-sidebar">
+            <h3>💾 SAVE</h3>
+            
+            <div class="save-options">
+                <label style="display: block; color: #aaa; font-size: 10px; margin-bottom: 8px;">
+                    FILENAME (for single selection)
+                </label>
+                <input type="text" id="filename-input" placeholder="image_no_bg">
+                <button class="btn primary" id="save-btn" disabled>💾 SAVE SELECTED</button>
+                <button class="btn primary" id="batch-save-btn" disabled style="display: none;">💾 SAVE ALL (<span id="save-count">0</span>)</button>
+            </div>
+            
+            <div class="instructions">
+                <h4>✨ Features</h4>
+                <ul>
+                    <li>Best quality, 256 transparency levels</li>
+                    <li>Preserves fine details & edges</li>
+                    <li>PNG output with full alpha channel</li>
+                    <li>Batch processing support</li>
+                </ul>
+            </div>
+            
+            <div class="instructions">
+                <h4>💡 Tips</h4>
+                <ul>
+                    <li>Works best with clear subjects</li>
+                    <li>Good lighting helps accuracy</li>
+                    <li>Processing takes 5-15 seconds</li>
+                    <li>Supports most image formats</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        const images = []; // Array of { id, file, filename, sourceImg, resultImg, status: 'pending'|'processing'|'complete'|'error', element }
+        let selectedImageId = null;
+        
+        // Get API key from centralized settings
+        function getApiKey() {
+            if (!window.SorceressAPI || !window.SorceressAPI.hasApiKey()) {
+                alert('⚠️ No Replicate API key configured!\n\nClick the ⚙️ Settings button in the navigation bar to add your API key.');
+                return null;
+            }
+            return window.SorceressAPI.getApiKey();
+        }
+        
+        // Elements
+        const fileInput = document.getElementById('file-input');
+        const modelSelect = document.getElementById('model-select');
+        const imageContainer = document.getElementById('image-container');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const emptyState = document.querySelector('.empty-state');
+        const removeBgBtn = document.getElementById('remove-bg-btn');
+        const batchRemoveBtn = document.getElementById('batch-remove-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const batchSaveBtn = document.getElementById('batch-save-btn');
+        const filenameInput = document.getElementById('filename-input');
+        const imageInfo = document.getElementById('image-info');
+        const statusMessage = document.getElementById('status-message');
+        
+        // File upload handler
+        fileInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+            
+            // Require subscription to use BG remover
+            if (!await requireSubscriptionForAction('remove backgrounds from images')) {
+                e.target.value = '';
+                return;
+            }
+            
+            console.log(`📁 Loading ${files.length} file(s)...`);
+            
+            for (const file of files) {
+                await loadImage(file);
+            }
+            
+            // Auto-select the first image if only one was uploaded
+            if (images.length === 1) {
+                selectImage(images[0].id);
+            }
+            
+            updateUI();
+        });
+        
+        async function loadImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        // Extract filename without extension
+                        const filename = file.name.replace(/\.[^/.]+$/, '');
+                        
+                        const id = Date.now() + Math.random();
+                        const imageData = {
+                            id,
+                            file,
+                            filename: filename,
+                            originalFilename: filename,
+                            sourceImg: img,
+                            resultImg: null,
+                            status: 'pending',
+                            element: null
+                        };
+                        
+                        images.push(imageData);
+                        createImageElement(imageData);
+                        
+                        console.log('✅ Image loaded:', file.name, img.width, '×', img.height);
+                        resolve();
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        function createImageElement(imageData) {
+            const box = document.createElement('div');
+            box.className = 'image-box';
+            box.dataset.id = imageData.id;
+            
+            const status = document.createElement('div');
+            status.className = 'image-status pending';
+            status.textContent = 'PENDING';
+            
+            const label = document.createElement('div');
+            label.className = 'image-label';
+            label.textContent = imageData.originalFilename;
+            label.title = imageData.file.name;
+            
+            const canvas = document.createElement('canvas');
+            canvas.className = 'image-canvas';
+            canvas.width = imageData.sourceImg.width;
+            canvas.height = imageData.sourceImg.height;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(imageData.sourceImg, 0, 0);
+            
+            box.appendChild(status);
+            box.appendChild(label);
+            box.appendChild(canvas);
+            
+            box.addEventListener('click', () => selectImage(imageData.id));
+            
+            imageContainer.appendChild(box);
+            imageData.element = box;
+        }
+        
+        function selectImage(id) {
+            // Deselect all
+            document.querySelectorAll('.image-box').forEach(box => {
+                box.classList.remove('selected');
+            });
+            
+            const imageData = images.find(img => img.id === id);
+            if (!imageData) return;
+            
+            selectedImageId = id;
+            imageData.element.classList.add('selected');
+            
+            // Update filename input
+            filenameInput.value = imageData.filename;
+            
+            // Enable/disable single remove/save buttons
+            removeBgBtn.disabled = imageData.status !== 'pending';
+            saveBtn.disabled = imageData.status !== 'complete';
+            
+            updateUI();
+        }
+        
+        function updateUI() {
+            const totalImages = images.length;
+            const processedImages = images.filter(img => img.status === 'complete').length;
+            const pendingImages = images.filter(img => img.status === 'pending').length;
+            
+            // Update info display
+            document.getElementById('images-loaded').textContent = totalImages;
+            document.getElementById('images-processed').textContent = processedImages;
+            
+            // Show/hide UI elements
+            if (totalImages > 0) {
+                emptyState.style.display = 'none';
+                canvasWrapper.classList.add('active');
+                imageInfo.style.display = 'block';
+                resetBtn.disabled = false;
+                
+                // Show batch buttons if multiple images
+                if (totalImages > 1) {
+                    batchRemoveBtn.style.display = 'block';
+                    batchSaveBtn.style.display = 'block';
+                    document.getElementById('batch-count').textContent = pendingImages;
+                    document.getElementById('save-count').textContent = processedImages;
+                    batchRemoveBtn.disabled = pendingImages === 0;
+                    batchSaveBtn.disabled = processedImages === 0;
+                } else {
+                    batchRemoveBtn.style.display = 'none';
+                    batchSaveBtn.style.display = 'none';
+                }
+            } else {
+                emptyState.style.display = 'block';
+                canvasWrapper.classList.remove('active');
+                imageInfo.style.display = 'none';
+                removeBgBtn.disabled = true;
+                resetBtn.disabled = true;
+                saveBtn.disabled = true;
+                batchRemoveBtn.style.display = 'none';
+                batchSaveBtn.style.display = 'none';
+            }
+        }
+        
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = 'status-message ' + type;
+            statusMessage.style.display = 'block';
+            document.getElementById('status').textContent = message;
+        }
+        
+        function hideStatus() {
+            statusMessage.style.display = 'none';
+        }
+        
+        function updateImageStatus(imageData, status, statusText) {
+            imageData.status = status;
+            const statusEl = imageData.element.querySelector('.image-status');
+            statusEl.textContent = statusText;
+            statusEl.className = 'image-status ' + status;
+            
+            imageData.element.classList.remove('pending', 'processing', 'processed');
+            if (status === 'complete') {
+                imageData.element.classList.add('processed');
+            } else if (status === 'processing') {
+                imageData.element.classList.add('processing');
+            }
+        }
+        
+        async function removeBackground(imageData) {
+            updateImageStatus(imageData, 'processing', 'PROCESSING');
+            
+            // Resize if too large (Netlify has ~1MB payload limit)
+            const maxSize = 1500;
+            let width = imageData.sourceImg.width;
+            let height = imageData.sourceImg.height;
+            
+            if (width > maxSize || height > maxSize) {
+                const scale = maxSize / Math.max(width, height);
+                width = Math.round(width * scale);
+                height = Math.round(height * scale);
+                console.log(`📐 Resizing from ${imageData.sourceImg.width}x${imageData.sourceImg.height} to ${width}x${height}`);
+            }
+            
+            // Create temp canvas for this image
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(imageData.sourceImg, 0, 0, width, height);
+            
+            // Use JPEG for smaller file size
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            console.log(`📦 Image data size: ${Math.round(imageDataUrl.length / 1024)}KB`);
+            
+            try {
+                console.log('🪄 Removing background for:', imageData.originalFilename);
+                
+                const apiKey = getApiKey();
+                if (!apiKey) {
+                    throw new Error('API key not configured');
+                }
+                
+                const selectedModel = modelSelect.value;
+                console.log('🤖 Using model:', selectedModel);
+                
+                // Create prediction via Netlify function
+                const createResponse = await fetch('/.netlify/functions/replicate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'create',
+                        apiKey: apiKey,
+                        model: selectedModel,
+                        input: { image: imageDataUrl }
+                    })
+                });
+                
+                if (!createResponse.ok) {
+                    const error = await createResponse.json();
+                    throw new Error(error.detail || error.error || 'API error');
+                }
+                
+                const prediction = await createResponse.json();
+                console.log('📡 Prediction created:', prediction.id);
+                
+                // Poll for result
+                const resultUrl = await pollForBgResult(prediction.urls.get, apiKey);
+                
+                console.log('✅ Background removed:', imageData.originalFilename);
+                
+                // Download result image
+                const imageResponse = await fetch(resultUrl);
+                const imageBlob = await imageResponse.blob();
+                const resultDataUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(imageBlob);
+                });
+                
+                // Load result image
+                const resultImg = new Image();
+                await new Promise((resolve, reject) => {
+                    resultImg.onload = resolve;
+                    resultImg.onerror = reject;
+                    resultImg.src = resultDataUrl;
+                });
+                
+                imageData.resultImg = resultImg;
+                
+                // Log dimensions for debugging
+                console.log(`📐 Original: ${imageData.sourceImg.width}×${imageData.sourceImg.height}px`);
+                console.log(`📐 Result: ${resultImg.width}×${resultImg.height}px`);
+                
+                // Update canvas to show result
+                const canvasEl = imageData.element.querySelector('.image-canvas');
+                canvasEl.width = resultImg.width;
+                canvasEl.height = resultImg.height;
+                const canvasCtx = canvasEl.getContext('2d');
+                canvasCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+                canvasCtx.drawImage(resultImg, 0, 0);
+                
+                updateImageStatus(imageData, 'complete', '✓ DONE');
+                
+            } catch (err) {
+                console.error('❌ Failed to remove background:', err);
+                updateImageStatus(imageData, 'error', 'ERROR');
+                throw err;
+            }
+        }
+        
+        async function pollForBgResult(pollUrl, apiKey) {
+            let attempts = 0;
+            const maxAttempts = 60; // 1 minute max
+            
+            while (attempts < maxAttempts) {
+                const response = await fetch('/.netlify/functions/replicate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'poll',
+                        apiKey: apiKey,
+                        pollUrl: pollUrl
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to check status');
+                }
+                
+                const result = await response.json();
+                
+                if (result.status === 'succeeded') {
+                    return Array.isArray(result.output) ? result.output[0] : result.output;
+                } else if (result.status === 'failed') {
+                    throw new Error(result.error || 'Processing failed');
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                attempts++;
+            }
+            
+            throw new Error('Processing timed out');
+        }
+        
+        removeBgBtn.addEventListener('click', async () => {
+            if (!selectedImageId) return;
+            
+            const imageData = images.find(img => img.id === selectedImageId);
+            if (!imageData || imageData.status !== 'pending') return;
+            
+            showStatus('Processing...', 'processing');
+            removeBgBtn.disabled = true;
+            
+            try {
+                await removeBackground(imageData);
+                showStatus('Complete!', 'success');
+                saveBtn.disabled = false;
+                setTimeout(() => hideStatus(), 3000);
+            } catch (err) {
+                showStatus('Error: ' + err.message, 'error');
+                setTimeout(() => hideStatus(), 5000);
+            } finally {
+                removeBgBtn.disabled = false;
+                updateUI();
+            }
+        });
+        
+        batchRemoveBtn.addEventListener('click', async () => {
+            const pendingImages = images.filter(img => img.status === 'pending');
+            if (pendingImages.length === 0) return;
+            
+            showStatus(`Processing ${pendingImages.length} images...`, 'processing');
+            batchRemoveBtn.disabled = true;
+            removeBgBtn.disabled = true;
+            
+            let completed = 0;
+            let failed = 0;
+            
+            for (const imageData of pendingImages) {
+                try {
+                    await removeBackground(imageData);
+                    completed++;
+                    showStatus(`Processing ${completed}/${pendingImages.length}...`, 'processing');
+                } catch (err) {
+                    failed++;
+                }
+                updateUI();
+            }
+            
+            if (failed === 0) {
+                showStatus(`✅ All ${completed} images processed!`, 'success');
+            } else {
+                showStatus(`⚠ ${completed} succeeded, ${failed} failed`, 'error');
+            }
+            
+            setTimeout(() => hideStatus(), 5000);
+            batchRemoveBtn.disabled = false;
+            removeBgBtn.disabled = false;
+            updateUI();
+        });
+        
+        resetBtn.addEventListener('click', () => {
+            // Clear all images
+            images.length = 0;
+            imageContainer.innerHTML = '';
+            selectedImageId = null;
+            
+            fileInput.value = '';
+            filenameInput.value = '';
+            
+            hideStatus();
+            document.getElementById('status').textContent = 'Ready';
+            
+            updateUI();
+        });
+        
+        function getLocalServerUrl() {
+            return localStorage.getItem('sorceress_server_url') || 'http://localhost:8080';
+        }
+        
+        async function saveToLocalServer(base64Data, filename, originalFilename) {
+            try {
+                const response = await fetch(getLocalServerUrl() + '/api/save-file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        folder: 'bg-remover',
+                        base64: base64Data,
+                        filename: filename + '.png',
+                        meta: {
+                            originalFilename,
+                            timestamp: new Date().toISOString()
+                        }
+                    })
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('✅ BG Remover image saved to local server:', result.path);
+                    return true;
+                }
+            } catch (e) {
+                console.log('📁 Local server not running - not saved locally');
+            }
+            return false;
+        }
+        
+        function saveImage(imageData) {
+            if (!imageData.resultImg) return;
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = imageData.resultImg.width;
+            canvas.height = imageData.resultImg.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(imageData.resultImg, 0, 0);
+            
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = imageData.filename + '.png';
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                console.log('✅ Saved image:', imageData.filename + '.png');
+            }, 'image/png');
+            
+            // Also save to local server
+            const base64 = canvas.toDataURL('image/png');
+            saveToLocalServer(base64, imageData.filename, imageData.filename);
+        }
+        
+        saveBtn.addEventListener('click', () => {
+            if (!selectedImageId) return;
+            
+            const imageData = images.find(img => img.id === selectedImageId);
+            if (!imageData || imageData.status !== 'complete') return;
+            
+            // Update filename from input
+            imageData.filename = filenameInput.value.trim() || imageData.filename;
+            
+            const originalText = saveBtn.textContent;
+            saveBtn.textContent = '⏳ SAVING...';
+            saveBtn.disabled = true;
+            
+            saveImage(imageData);
+            
+            saveBtn.textContent = '✅ SAVED!';
+            setTimeout(() => {
+                saveBtn.textContent = originalText;
+                saveBtn.disabled = false;
+            }, 2000);
+        });
+        
+        batchSaveBtn.addEventListener('click', () => {
+            const completedImages = images.filter(img => img.status === 'complete');
+            if (completedImages.length === 0) return;
+            
+            const originalText = batchSaveBtn.textContent;
+            batchSaveBtn.textContent = '⏳ SAVING...';
+            batchSaveBtn.disabled = true;
+            
+            // Small delay between downloads to avoid browser blocking
+            let delay = 0;
+            completedImages.forEach((imageData, index) => {
+                setTimeout(() => {
+                    saveImage(imageData);
+                    if (index === completedImages.length - 1) {
+                        batchSaveBtn.textContent = '✅ ALL SAVED!';
+                        setTimeout(() => {
+                            batchSaveBtn.innerHTML = originalText;
+                            batchSaveBtn.disabled = false;
+                        }, 2000);
+                    }
+                }, delay);
+                delay += 100; // 100ms between each download
+            });
+        });
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sorceress</title>
+    <link rel="icon" type="image/x-icon" href="logo.png">
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #e8e8e8;
+            min-height: 100vh;
+        }
+        .main {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        h1 {
+            font-size: 1.8rem;
+            margin: 10px 0 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 20px;
+        }
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .stat {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 14px;
+        }
+        .stat .label { color: #aab; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+        .stat .value { font-size: 1.6rem; font-weight: 800; margin-top: 6px; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin: 10px 0 0;
+            flex-wrap: wrap;
+        }
+        button {
+            background: linear-gradient(135deg, #6c5ce7, #a855f7);
+            border: none;
+            color: #fff;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        button:hover { filter: brightness(1.05); }
+        .muted { color: #9aa; }
+        .error {
+            margin-top: 12px;
+            color: #ff6b6b;
+            background: rgba(255, 71, 87, 0.12);
+            border: 1px solid rgba(255, 71, 87, 0.25);
+            padding: 12px;
+            border-radius: 12px;
+        }
+        .loading { color: #aaa; margin-top: 8px; }
+        @media (max-width: 720px) {
+            .row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="main">
+        <h1>📈 Dashboard</h1>
+        <div class="card">
+            <div class="muted" id="today-label">Today (UTC): —</div>
+
+            <div class="row">
+                <div class="stat">
+                    <div class="label">Sales today</div>
+                    <div class="value" id="today-sales">—</div>
+                </div>
+                <div class="stat">
+                    <div class="label">Revenue today (USD)</div>
+                    <div class="value" id="today-revenue">—</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="refresh">Refresh</button>
+                <span class="muted" id="asof"></span>
+            </div>
+
+            <div class="loading" id="loading" style="display:none;">Loading…</div>
+            <div class="error" id="error" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <script>
+        const ADMIN_EMAIL = 'email@arron.cool';
+
+        async function requireAdmin() {
+            const ok = await SorceressAuth.requireAuth();
+            if (!ok) return false;
+            const user = await SorceressAuth.getCurrentUser();
+            if (!user || (user.email || '').toLowerCase() !== ADMIN_EMAIL) {
+                document.body.innerHTML = '<div style="padding:40px;color:#ff6b6b;font-family:Segoe UI,system-ui">Admin only.</div>';
+                return false;
+            }
+            return true;
+        }
+
+        function utcDayKey(d) {
+            return new Date(d).toISOString().slice(0, 10);
+        }
+
+        function money(n) {
+            if (typeof n !== 'number') return '—';
+            return '$' + n.toFixed(2);
+        }
+
+        async function fetchSales(days) {
+            const session = await SorceressAuth.getSession();
+            const token = session?.access_token;
+            const res = await fetch(`/.netlify/functions/admin-sales-daily?days=${encodeURIComponent(days)}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+            return data;
+        }
+
+        async function load() {
+            const loading = document.getElementById('loading');
+            const err = document.getElementById('error');
+            err.style.display = 'none';
+            loading.style.display = 'block';
+
+            try {
+                const today = utcDayKey(new Date());
+                document.getElementById('today-label').textContent = `Today (UTC): ${today}`;
+
+                // Pull last 2 days so "today" is definitely present even around UTC boundaries
+                const report = await fetchSales(2);
+                const days = report.days || [];
+                const todayRow = days.find(d => d.date === today) || { count: 0, revenue_usd: 0 };
+
+                document.getElementById('today-sales').textContent = String(todayRow.count ?? 0);
+                document.getElementById('today-revenue').textContent = money(typeof todayRow.revenue_usd === 'number' ? todayRow.revenue_usd : 0);
+                document.getElementById('asof').textContent = 'As of ' + new Date().toLocaleString();
+            } catch (e) {
+                err.textContent = e?.message || String(e);
+                err.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!await requireAdmin()) return;
+            document.getElementById('refresh').addEventListener('click', load);
+            load();
+        });
+    </script>
+</body>
+</html>
+
+

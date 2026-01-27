@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorceress - Dev Testing</title>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: #111;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 18px;
+            margin-top: 15px;
+        }
+
+        h1 {
+            font-size: 22px;
+            color: #ff44ff;
+            margin-top: 10px;
+        }
+
+        .warning {
+            background: rgba(255, 170, 68, 0.08);
+            border: 1px solid rgba(255, 170, 68, 0.35);
+            color: #ffaa44;
+            border-radius: 10px;
+            padding: 14px;
+            line-height: 1.6;
+            font-size: 12px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .section-title {
+            color: #44ff44;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .hint {
+            color: #888;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 12px;
+        }
+
+        .btn {
+            padding: 10px 14px;
+            border: 1px solid #555;
+            background: #333;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .btn:hover { background: #444; }
+
+        .btn.primary {
+            background: #44ff44;
+            color: #000;
+            border-color: #44ff44;
+        }
+
+        .btn.primary:hover { background: #55ff55; }
+
+        code {
+            background: #000;
+            border: 1px solid #222;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #ff44ff;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>🧪 Dev Testing</h1>
+
+        <div class="card warning">
+            <strong>Developer-only page.</strong> Anything here may be experimental and may change without notice.
+            If you're a regular user, you can ignore this page.
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="section-title">📸 Store Screenshot Capture Server (Experimental)</div>
+                <div class="hint">
+                    This downloads an <strong>experimental</strong> local server script that injects a capture bridge into games served from <code>/games/</code>.
+                    The Games page uses this bridge to capture store-ready screenshots (iOS / Google Play / Desktop).
+                </div>
+                <div class="row">
+                    <button class="btn primary" onclick="downloadDevScreenshotServer('windows')">⬇ Windows (.bat)</button>
+                    <button class="btn primary" onclick="downloadDevScreenshotServer('unix')">⬇ Mac/Linux (.sh)</button>
+                </div>
+                <div class="row">
+                    <button class="btn" onclick="downloadDevScreenshotServerPy()">⬇ Python Only (.py)</button>
+                </div>
+                <div class="hint" style="margin-top:10px;">
+                    Uses your current Settings values: <code>sorceress_server_port</code> + <code>sorceress_games_folder</code>.
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="section-title">ℹ️ Notes</div>
+                <div class="hint">
+                    - The stable Settings downloads (<code>sorceress-server.bat</code>/<code>.sh</code>) remain unchanged for normal users.<br>
+                    - Once this capture bridge is proven safe, we can merge the injection into the main server script so screenshots work “out of the box”.<br>
+                    - If you change your Games folder path, update it in <code>Settings</code> first.
+                </div>
+                <div class="row">
+                    <a class="btn" href="make-games.html" style="text-decoration:none; display:inline-flex; align-items:center;">↩ Back to Games</a>
+                    <a class="btn" href="settings.html" style="text-decoration:none; display:inline-flex; align-items:center;">⚙ Settings</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SERVER_URL_KEY = 'sorceress_server_url';
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function sanitizeFilename(name) {
+            return String(name || 'file').replace(/[\\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_').slice(0, 80);
+        }
+
+        function getSettingsOrAlert() {
+            const gamesFolder = localStorage.getItem('sorceress_games_folder') || '';
+            const rawServerUrl = (localStorage.getItem(SERVER_URL_KEY) || 'http://localhost:8080').replace(/\/$/, '');
+            const port = localStorage.getItem('sorceress_server_port') || '';
+            if (!gamesFolder) {
+                alert('Set your Games Folder Path in Settings first (Settings → Games Folder).');
+                return null;
+            }
+            return { gamesFolder, rawServerUrl, port };
+        }
+
+        function buildCaptureBridgeJs() {
+            return `
+(function(){
+  function largestCanvas(){
+    const canvases = Array.from(document.querySelectorAll('canvas'));
+    if (!canvases.length) return null;
+    canvases.sort((a,b)=> (b.width*b.height)-(a.width*a.height));
+    return canvases[0];
+  }
+
+  function tryPhaserSnapshot(cb, errCb){
+    try{
+      const g = window.game || window.__game || null;
+      if (g && g.renderer && typeof g.renderer.snapshot === 'function'){
+        g.renderer.snapshot((image)=> {
+          try{
+            if (image && image.src) return cb(image.src);
+            errCb('Phaser snapshot returned no image');
+          }catch(e){ errCb(e && e.message || String(e)); }
+        });
+        return true;
+      }
+    }catch(e){}
+    return false;
+  }
+
+  function handleSetSize(msg){
+    try{
+      const w = parseInt(msg.width,10);
+      const h = parseInt(msg.height,10);
+      const canvas = largestCanvas();
+      if (canvas){
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+      }
+      if (window.dispatchEvent){
+        window.dispatchEvent(new Event('resize'));
+      }
+      try{
+        const g = window.game || window.__game || null;
+        if (g && g.scale && typeof g.scale.resize === 'function'){
+          g.scale.resize(w,h);
+        }
+      }catch(e){}
+    }catch(e){}
+  }
+
+  window.addEventListener('message', (ev)=>{
+    const msg = ev.data;
+    if (!msg || !msg.type) return;
+    if (msg.type === 'SORCERESS_CAPTURE_PING'){
+      window.parent.postMessage({ type:'SORCERESS_CAPTURE_PONG', requestId: msg.requestId }, '*');
+      return;
+    }
+    if (msg.type === 'SORCERESS_SET_SIZE'){
+      handleSetSize(msg);
+      return;
+    }
+    if (msg.type === 'SORCERESS_CAPTURE_REQUEST'){
+      const requestId = msg.requestId;
+      const fail = (error)=> window.parent.postMessage({ type:'SORCERESS_CAPTURE_ERROR', requestId, error: String(error||'capture failed') }, '*');
+      const ok = (dataUrl)=> window.parent.postMessage({ type:'SORCERESS_CAPTURE_RESULT', requestId, dataUrl }, '*');
+
+      if (tryPhaserSnapshot(ok, fail)) return;
+      try{
+        const canvas = largestCanvas();
+        if (!canvas) return fail('No canvas found to capture');
+        const dataUrl = canvas.toDataURL('image/png');
+        ok(dataUrl);
+      }catch(e){
+        fail(e && e.message || String(e));
+      }
+    }
+  });
+})();`;
+        }
+
+        function buildPy({ gamesFolder, port }) {
+            const escapedFolder = gamesFolder.replace(/\\/g, '\\\\');
+            const captureBridgeJs = buildCaptureBridgeJs();
+            const bridgeEscapedForPyTriple = captureBridgeJs
+                .replace(/\\/g, '\\\\')
+                .replace(/"""/g, '\\"""');
+
+            return `import http.server
+import socketserver
+import os
+import sys
+import re
+
+GAMES_DIR = r"${escapedFolder}"
+PORT = ${parseInt(port || '8080', 10)}
+
+CAPTURE_BRIDGE = r"""<script>${bridgeEscapedForPyTriple}<\\/script>"""
+
+class SorceressGameHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=GAMES_DIR, **kwargs)
+
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def do_GET(self):
+        # Inject capture bridge into HTML under /games/
+        if self.path.startswith('/games/') and (self.path.endswith('.html') or self.path.endswith('.htm')):
+            fspath = self.translate_path(self.path.replace('/games/', '/'))
+            if os.path.isfile(fspath) and fspath.lower().endswith(('.html', '.htm')):
+                try:
+                    with open(fspath, 'rb') as f:
+                        raw = f.read()
+                    try:
+                        html = raw.decode('utf-8')
+                    except:
+                        html = raw.decode('latin-1')
+                    if '</body>' in html.lower():
+                        html = re.sub(r'</body\\s*>', CAPTURE_BRIDGE + '\\n</body>', html, flags=re.IGNORECASE)
+                    else:
+                        html = html + '\\n' + CAPTURE_BRIDGE
+                    data = html.encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                except Exception:
+                    pass
+        return super().do_GET()
+
+def main():
+    if not os.path.isdir(GAMES_DIR):
+        print('ERROR: Games folder not found:', GAMES_DIR)
+        sys.exit(1)
+    with socketserver.TCPServer(('127.0.0.1', PORT), SorceressGameHandler) as httpd:
+        print('')
+        print('SORCERESS GAME SERVER (dev testing: screenshots)')
+        print('===============================================')
+        print('Games:', GAMES_DIR)
+        print('URL:   http://localhost:%d/games/' % PORT)
+        print('')
+        print('Open Sorceress → Games page, then click "Refresh Games".')
+        print('Press Ctrl+C to stop.')
+        print('')
+        httpd.serve_forever()
+
+if __name__ == '__main__':
+    main()
+`;
+        }
+
+        function downloadDevScreenshotServerPy() {
+            const s = getSettingsOrAlert();
+            if (!s) return;
+            const py = buildPy({ gamesFolder: s.gamesFolder, port: s.port || '8080' });
+            downloadBlob(new Blob([py], { type: 'text/x-python' }), 'sorceress-game-server-dev-testing.py');
+        }
+
+        function downloadDevScreenshotServer(platform) {
+            const s = getSettingsOrAlert();
+            if (!s) return;
+
+            const port = (s.port || '8080').trim() || '8080';
+            const py = buildPy({ gamesFolder: s.gamesFolder, port });
+
+            if (platform === 'windows') {
+                // Writing Python via `echo` is fragile on Windows because parentheses/special chars break CMD parsing.
+                // Use base64 + PowerShell decode instead (robust, and keeps the window open on failure).
+                const pyBase64 = btoa(unescape(encodeURIComponent(py)));
+                const bat = `@echo off
+setlocal
+title Sorceress Dev Testing Server (Screenshots)
+color 0A
+
+echo.
+echo  ==========================================
+echo   SORCERESS DEV TESTING SERVER (Screenshots)
+echo  ==========================================
+echo.
+
+                set "PYTHON_CMD="
+
+REM Prefer the same behavior as the stable Settings .bat (most installs expose `python`)
+python --version >nul 2>&1
+if not errorlevel 1 set "PYTHON_CMD=python"
+
+if "%PYTHON_CMD%"=="" (
+  py -3 --version >nul 2>&1
+  if not errorlevel 1 set "PYTHON_CMD=py -3"
+)
+
+if "%PYTHON_CMD%"=="" (
+  py --version >nul 2>&1
+  if not errorlevel 1 set "PYTHON_CMD=py"
+)
+
+if "%PYTHON_CMD%"=="" (
+  python3 --version >nul 2>&1
+  if not errorlevel 1 set "PYTHON_CMD=python3"
+)
+
+if "%PYTHON_CMD%"=="" (
+  echo [ERROR] Python not found.
+  echo Install Python and check "Add Python to PATH".
+  echo Or ensure the Python launcher "py" is installed.
+  echo.
+  pause
+  exit /b 1
+)
+
+set PORT=${port}
+set PYFILE=%TEMP%\\sorceress_game_server_dev_testing.py
+
+echo Writing server to: %PYFILE%
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$b='${pyBase64}'; $bytes=[System.Convert]::FromBase64String($b); $s=[System.Text.Encoding]::UTF8.GetString($bytes); Set-Content -Path '%PYFILE%' -Value $s -Encoding UTF8"
+if %errorlevel% neq 0 (
+  echo [ERROR] Failed to write the Python server file.
+  echo.
+  pause
+  exit /b 1
+)
+
+echo.
+echo  Running: %PYFILE%
+echo.
+%PYTHON_CMD% "%PYFILE%"
+echo.
+echo Server exited with code %errorlevel%.
+pause
+`;
+                downloadBlob(new Blob([bat], { type: 'application/bat' }), 'sorceress-server-dev-testing-screenshots.bat');
+                return;
+            }
+
+            const sh = `#!/bin/bash
+set -e
+echo ""
+echo "=========================================="
+echo " SORCERESS DEV TESTING SERVER (Screenshots)"
+echo "=========================================="
+echo ""
+
+PORT="${port}"
+PYFILE="/tmp/sorceress_game_server_dev_testing.py"
+
+if command -v python3 &> /dev/null; then
+  PYTHON_CMD="python3"
+elif command -v python &> /dev/null; then
+  PYTHON_CMD="python"
+else
+  echo "[ERROR] Python is not installed."
+  exit 1
+fi
+
+cat > "$PYFILE" << 'PYEOF'
+${py}
+PYEOF
+
+echo "Running: $PYFILE"
+$PYTHON_CMD "$PYFILE"
+`;
+            downloadBlob(new Blob([sh], { type: 'application/x-sh' }), 'sorceress-server-dev-testing-screenshots.sh');
+        }
+    </script>
+</body>
+</html>
+
+

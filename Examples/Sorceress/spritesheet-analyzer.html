@@ -1,0 +1,3632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sprite Analyzer - Sorceress</title>
+    <script src="auth.js"></script>
+    <script src="shared-header.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr 400px;
+            height: calc(100vh - 40px);
+            margin-top: 40px;
+        }
+        
+        /* LEFT SIDEBAR - Upload Zone */
+        .sidebar {
+            background: #111;
+            border-right: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar h3 {
+            padding: 10px;
+            background: #1a1a1a;
+            border-bottom: 2px solid #333;
+            font-size: 11px;
+            color: #44ff44;
+        }
+        
+        .upload-zone {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            border: 3px dashed #444;
+            margin: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            min-height: 200px;
+        }
+        
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: #44ff44;
+            background: rgba(68, 255, 68, 0.1);
+        }
+        
+        .upload-zone .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .upload-zone .text {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.6;
+        }
+        
+        .upload-zone .text strong {
+            color: #44ff44;
+        }
+        
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            max-height: 300px;
+        }
+        
+        .file-item {
+            padding: 8px 10px;
+            margin-bottom: 4px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        
+        .file-item:hover { background: #2a2a2a; }
+        .file-item.active { background: #2a4a2a; border-color: #44ff44; }
+        
+        .file-item .name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .file-item .remove {
+            background: #ff4444;
+            border: none;
+            color: #fff;
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 10px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .file-item:hover .remove { opacity: 1; }
+        
+        .clear-all-btn {
+            margin: 8px 15px 15px;
+            padding: 8px;
+            background: #ff4444;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-size: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        
+        .clear-all-btn:hover { background: #ff5555; }
+        
+        /* MIDDLE - Spritesheet Preview */
+        .main {
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow: hidden;
+            background: #0a0a0a;
+        }
+        
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .editor-header h2 {
+            color: #aa44ff;
+            font-size: 18px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 6px 12px;
+            border: 1px solid #555;
+            background: #333;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        
+        .btn:hover { background: #444; }
+        .btn.download { background: #4488ff; }
+        
+        .grid-controls {
+            background: #111;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #333;
+            margin-bottom: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .grid-controls label {
+            font-size: 10px;
+            color: #aaa;
+        }
+        
+        .grid-controls input {
+            width: 100%;
+            padding: 5px;
+            background: #222;
+            border: 1px solid #444;
+            color: #ffff00;
+            font-size: 11px;
+            text-align: center;
+            font-weight: bold;
+            border-radius: 3px;
+        }
+        
+        .auto-detect-btn {
+            padding: 8px;
+            background: #aa44ff;
+            border: 1px solid #cc66ff;
+            color: #fff;
+            cursor: pointer;
+            font-size: 9px;
+            border-radius: 3px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        
+        .auto-detect-btn:hover { background: #bb55ff; }
+        
+        .preview-container {
+            flex: 1;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 5px;
+            padding: 20px;
+            overflow: auto;
+            position: relative;
+        }
+        
+        .preview-wrapper {
+            display: inline-block;
+            position: relative;
+            min-width: 100%;
+            min-height: 100%;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+            background: rgba(0,0,0,0.8);
+            padding: 5px 8px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            z-index: 100;
+        }
+        
+        .zoom-controls button {
+            width: 28px;
+            height: 28px;
+            background: #333;
+            border: 1px solid #555;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .zoom-controls button:hover {
+            background: #444;
+            border-color: #44ff44;
+        }
+        
+        .zoom-controls .zoom-level {
+            color: #44ff44;
+            font-size: 11px;
+            font-weight: bold;
+            min-width: 45px;
+            text-align: center;
+            line-height: 28px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #666;
+        }
+        
+        .empty-state .icon { font-size: 64px; margin-bottom: 15px; }
+        .empty-state .text { font-size: 14px; }
+        
+        canvas {
+            image-rendering: pixelated;
+            display: block;
+        }
+        
+        #grid-overlay {
+            position: absolute;
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+        
+        /* RIGHT SIDEBAR - Animation Preview & Info */
+        .sidebar-right {
+            background: #111;
+            border-left: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        
+        .animation-preview {
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .animation-preview h4 {
+            color: #44ff44;
+            margin-bottom: 10px;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        .anim-controls {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .anim-control-row {
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .anim-control-row label {
+            font-size: 10px;
+            color: #aaa;
+        }
+        
+        .anim-control-row input {
+            padding: 4px;
+            background: #222;
+            border: 1px solid #444;
+            color: #ffff00;
+            font-size: 11px;
+            text-align: center;
+            border-radius: 3px;
+        }
+        
+        .anim-buttons {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        
+        .anim-buttons button {
+            flex: 1;
+            padding: 6px;
+            background: #333;
+            border: 1px solid #555;
+            color: #fff;
+            cursor: pointer;
+            font-size: 10px;
+            border-radius: 3px;
+        }
+        
+        .anim-buttons button.play { background: #44ff44; color: #000; }
+        
+        #anim-canvas {
+            background: repeating-linear-gradient(45deg, #222 0px, #222 10px, #2a2a2a 10px, #2a2a2a 20px);
+            border: 2px solid #555;
+            margin-bottom: 10px;
+        }
+        
+        .frame-info {
+            font-size: 10px;
+            color: #888;
+            text-align: center;
+        }
+        
+        .info-group {
+            background: #1a1a1a;
+            padding: 12px;
+            border-radius: 5px;
+            border: 1px solid #333;
+            margin-bottom: 12px;
+        }
+        
+        .info-group h4 {
+            color: #88ff88;
+            margin-bottom: 8px;
+            font-size: 11px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 10px;
+        }
+        
+        .info-label { color: #aaa; }
+        .info-value { color: #ffff00; font-weight: bold; }
+        
+        #code-output, #multi-code-output {
+            width: 100%;
+            height: 120px;
+            background: #000;
+            border: 1px solid #555;
+            padding: 8px;
+            font-size: 9px;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+        }
+        
+        #multi-code-output {
+            height: 180px;
+        }
+        
+        .btn-copy {
+            width: 100%;
+            padding: 8px;
+            background: #4488ff;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-size: 10px;
+            border-radius: 3px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .btn-copy:hover { background: #5599ff; }
+        
+        .info-tip {
+            font-size: 9px;
+            color: #666;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- LEFT SIDEBAR - Upload Zone -->
+        <div class="sidebar">
+            <h3>🖼️ SPRITE FILES</h3>
+            
+            <div class="upload-zone" id="upload-zone">
+                <div class="icon">📁</div>
+                <div class="text">
+                    <strong>Drop sprites here</strong><br>
+                    or click to browse<br><br>
+                    PNG, JPG, GIF, WebP
+                </div>
+            </div>
+            
+            <input type="file" id="file-input" accept="image/*" multiple style="display: none;">
+            
+            <div class="file-list" id="file-list">
+                <!-- Uploaded files will appear here -->
+            </div>
+            
+            <button class="clear-all-btn" id="clear-all" style="display: none;">🗑️ CLEAR ALL</button>
+        </div>
+        
+        <!-- MIDDLE - Spritesheet Preview -->
+        <div class="main">
+            <div class="editor-header">
+                <h2 id="filename-display">No file loaded</h2>
+                <div class="controls">
+                    <button class="btn download" onclick="downloadCurrentSprite()">💾 DOWNLOAD</button>
+                </div>
+            </div>
+            
+            <div class="grid-controls">
+                <div>
+                    <label>Grid Columns</label>
+                    <input type="number" id="cols-input" value="3" min="1" max="50" oninput="updateGrid()">
+                </div>
+                <div>
+                    <label>Grid Rows</label>
+                    <input type="number" id="rows-input" value="2" min="1" max="50" oninput="updateGrid()">
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 5px;">
+                    <label style="display: flex; align-items: center; gap: 5px;">
+                        <input type="checkbox" id="show-grid" checked onchange="toggleGrid()">
+                        Show Grid
+                    </label>
+                    <div style="display: flex; gap: 5px;">
+                    <button class="auto-detect-btn" onclick="autoDetectAll()">🤖 AUTO-DETECT</button>
+                        <button class="auto-detect-btn" onclick="batchAutoDetect()" style="background: #ff8800; border-color: #ffaa44;" title="Auto-detect ALL uploaded sheets">📦 BATCH AUTO-DETECT</button>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px;">
+                        <label style="font-size: 9px; color: #888;">Batch FPS:</label>
+                        <input type="number" id="batch-fps" value="30" min="1" max="60" style="width: 50px; padding: 3px; background: #222; border: 1px solid #444; color: #ffff00; font-size: 10px; text-align: center; border-radius: 3px;">
+                        <button class="auto-detect-btn" onclick="applyBatchFPS()" style="padding: 4px 8px; font-size: 8px;" title="Apply FPS to all sheets">APPLY ALL</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="preview-container" id="preview-container">
+                <div class="zoom-controls" id="zoom-controls" style="display: none;">
+                    <button onclick="zoomOut()" title="Zoom Out">−</button>
+                    <span class="zoom-level" id="zoom-level">100%</span>
+                    <button onclick="zoomIn()" title="Zoom In">+</button>
+                    <button onclick="zoomFit()" title="Fit to Window">⊡</button>
+                    <button onclick="zoomFitWidth()" title="Fit Width (100% width)">↔</button>
+                    <button onclick="zoom100()" title="100% (Actual Size)">1:1</button>
+                </div>
+                <div class="empty-state" id="empty-state">
+                    <div class="icon">🖼️</div>
+                    <div class="text">Upload a spritesheet to analyze</div>
+                </div>
+                <div class="preview-wrapper" id="preview-wrapper" style="display: none;">
+                    <canvas id="preview-canvas"></canvas>
+                    <canvas id="grid-overlay"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- RIGHT SIDEBAR - Animation Preview & Info -->
+        <div class="sidebar-right">
+            <div class="animation-preview">
+                <h4>▶️ ANIMATION PREVIEW</h4>
+                
+                <div class="anim-controls">
+                    <div class="anim-control-row">
+                        <label>Preview Width:</label>
+                        <input type="number" id="preview-width" value="246" min="16" max="1024" step="2" oninput="updateAnimationPreview()">
+                    </div>
+                    <div class="anim-control-row">
+                        <label>FPS:</label>
+                        <input type="number" id="fps-input" value="30" min="1" max="60" oninput="updateFPS()">
+                    </div>
+                    <div class="anim-control-row">
+                        <label>Start Frame:</label>
+                        <input type="number" id="start-frame" value="0" min="0" oninput="updateFrameRange()">
+                    </div>
+                    <div class="anim-control-row">
+                        <label>End Frame:</label>
+                        <input type="number" id="end-frame" value="0" min="0" oninput="updateFrameRange()">
+                    </div>
+                </div>
+                
+                <div class="anim-buttons">
+                    <button class="play" onclick="toggleAnimation()">▶ PLAY</button>
+                    <button onclick="stopAnimation()">⏹ STOP</button>
+                </div>
+                
+                <canvas id="anim-canvas"></canvas>
+                <div class="frame-info" id="frame-info">Frame #0</div>
+            </div>
+            
+            <div class="info-group">
+                <h4>🎯 Frame Selection</h4>
+                <div id="selection-info" style="font-size: 12px; color: #44ff44; margin-bottom: 8px;">0 of 0 frames selected</div>
+                <div style="display: flex; gap: 5px; margin-bottom: 8px;">
+                    <button class="btn-copy" onclick="selectAllFrames()" style="flex: 1; font-size: 10px; padding: 5px;">Select All</button>
+                    <button class="btn-copy" onclick="clearFrameSelection()" style="flex: 1; font-size: 10px; padding: 5px; background: #555;">Clear</button>
+                </div>
+                <div style="font-size: 9px; color: #888; line-height: 1.4;">
+                    <strong>Click</strong> = select frame<br>
+                    <strong>Ctrl+Click</strong> = toggle frame<br>
+                    <strong>Shift+Click</strong> = select range<br>
+                    <strong>Drag</strong> = select multiple<br>
+                    <strong>Double-click</strong> = select/deselect all
+                </div>
+            </div>
+            
+            <div class="info-group" id="generate-section" style="display: none;">
+                <h4>✂️ Batch Export</h4>
+                <button class="btn-copy" onclick="generateNewSpriteSheets()" style="background: linear-gradient(135deg, #44aa44, #228822);">
+                    ✂️ GENERATE NEW SPRITE SHEETS
+                </button>
+                <div style="font-size: 9px; color: #888; margin-top: 5px;">
+                    Creates new sprite sheets using only the visually selected frames
+                </div>
+            </div>
+            
+            <div class="info-group">
+                <h4>📐 Image Info</h4>
+                <div class="info-row">
+                    <span class="info-label">Width:</span>
+                    <span class="info-value" id="img-width">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Height:</span>
+                    <span class="info-value" id="img-height">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">File Size:</span>
+                    <span class="info-value" id="img-size">-</span>
+                </div>
+            </div>
+            
+            <div class="info-group">
+                <h4>🎯 Frame Info</h4>
+                <div class="info-row">
+                    <span class="info-label">Frame Width:</span>
+                    <span class="info-value" id="frame-width">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Frame Height:</span>
+                    <span class="info-value" id="frame-height">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Total Frames:</span>
+                    <span class="info-value" id="total-frames">-</span>
+                </div>
+            </div>
+            
+            <div class="info-group">
+                <h4>⚙️ Phaser Code</h4>
+                <button class="btn-copy" onclick="copyPhaserCode()">📋 COPY CODE</button>
+                <textarea id="code-output" readonly placeholder="Load sprite to generate code..."></textarea>
+            </div>
+            
+            <div class="info-group" id="multi-sheet-section" style="display: none;">
+                <h4>📦 Multi-Sheet Phaser Code</h4>
+                <button class="btn-copy" onclick="copyMultiSheetCode()" style="background: #ff8800;">📋 COPY ALL</button>
+                <textarea id="multi-code-output" readonly placeholder="Configure multiple sheets to generate combined code..."></textarea>
+                <div style="font-size: 9px; color: #888; margin-top: 5px;">
+                    <span id="configured-count">0</span> of <span id="total-count">0</span> sheets configured
+                </div>
+            </div>
+            
+            <div class="info-tip">
+                💡 Click 🤖 AUTO-DETECT to analyze grid & used frames • Use 📦 BATCH to detect all sheets at once
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let uploadedFiles = []; // Array of { name, dataUrl, blob, file, config }
+        let currentFile = null;
+        let currentImage = null;
+        let imageWidth = 0;
+        let imageHeight = 0;
+        let fileSize = 0;
+        let cols = 3;
+        let rows = 2;
+        let startFrame = 0;
+        let endFrame = 0;
+        let animationFrame = 0;
+        let isAnimating = false;
+        let animationInterval = null;
+        let zoomMode = 'fitWidth'; // 'fit', 'fitWidth', '100', or a number for custom zoom
+        let customZoomLevel = 1.0;
+
+        // Auto-detect hint: preferred frame aspect ratio (optional)
+        // 'auto' means we try common aspects and don't assume square.
+        let preferredAspectMode = 'auto';
+        let preferredAspectRatio = null; // number or null
+
+        // Spritesheet layout params (supports padding/margins between frames)
+        // Phaser spritesheet loader supports: frameWidth/frameHeight + optional margin/spacing.
+        let sheetMarginX = 0;
+        let sheetMarginY = 0;
+        let sheetSpacingX = 0;
+        let sheetSpacingY = 0;
+        let detectedFrameW = 0;
+        let detectedFrameH = 0;
+        // Optional: exact grid boundaries (not used)
+        let gridXEdges = null; // reserved
+        let gridYEdges = null; // reserved
+
+        function setSheetLayout({ cols: c, rows: r, marginX = 0, marginY = 0, spacingX = 0, spacingY = 0, frameW = 0, frameH = 0 } = {}) {
+            cols = c;
+            rows = r;
+            sheetMarginX = Math.max(0, Math.round(marginX));
+            sheetMarginY = Math.max(0, Math.round(marginY));
+            sheetSpacingX = Math.max(0, Math.round(spacingX));
+            sheetSpacingY = Math.max(0, Math.round(spacingY));
+            detectedFrameW = Math.max(1, Math.round(frameW));
+            detectedFrameH = Math.max(1, Math.round(frameH));
+            gridXEdges = null;
+            gridYEdges = null;
+        }
+
+        // (grid edge helpers removed)
+
+        function recomputeFrameSizeFromLayout() {
+            if (!currentImage) return { frameW: 0, frameH: 0 };
+            // If we have any margin/spacing, assume symmetric margin on both sides.
+            let w;
+            w = (sheetMarginX || sheetSpacingX)
+                ? (imageWidth - (2 * sheetMarginX) - ((cols - 1) * sheetSpacingX)) / cols
+                : (imageWidth / cols);
+            let h;
+            h = (sheetMarginY || sheetSpacingY)
+                ? (imageHeight - (2 * sheetMarginY) - ((rows - 1) * sheetSpacingY)) / rows
+                : (imageHeight / rows);
+            return { frameW: Math.max(1, Math.round(w)), frameH: Math.max(1, Math.round(h)) };
+        }
+
+        function ensureFrameSizeFromGrid() {
+            // Fallback when layout params aren't known (assume no padding)
+            if (!currentImage) return;
+            if (!detectedFrameW || !detectedFrameH) {
+                const computed = recomputeFrameSizeFromLayout();
+                detectedFrameW = computed.frameW;
+                detectedFrameH = computed.frameH;
+            }
+        }
+
+        function getFrameRect(col, row) {
+            ensureFrameSizeFromGrid();
+            const x = sheetMarginX + col * (detectedFrameW + sheetSpacingX);
+            const y = sheetMarginY + row * (detectedFrameH + sheetSpacingY);
+            return { x, y, w: detectedFrameW, h: detectedFrameH };
+        }
+
+        function getCanvasScale() {
+            // gridCanvas matches the displayed (scaled) image
+            if (!currentImage || !gridCanvas.width || !imageWidth) return 1;
+            return gridCanvas.width / imageWidth;
+        }
+
+        function getFrameIndexAtImageXY(imgX, imgY) {
+            ensureFrameSizeFromGrid();
+            const localX = imgX - sheetMarginX;
+            const localY = imgY - sheetMarginY;
+            if (localX < 0 || localY < 0) return -1;
+            const stepY = detectedFrameH + sheetSpacingY;
+            const row = Math.floor(localY / stepY);
+            if (row < 0 || row >= rows) return -1;
+            const inCellY = localY - row * stepY;
+            if (inCellY >= detectedFrameH) return -1; // gutter
+
+            const stepX = detectedFrameW + sheetSpacingX;
+            if (stepX <= 0) return -1;
+
+            const col = Math.floor(localX / stepX);
+            if (col < 0 || col >= cols || row < 0 || row >= rows) return -1;
+
+            const inCellX = localX - col * stepX;
+            if (inCellX >= detectedFrameW) return -1; // gutter
+
+            return row * cols + col;
+        }
+
+        function getPreferredAspectRatio() {
+            // Aspect UI removed; we do pure auto-detection.
+            return null;
+        }
+
+        function getAspectTargets() {
+            // If user selected a preference, bias strongly toward that.
+            // Otherwise, allow a small set of common animation frame aspects (including non-square).
+            const pref = getPreferredAspectRatio();
+            if (pref) return [pref];
+            return [
+                1,        // 1:1
+                4 / 3,    // 4:3
+                3 / 2,    // 3:2
+                16 / 9,   // 16:9
+                2 / 1,    // 2:1
+                9 / 16,   // portrait
+                2 / 3     // portrait
+            ];
+        }
+
+        function aspectDistance(ratio) {
+            // Smaller is better. Uses log distance so reciprocal ratios are symmetric.
+            const targets = getAspectTargets();
+            let best = Infinity;
+            for (const t of targets) {
+                const d = Math.abs(Math.log(ratio / t));
+                if (d < best) best = d;
+            }
+            return best;
+        }
+
+        // NOTE: We intentionally do NOT use filenames for detection.
+        // Detection must be based on pixel data from the uploaded image.
+        
+        // Frame selection
+        let selectedFrames = new Set(); // Set of selected frame indices
+        let lastClickedFrame = -1; // For shift+click range selection
+        let isDragging = false;
+        let dragStartFrame = -1;
+        let dragCurrentFrame = -1;
+        
+        // Save current config to the current file
+        function saveCurrentConfig() {
+            if (!currentFile || !currentImage) return;
+            
+            const fileData = uploadedFiles.find(f => f.name === currentFile.name);
+            if (fileData) {
+                ensureFrameSizeFromGrid();
+                fileData.config = {
+                    cols: cols,
+                    rows: rows,
+                    startFrame: startFrame,
+                    endFrame: endFrame,
+                    selectedFrames: Array.from(selectedFrames), // Save as array
+                    fps: parseInt(document.getElementById('fps-input').value) || 30,
+                    previewWidth: parseInt(document.getElementById('preview-width').value) || 246,
+                    detected: true,
+                    marginX: sheetMarginX,
+                    marginY: sheetMarginY,
+                    spacingX: sheetSpacingX,
+                    spacingY: sheetSpacingY,
+                    frameW: detectedFrameW,
+                    frameH: detectedFrameH,
+                    imageWidth: imageWidth,
+                    imageHeight: imageHeight
+                };
+                generateMultiSheetCode();
+            }
+        }
+        
+        // Restore config from file data
+        function restoreConfig(fileData) {
+            if (fileData.config) {
+                setSheetLayout({
+                    cols: fileData.config.cols,
+                    rows: fileData.config.rows,
+                    marginX: fileData.config.marginX || 0,
+                    marginY: fileData.config.marginY || 0,
+                    spacingX: fileData.config.spacingX || 0,
+                    spacingY: fileData.config.spacingY || 0,
+                    frameW: fileData.config.frameW || (imageWidth / fileData.config.cols),
+                    frameH: fileData.config.frameH || (imageHeight / fileData.config.rows)
+                });
+                // Important: match manual typing behavior by recomputing derived frame size
+                // from the applied margin/spacing. This fixes cases where batch detect saved
+                // the right cols/rows but the preview slices slightly differently until the user edits inputs.
+                const computed = recomputeFrameSizeFromLayout();
+                detectedFrameW = computed.frameW;
+                detectedFrameH = computed.frameH;
+                startFrame = fileData.config.startFrame;
+                endFrame = fileData.config.endFrame;
+                
+                // Restore selected frames
+                if (fileData.config.selectedFrames && fileData.config.selectedFrames.length > 0) {
+                    selectedFrames = new Set(fileData.config.selectedFrames);
+                } else {
+                    // Fallback: select range from startFrame to endFrame
+                    selectedFrames = new Set();
+                    for (let i = startFrame; i <= endFrame; i++) {
+                        selectedFrames.add(i);
+                    }
+                }
+                
+                document.getElementById('cols-input').value = cols;
+                document.getElementById('rows-input').value = rows;
+                document.getElementById('start-frame').value = startFrame;
+                document.getElementById('end-frame').value = endFrame;
+                document.getElementById('fps-input').value = fileData.config.fps;
+                document.getElementById('preview-width').value = fileData.config.previewWidth;
+                updateSelectionInfo();
+                updateDetectedAspectUI({ frameW: detectedFrameW, frameH: detectedFrameH, method: 'saved' });
+                return true;
+            }
+            return false;
+        }
+        
+        // Update selection info display
+        function updateSelectionInfo() {
+            const selInfo = document.getElementById('selection-info');
+            if (selInfo) {
+                const count = selectedFrames.size;
+                const total = cols * rows;
+                selInfo.textContent = `${count} of ${total} frames selected`;
+            }
+        }
+
+        function getSelectedFramesSorted() {
+            return Array.from(selectedFrames).sort((a, b) => a - b);
+        }
+
+        function isContiguous(frames) {
+            if (!frames || frames.length === 0) return false;
+            for (let i = 1; i < frames.length; i++) {
+                if (frames[i] !== frames[0] + i) return false;
+            }
+            return true;
+        }
+
+        function syncRangeToSelection() {
+            const totalFrames = cols * rows;
+            const frames = getSelectedFramesSorted();
+
+            if (frames.length === 0) {
+                startFrame = 0;
+                endFrame = Math.max(0, totalFrames - 1);
+            } else {
+                startFrame = frames[0];
+                endFrame = frames[frames.length - 1];
+            }
+
+            const startEl = document.getElementById('start-frame');
+            const endEl = document.getElementById('end-frame');
+            if (startEl) {
+                startEl.max = Math.max(0, totalFrames - 1);
+                startEl.value = startFrame;
+            }
+            if (endEl) {
+                endEl.max = Math.max(0, totalFrames - 1);
+                endEl.value = endFrame;
+            }
+        }
+        
+        // Select all frames
+        function selectAllFrames() {
+            if (!currentImage) return;
+            const totalFrames = cols * rows;
+            selectedFrames.clear();
+            for (let i = 0; i < totalFrames; i++) {
+                selectedFrames.add(i);
+            }
+            syncRangeToSelection();
+            drawGrid();
+            updateSelectionInfo();
+            generateCode();
+            saveCurrentConfig();
+        }
+        
+        // Clear frame selection
+        function clearFrameSelection() {
+            selectedFrames.clear();
+            syncRangeToSelection();
+            drawGrid();
+            updateSelectionInfo();
+            generateCode();
+            saveCurrentConfig();
+        }
+        
+        const mainCanvas = document.getElementById('preview-canvas');
+        const gridCanvas = document.getElementById('grid-overlay');
+        const animCanvas = document.getElementById('anim-canvas');
+        const mainCtx = mainCanvas.getContext('2d');
+        const gridCtx = gridCanvas.getContext('2d');
+        const animCtx = animCanvas.getContext('2d');
+        
+        // Frame selection handlers
+        function getFrameFromEvent(e) {
+            const rect = gridCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const scale = getCanvasScale();
+            const imgX = x / scale;
+            const imgY = y / scale;
+            return getFrameIndexAtImageXY(imgX, imgY);
+        }
+        
+        gridCanvas.addEventListener('mousedown', (e) => {
+            if (!currentImage) return;
+            
+            const frame = getFrameFromEvent(e);
+            if (frame < 0) return;
+            
+            isDragging = true;
+            dragStartFrame = frame;
+            dragCurrentFrame = frame;
+            
+            if (e.ctrlKey || e.metaKey) {
+                // Ctrl+click: toggle single frame
+                if (selectedFrames.has(frame)) {
+                    selectedFrames.delete(frame);
+                } else {
+                    selectedFrames.add(frame);
+                }
+                lastClickedFrame = frame;
+            } else if (e.shiftKey && lastClickedFrame >= 0) {
+                // Shift+click: select range from last clicked
+                const minFrame = Math.min(lastClickedFrame, frame);
+                const maxFrame = Math.max(lastClickedFrame, frame);
+                for (let i = minFrame; i <= maxFrame; i++) {
+                    selectedFrames.add(i);
+                }
+            } else {
+                // Normal click: select only this frame (start new selection)
+                selectedFrames.clear();
+                selectedFrames.add(frame);
+                lastClickedFrame = frame;
+            }
+            
+            drawGrid();
+            updateSelectionInfo();
+            syncRangeToSelection();
+            generateCode();
+            saveCurrentConfig();
+            restartAnimationPreview();
+        });
+        
+        gridCanvas.addEventListener('mousemove', (e) => {
+            if (!isDragging || !currentImage) return;
+            
+            const frame = getFrameFromEvent(e);
+            if (frame < 0 || frame === dragCurrentFrame) return;
+            
+            dragCurrentFrame = frame;
+            
+            // Select range from drag start to current
+            const minFrame = Math.min(dragStartFrame, dragCurrentFrame);
+            const maxFrame = Math.max(dragStartFrame, dragCurrentFrame);
+            
+            // If not holding ctrl, clear and select range
+            if (!window.event?.ctrlKey && !window.event?.metaKey) {
+                selectedFrames.clear();
+            }
+            
+            for (let i = minFrame; i <= maxFrame; i++) {
+                selectedFrames.add(i);
+            }
+            
+            drawGrid();
+            updateSelectionInfo();
+            syncRangeToSelection();
+            generateCode();
+        });
+        
+        gridCanvas.addEventListener('mouseup', (e) => {
+            if (isDragging) {
+                isDragging = false;
+                lastClickedFrame = dragCurrentFrame;
+                syncRangeToSelection();
+                generateCode();
+                saveCurrentConfig();
+                restartAnimationPreview();
+            }
+        });
+        
+        gridCanvas.addEventListener('mouseleave', () => {
+            if (isDragging) {
+                isDragging = false;
+                syncRangeToSelection();
+                generateCode();
+                saveCurrentConfig();
+                restartAnimationPreview();
+            }
+        });
+        
+        // Double-click to select all frames
+        gridCanvas.addEventListener('dblclick', (e) => {
+            if (!currentImage) return;
+            
+            const totalFrames = cols * rows;
+            if (selectedFrames.size === totalFrames) {
+                // All selected, deselect all
+                selectedFrames.clear();
+            } else {
+                // Select all
+                selectedFrames.clear();
+                for (let i = 0; i < totalFrames; i++) {
+                    selectedFrames.add(i);
+                }
+            }
+            
+            drawGrid();
+            updateSelectionInfo();
+            syncRangeToSelection();
+            generateCode();
+            saveCurrentConfig();
+            restartAnimationPreview();
+        });
+        
+        // Upload zone setup
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+        
+        uploadZone.addEventListener('click', () => fileInput.click());
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('drag-over');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('drag-over');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        fileInput.addEventListener('change', async (e) => {
+            // Require subscription to analyze spritesheets
+            if (!await requireSubscriptionForAction('analyze spritesheets')) {
+                e.target.value = '';
+                return;
+            }
+            handleFiles(e.target.files);
+            e.target.value = ''; // Reset for re-upload of same file
+        });
+        
+        document.getElementById('clear-all').addEventListener('click', clearAllFiles);
+        
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                if (!file.type.startsWith('image/')) return;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const fileData = {
+                        name: file.name,
+                        dataUrl: e.target.result,
+                        blob: file,
+                        size: file.size
+                    };
+                    
+                    // Check if already uploaded (by name)
+                    const existingIndex = uploadedFiles.findIndex(f => f.name === file.name);
+                    if (existingIndex >= 0) {
+                        uploadedFiles[existingIndex] = fileData;
+                    } else {
+                        uploadedFiles.push(fileData);
+                    }
+                    
+                    renderFileList();
+                    
+                    // Auto-load first file or the new file
+                    if (uploadedFiles.length === 1 || !currentFile) {
+                        loadSprite(fileData);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        function renderFileList() {
+            const list = document.getElementById('file-list');
+            const clearBtn = document.getElementById('clear-all');
+            
+            if (uploadedFiles.length === 0) {
+                list.innerHTML = '';
+                clearBtn.style.display = 'none';
+                return;
+            }
+            
+            clearBtn.style.display = 'block';
+            
+            list.innerHTML = uploadedFiles.map((file, index) => `
+                <div class="file-item ${currentFile && currentFile.name === file.name ? 'active' : ''}" 
+                     onclick="loadSpriteByIndex(${index})">
+                    <span>${file.config && file.config.detected ? '✅' : '🖼️'}</span>
+                    <span class="name">${file.name}</span>
+                    <button class="remove" onclick="event.stopPropagation(); removeFile(${index})">✕</button>
+                </div>
+            `).join('');
+        }
+        
+        function loadSpriteByIndex(index) {
+            // Save current config before switching
+            saveCurrentConfig();
+            loadSprite(uploadedFiles[index]);
+        }
+        
+        function removeFile(index) {
+            const removed = uploadedFiles.splice(index, 1)[0];
+            
+            // If we removed the current file, load another or clear
+            if (currentFile && currentFile.name === removed.name) {
+                if (uploadedFiles.length > 0) {
+                    loadSprite(uploadedFiles[0]);
+                } else {
+                    clearDisplay();
+                }
+            }
+            
+            renderFileList();
+        }
+        
+        function clearAllFiles() {
+            uploadedFiles = [];
+            clearDisplay();
+            renderFileList();
+        }
+        
+        function clearDisplay() {
+            currentFile = null;
+            currentImage = null;
+            document.getElementById('filename-display').textContent = 'No file loaded';
+            document.getElementById('empty-state').style.display = 'block';
+            document.getElementById('preview-wrapper').style.display = 'none';
+            document.getElementById('zoom-controls').style.display = 'none';
+            stopAnimation();
+        }
+        
+        function loadSprite(fileData) {
+            currentFile = fileData;
+            fileSize = fileData.size;
+            document.getElementById('filename-display').textContent = fileData.name;
+            
+            stopAnimation();
+            
+            const img = new Image();
+            img.onload = () => {
+                currentImage = img;
+                imageWidth = img.width;
+                imageHeight = img.height;
+
+                // Reset layout params for new image (padding/margins may differ per sheet)
+                sheetMarginX = 0;
+                sheetMarginY = 0;
+                sheetSpacingX = 0;
+                sheetSpacingY = 0;
+                detectedFrameW = 0;
+                detectedFrameH = 0;
+                
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('preview-wrapper').style.display = 'inline-block';
+                document.getElementById('zoom-controls').style.display = 'flex';
+                // Keep zoom level persistent across sprite sheets
+                
+                // Restore saved config or detect new
+                if (!restoreConfig(fileData)) {
+                detectGrid();
+                }
+                
+                displaySpritesheet();
+                updateAnimationPreview();
+                updateInfo();
+                generateCode();
+            };
+            img.src = fileData.dataUrl;
+            
+            renderFileList();
+            console.log('✅ Loaded:', fileData.name);
+        }
+        
+        function detectGrid() {
+            const commonLayouts = [
+                { cols: 1, rows: 1 },
+                { cols: 2, rows: 1 },
+                { cols: 3, rows: 1 },
+                { cols: 4, rows: 1 },
+                { cols: 5, rows: 1 },
+                { cols: 6, rows: 1 },
+                { cols: 7, rows: 1 },
+                { cols: 8, rows: 1 },
+                { cols: 2, rows: 2 },
+                { cols: 3, rows: 2 },
+                { cols: 4, rows: 2 },
+                { cols: 4, rows: 4 },
+                { cols: 8, rows: 8 }
+            ];
+            
+            for (const layout of commonLayouts) {
+                const frameW = imageWidth / layout.cols;
+                const frameH = imageHeight / layout.rows;
+                const ratio = frameW / frameH;
+                
+                if (ratio >= 0.8 && ratio <= 1.2) {
+                    setSheetLayout({
+                        cols: layout.cols,
+                        rows: layout.rows,
+                        marginX: 0,
+                        marginY: 0,
+                        spacingX: 0,
+                        spacingY: 0,
+                        frameW,
+                        frameH
+                    });
+                    document.getElementById('cols-input').value = cols;
+                    document.getElementById('rows-input').value = rows;
+                    updateFrameRangeInputs();
+                    return;
+                }
+            }
+            
+            setSheetLayout({
+                cols: 3,
+                rows: 2,
+                marginX: 0,
+                marginY: 0,
+                spacingX: 0,
+                spacingY: 0,
+                frameW: imageWidth / 3,
+                frameH: imageHeight / 2
+            });
+            document.getElementById('cols-input').value = cols;
+            document.getElementById('rows-input').value = rows;
+            updateFrameRangeInputs();
+        }
+        
+        async function autoDetectAll() {
+            if (!currentImage) {
+                alert('Load a sprite first!');
+                return;
+            }
+            
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.textContent = '🔍 ANALYZING...';
+            btn.disabled = true;
+            
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
+            try {
+                autoDetectGrid();
+                await autoDetectUsedFrames();
+                
+                drawGrid();
+                updateAnimationPreview();
+                updateInfo();
+                generateCode();
+                
+                // Save the detected config
+                saveCurrentConfig();
+                
+                btn.textContent = '✅ DETECTED!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }, 1500);
+                
+                console.log('✅ Auto-detection complete:', { cols, rows, startFrame, endFrame });
+            } catch (err) {
+                console.error('Auto-detection error:', err);
+                btn.textContent = '❌ ERROR';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }, 1500);
+            }
+        }
+        
+        function autoDetectGrid() {
+            // NOTE: We do not use filenames for detection.
+            // Everything below is based on actual image pixel data.
+
+            // Try smart edge detection first
+            const edgeResult = detectGridByEdges();
+            if (edgeResult) {
+                setSheetLayout({
+                    cols: edgeResult.cols,
+                    rows: edgeResult.rows,
+                    marginX: edgeResult.marginX || 0,
+                    marginY: edgeResult.marginY || 0,
+                    spacingX: edgeResult.spacingX || 0,
+                    spacingY: edgeResult.spacingY || 0,
+                    frameW: edgeResult.frameW || (imageWidth / edgeResult.cols),
+                    frameH: edgeResult.frameH || (imageHeight / edgeResult.rows)
+                });
+                // Match manual input behavior: recompute derived frame sizes from the applied layout.
+                const computed = recomputeFrameSizeFromLayout();
+                detectedFrameW = computed.frameW;
+                detectedFrameH = computed.frameH;
+                // We no longer use variable per-row/per-col edges; auto-detect uses constant frame size + spacing/margins.
+                document.getElementById('cols-input').value = cols;
+                document.getElementById('rows-input').value = rows;
+                updateFrameRangeInputs();
+                updateDetectedAspectUI({ frameW: detectedFrameW, frameH: detectedFrameH, method: edgeResult.method || 'detected' });
+                console.log('🎯 Grid detected by edge analysis:', edgeResult);
+                return;
+            }
+            
+            // Try common frame size detection (powers of 2)
+            const commonResult = detectByCommonFrameSizes(imageWidth, imageHeight);
+            if (commonResult) {
+                setSheetLayout({
+                    cols: commonResult.cols,
+                    rows: commonResult.rows,
+                    marginX: 0,
+                    marginY: 0,
+                    spacingX: 0,
+                    spacingY: 0,
+                    frameW: commonResult.frameW || (imageWidth / commonResult.cols),
+                    frameH: commonResult.frameH || (imageHeight / commonResult.rows)
+                });
+                const computed = recomputeFrameSizeFromLayout();
+                detectedFrameW = computed.frameW;
+                detectedFrameH = computed.frameH;
+                document.getElementById('cols-input').value = cols;
+                document.getElementById('rows-input').value = rows;
+                updateFrameRangeInputs();
+                updateDetectedAspectUI({ frameW: imageWidth / cols, frameH: imageHeight / rows, method: 'common-sizes' });
+                console.log('📏 Grid detected by common frame size:', commonResult);
+                return;
+            }
+            
+            // Fallback to mathematical detection
+            const testLayouts = [];
+            
+            // Extended range for larger sheets
+            const maxCols = Math.min(50, imageWidth / 16);
+            const maxRows = Math.min(50, imageHeight / 16);
+            
+            for (let c = 1; c <= maxCols; c++) {
+                for (let r = 1; r <= maxRows; r++) {
+                    const frameW = imageWidth / c;
+                    const frameH = imageHeight / r;
+                    
+                    if (frameW >= 16 && frameH >= 16 && frameW <= 2048 && frameH <= 2048) {
+                        const evenW = (imageWidth % c === 0);
+                        const evenH = (imageHeight % r === 0);
+                        
+                        if (evenW && evenH) {
+                            // Score based on multiple factors
+                            const ratio = frameW / frameH;
+                            const aspectScore = aspectDistance(ratio); // Prefer common ratios, not just square
+                            
+                            // Bonus for power-of-2 frame sizes
+                            const isPow2W = isPowerOf2(frameW);
+                            const isPow2H = isPowerOf2(frameH);
+                            const pow2Bonus = (isPow2W ? -0.5 : 0) + (isPow2H ? -0.5 : 0);
+                            
+                            // Prefer larger frames (avoid tiny over-splits)
+                            const sizePenalty = 8 / Math.min(frameW, frameH);
+                            
+                            // Soft penalty for massive frame counts (helps prevent micro-grids)
+                            const totalFrames = c * r;
+                            const countPenalty = totalFrames > 400 ? (Math.log(totalFrames) * 0.08) : 0;
+                            
+                            // Slight preference for more frames (not just 1 col/row)
+                            const framePref = (c === 1 || r === 1) ? 0.2 : 0;
+                            
+                            testLayouts.push({
+                                cols: c,
+                                rows: r,
+                                frameW,
+                                frameH,
+                                ratio,
+                                score: (aspectScore * 1.5) + sizePenalty + countPenalty + pow2Bonus + framePref
+                            });
+                        }
+                    }
+                }
+            }
+            
+            testLayouts.sort((a, b) => a.score - b.score);
+            
+            if (testLayouts.length > 0) {
+                const best = testLayouts[0];
+                setSheetLayout({
+                    cols: best.cols,
+                    rows: best.rows,
+                    marginX: 0,
+                    marginY: 0,
+                    spacingX: 0,
+                    spacingY: 0,
+                    frameW: best.frameW,
+                    frameH: best.frameH
+                });
+                const computed = recomputeFrameSizeFromLayout();
+                detectedFrameW = computed.frameW;
+                detectedFrameH = computed.frameH;
+                document.getElementById('cols-input').value = cols;
+                document.getElementById('rows-input').value = rows;
+                updateFrameRangeInputs();
+                updateDetectedAspectUI({ frameW: best.frameW, frameH: best.frameH, method: 'math' });
+                console.log('📐 Grid detected by math:', best);
+            } else {
+                detectGrid();
+            }
+        }
+        
+        // Check if number is power of 2
+        function isPowerOf2(n) {
+            return n > 0 && (n & (n - 1)) === 0;
+        }
+        
+        // Detect by common frame sizes (supports non-square; does NOT assume square frames)
+        function detectByCommonFrameSizes(w, h) {
+            const commonSizes = [512, 256, 192, 128, 96, 64, 48, 32, 24, 16];
+
+            let bestMatch = null;
+            let bestScore = Infinity;
+
+            for (const sizeW of commonSizes) {
+                for (const sizeH of commonSizes) {
+                    if (w % sizeW !== 0 || h % sizeH !== 0) continue;
+
+                    const cols = w / sizeW;
+                    const rows = h / sizeH;
+                    if (cols < 1 || cols > 100 || rows < 1 || rows > 100) continue;
+
+                    const ratio = sizeW / sizeH;
+                    const aspectPenalty = aspectDistance(ratio); // not just square
+
+                    // Prefer larger frames
+                    const sizePenalty = 8 / Math.min(sizeW, sizeH);
+
+                    // Soft penalty for huge totals (avoids over-splitting into tiny cells)
+                    const totalFrames = cols * rows;
+                    const countPenalty = totalFrames > 400 ? (Math.log(totalFrames) * 0.08) : 0;
+
+                    // Slight bonus for power-of-2-ish sizes
+                    const pow2Bonus = (isPowerOf2(sizeW) ? -0.25 : 0) + (isPowerOf2(sizeH) ? -0.25 : 0);
+
+                    const score = (aspectPenalty * 1.5) + sizePenalty + countPenalty + pow2Bonus;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestMatch = { cols, rows, frameW: sizeW, frameH: sizeH };
+                    }
+                }
+            }
+
+            return bestMatch;
+        }
+        
+        // Smart edge detection - analyzes actual pixel data
+        function detectGridByEdges() {
+            if (!currentImage) return null;
+            
+            // Create a canvas to analyze the image
+            const canvas = document.createElement('canvas');
+            canvas.width = imageWidth;
+            canvas.height = imageHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(currentImage, 0, 0);
+            
+            const imageData = ctx.getImageData(0, 0, imageWidth, imageHeight);
+            const pixels = imageData.data;
+
+            // Island-based detection (image-only) — count sprite islands and cluster into columns/rows
+            const islandResult = detectGridByIslands(pixels, imageWidth, imageHeight);
+            if (islandResult) {
+                // Islands -> cols/rows, then derive constant frame size + spacing/margins from full-sheet separators.
+                // This makes auto-detect match what happens when you manually edit cols/rows and avoids drift.
+                const sepLayout = computeLayoutFromFullEmptySeparators(pixels, imageWidth, imageHeight, islandResult.cols, islandResult.rows);
+                return sepLayout || islandResult;
+            }
+
+            // Content-aware scanning:
+            // Many sheets have huge transparent areas inside each tile (small sprites on big canvases).
+            // If we average emptiness over the full image height/width, we can accidentally treat
+            // "unused space inside a frame" as a divider and create a micro-grid.
+            // So we detect rows/cols that contain ANY sprite pixels, and score dividers only across that band.
+            const rowHasInk = new Uint8Array(imageHeight);
+            const colHasInk = new Uint8Array(imageWidth);
+            const inkAlpha = 30;
+
+            for (let y = 0; y < imageHeight; y++) {
+                for (let x = 0; x < imageWidth; x++) {
+                    const idx = (y * imageWidth + x) * 4;
+                    if (pixels[idx + 3] > inkAlpha) {
+                        rowHasInk[y] = 1;
+                        colHasInk[x] = 1;
+                    }
+                }
+            }
+
+            const activeRows = [];
+            for (let y = 0; y < imageHeight; y++) if (rowHasInk[y]) activeRows.push(y);
+            const activeCols = [];
+            for (let x = 0; x < imageWidth; x++) if (colHasInk[x]) activeCols.push(x);
+
+            const rowsDen = Math.max(1, activeRows.length);
+            const colsDen = Math.max(1, activeCols.length);
+            
+            // Scan for vertical dividers (transparent/empty columns)
+            const colScores = [];
+            for (let x = 0; x < imageWidth; x++) {
+                let emptyPixels = 0;
+                for (let i = 0; i < activeRows.length; i++) {
+                    const y = activeRows[i];
+                    const idx = (y * imageWidth + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a < 20) emptyPixels++; // Nearly transparent
+                }
+                colScores.push(emptyPixels / rowsDen);
+            }
+            
+            // Scan for horizontal dividers (transparent/empty rows)
+            const rowScores = [];
+            for (let y = 0; y < imageHeight; y++) {
+                let emptyPixels = 0;
+                for (let i = 0; i < activeCols.length; i++) {
+                    const x = activeCols[i];
+                    const idx = (y * imageWidth + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a < 20) emptyPixels++;
+                }
+                rowScores.push(emptyPixels / colsDen);
+            }
+            
+            // Find consistent vertical dividers
+            const verticalDividers = findRegularDividers(colScores, imageWidth);
+            const horizontalDividers = findRegularDividers(rowScores, imageHeight);
+            
+            if (verticalDividers.count > 0 && horizontalDividers.count > 0) {
+                const best = pickBestGridFromDividers(imageWidth, imageHeight, verticalDividers, horizontalDividers);
+                if (best) {
+                    return {
+                        cols: best.cols,
+                        rows: best.rows,
+                        frameW: best.frameW,
+                        frameH: best.frameH,
+                        method: 'edge-detection',
+                        spacingX: best.spacingX,
+                        spacingY: best.spacingY,
+                        marginX: best.marginX,
+                        marginY: best.marginY
+                    };
+                }
+            }
+            
+            // Try detecting by finding repeating content patterns
+            const patternResult = detectByContentPattern(pixels, imageWidth, imageHeight);
+            if (patternResult) {
+                return patternResult;
+            }
+            
+            return null;
+        }
+
+        function refineIslandLayoutWithSeparators(pixels, width, height, island) {
+            // Use FULL-WIDTH / FULL-HEIGHT transparent separators to refine spacing + margins.
+            // This fixes the "1px drift per frame" that happens when centroids shift due to motion.
+            const inkAlpha = 30;
+
+            // Column ink count (sample for speed)
+            const colInk = new Uint32Array(width);
+            for (let y = 0; y < height; y += 2) {
+                const rowBase = y * width * 4;
+                for (let x = 0; x < width; x++) {
+                    const a = pixels[rowBase + x * 4 + 3];
+                    if (a > inkAlpha) colInk[x] += 1;
+                }
+            }
+
+            // Row ink count
+            const rowInk = new Uint32Array(height);
+            for (let y = 0; y < height; y++) {
+                const rowBase = y * width * 4;
+                let c = 0;
+                for (let x = 0; x < width; x++) {
+                    const a = pixels[rowBase + x * 4 + 3];
+                    if (a > inkAlpha) c++;
+                }
+                rowInk[y] = c;
+            }
+
+            // Convert to divider "scores" compatible with findRegularDividers:
+            // 1 = fully empty, 0 = not empty.
+            // Note: we treat a row/col as empty only if there are 0 ink samples.
+            const colScores = [];
+            for (let x = 0; x < width; x++) colScores.push(colInk[x] === 0 ? 1 : 0);
+            const rowScores = [];
+            for (let y = 0; y < height; y++) rowScores.push(rowInk[y] === 0 ? 1 : 0);
+
+            const h = findRegularDividers(rowScores, height);
+            if (!h || h.count <= 0) return null;
+
+            const rows = island.rows;
+            const spacingY = Math.max(0, Math.round(h.gutter || 0));
+            const marginY = Math.max(0, Math.round(h.marginStart || 0));
+            const marginY2 = Math.max(0, Math.round(h.marginEnd || 0));
+
+            const frameH = (height - marginY - marginY2 - (rows - 1) * spacingY) / rows;
+
+            // Sanity: ensure we're not producing nonsense
+            if (!(frameH > 8)) return null;
+
+            // If we’re within 1px of integer sizes, snap to integer.
+            const fh = Math.round(frameH);
+            if (Math.abs(frameH - fh) > 1.25) return null;
+
+            // Build exact y edges from fully-transparent row runs.
+            const runs = [];
+            let runStart = null;
+            for (let y = 0; y < height; y++) {
+                const isEmpty = rowInk[y] === 0;
+                if (isEmpty) {
+                    if (runStart === null) runStart = y;
+                } else if (runStart !== null) {
+                    runs.push({ start: runStart, end: y - 1 });
+                    runStart = null;
+                }
+            }
+            if (runStart !== null) runs.push({ start: runStart, end: height - 1 });
+
+            const leading = runs.find(r => r.start === 0);
+            const trailing = runs.slice().reverse().find(r => r.end === height - 1);
+            const topEdge = leading ? (leading.end + 1) : 0;
+            const bottomEdge = trailing ? trailing.start : height;
+
+            const centers = runs
+                .filter(r => r.start > 0 && r.end < height - 1)
+                .map(r => Math.round((r.start + r.end + 1) / 2))
+                .sort((a, b) => a - b);
+
+            // Choose rows-1 centers that are most regular.
+            let chosen = centers;
+            if (centers.length > rows - 1 && rows > 1) {
+                const diffs = [];
+                for (let i = 1; i < centers.length; i++) diffs.push(centers[i] - centers[i - 1]);
+                diffs.sort((a, b) => a - b);
+                const step = diffs.length ? diffs[Math.floor(diffs.length / 2)] : 0;
+                const tol = Math.max(2, step * 0.25);
+                let best = null;
+                for (let s = 0; s < Math.min(centers.length, 8); s++) {
+                    const anchor = centers[s];
+                    const sel = [];
+                    for (let k = 1; k < rows; k++) {
+                        const want = anchor + (k - 1) * step;
+                        let bestIdx = -1;
+                        let bestErr = Infinity;
+                        for (let i = 0; i < centers.length; i++) {
+                            const err = Math.abs(centers[i] - want);
+                            if (err < bestErr) { bestErr = err; bestIdx = i; }
+                        }
+                        if (bestErr <= tol && bestIdx >= 0) sel.push(centers[bestIdx]);
+                    }
+                    // unique + sorted
+                    const uniq = Array.from(new Set(sel)).sort((a, b) => a - b);
+                    if (uniq.length === rows - 1) { best = uniq; break; }
+                }
+                if (best) chosen = best;
+                else chosen = centers.slice(0, rows - 1);
+            } else if (centers.length >= rows - 1) {
+                chosen = centers.slice(0, rows - 1);
+            }
+
+            if (rows > 1 && chosen.length !== rows - 1) return null;
+
+            const yEdges = [topEdge, ...chosen, bottomEdge];
+            if (yEdges.length !== rows + 1) return null;
+
+            return {
+                cols: island.cols,
+                rows,
+                frameW: island.frameW,
+                frameH: fh,
+                spacingX: island.spacingX || 0,
+                spacingY,
+                marginX: island.marginX || 0,
+                marginY,
+                method: 'island+separators'
+                , yEdges
+            };
+        }
+
+        function pickBestGridFromDividers(width, height, verticalDividers, horizontalDividers) {
+            const candCols = buildAxisCandidates(width, verticalDividers);
+            const candRows = buildAxisCandidates(height, horizontalDividers);
+            if (candCols.length === 0 || candRows.length === 0) return null;
+
+            let best = null;
+            let bestScore = Infinity;
+
+            for (const cols of candCols) {
+                for (const rows of candRows) {
+                    const spacingX = Math.max(0, Math.round(verticalDividers.gutter || 0));
+                    const spacingY = Math.max(0, Math.round(horizontalDividers.gutter || 0));
+                    const marginX = Math.max(0, Math.round(verticalDividers.marginStart || 0));
+                    const marginX2 = Math.max(0, Math.round(verticalDividers.marginEnd || 0));
+                    const marginY = Math.max(0, Math.round(horizontalDividers.marginStart || 0));
+                    const marginY2 = Math.max(0, Math.round(horizontalDividers.marginEnd || 0));
+
+                    const frameW = (width - marginX - marginX2 - (cols - 1) * spacingX) / cols;
+                    const frameH = (height - marginY - marginY2 - (rows - 1) * spacingY) / rows;
+                    if (frameW < 8 || frameH < 8) continue;
+
+                    const ratio = frameW / frameH;
+                    const aspect = aspectDistance(ratio);
+
+                    // Avoid micro-grids: penalize huge totals and tiny cells
+                    const totalFrames = cols * rows;
+                    const countPenalty = totalFrames > 400 ? (Math.log(totalFrames) * 0.25) : 0;
+                    const tinyPenalty = (Math.min(frameW, frameH) < 24) ? 2.0 : 0;
+
+                    // Prefer frame sizes near integers (important for clean slicing)
+                    const integerPenalty = (Math.abs(frameW - Math.round(frameW)) + Math.abs(frameH - Math.round(frameH))) * 0.02;
+
+                    // Soft preference for power-of-2-ish frames
+                    const pow2Bonus = (isPowerOf2(Math.round(frameW)) ? -0.2 : 0) + (isPowerOf2(Math.round(frameH)) ? -0.2 : 0);
+
+                    // If user explicitly selected an aspect, weight aspect harder
+                    const hasPref = !!getPreferredAspectRatio();
+                    const aspectWeight = hasPref ? 4.0 : 1.8;
+
+                    const score = (aspect * aspectWeight) + countPenalty + tinyPenalty + integerPenalty + pow2Bonus;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        best = { cols, rows, frameW, frameH, score, marginX, marginY, spacingX, spacingY };
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        function buildAxisCandidates(total, dividers) {
+            // Candidates from:
+            // - divider count (count+1)
+            // - spacing with multiplier coarsening (spacing*m)
+            const out = new Set();
+            const clamp = (n) => Math.max(1, Math.min(100, n));
+
+            const baseFromCount = clamp((dividers.count || 0) + 1);
+            if (baseFromCount >= 1) out.add(baseFromCount);
+
+            const spacing = dividers.spacing || 0;
+            if (spacing > 0) {
+                const maxMult = 64;
+                const eff = Math.max(1, total - (dividers.marginStart || 0) - (dividers.marginEnd || 0));
+                for (let m = 1; m <= maxMult; m++) {
+                    const step = spacing * m;
+                    if (step < 8) continue;
+                    const est = eff / step;
+                    if (est < 1) break;
+                    const count = clamp(Math.round(est));
+                    // accept if reasonably close (allow edge margins)
+                    const err = Math.abs(eff - count * step);
+                    if (err <= Math.max(6, step * 0.12)) out.add(count);
+                }
+            }
+
+            return Array.from(out).sort((a, b) => a - b);
+        }
+
+        function chooseBestCount(total, countA, countB, spacing) {
+            // Pick the more plausible grid count between two estimates.
+            const clamp = (n) => Math.max(1, Math.min(100, n));
+            countA = clamp(countA);
+            countB = clamp(countB);
+            if (countA === countB) return countA;
+
+            const cellA = total / countA;
+            const cellB = total / countB;
+
+            // If we have a spacing estimate, choose the closer cell size to spacing.
+            if (spacing && spacing > 0) {
+                const errA = Math.abs(cellA - spacing);
+                const errB = Math.abs(cellB - spacing);
+                if (Math.abs(errA - errB) > 1.5) return (errA < errB) ? countA : countB;
+            }
+
+            // Otherwise, prefer the one with larger cells (reduces micro-grid false positives)
+            return (cellA >= cellB) ? countA : countB;
+        }
+
+        function updateDetectedAspectUI(_) {
+            // Aspect UI removed.
+        }
+        
+        function estimateMedian(values) {
+            if (!values || values.length === 0) return 0;
+            const sorted = values.slice().sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+        }
+
+        // Find regular dividers in score array
+        function findRegularDividers(scores, totalSize) {
+            // NOTE:
+            // The old approach treated "mostly empty" columns/rows (80% transparent) as dividers.
+            // That can massively over-split sheets where sprites are small inside large tiles.
+            // We now:
+            // - use a stricter emptiness threshold
+            // - group consecutive empty columns/rows into "runs"
+            // - ignore *very wide* empty runs (often interior padding), prefer thin gutters
+            // - allow an offset (dividers aren't always aligned to 0)
+            const threshold = 0.985; // 98.5% empty = divider candidate
+            const minSpacing = 16;   // Minimum plausible frame size
+            const maxRunWidth = Math.max(2, Math.min(32, Math.round(totalSize * 0.01))); // prefer thin gutters
+            const roundTo = 4;       // tolerance bucket
+            
+            // Build runs of empty columns/rows
+            const runs = [];
+            let runStart = null;
+            for (let i = 0; i < totalSize; i++) {
+                const isEmpty = scores[i] >= threshold;
+                if (isEmpty) {
+                    if (runStart === null) runStart = i;
+                } else if (runStart !== null) {
+                    runs.push({ start: runStart, end: i - 1, width: (i - runStart) });
+                    runStart = null;
+                }
+            }
+            if (runStart !== null) {
+                runs.push({ start: runStart, end: totalSize - 1, width: (totalSize - runStart) });
+            }
+            
+            // Estimate margins (edge padding)
+            const edgeStartRun = runs.find(r => r.start === 0);
+            const edgeEndRun = runs.slice().reverse().find(r => r.end === totalSize - 1);
+            const marginStart = edgeStartRun ? edgeStartRun.width : 0;
+            const marginEnd = edgeEndRun ? edgeEndRun.width : 0;
+
+            // Internal thin runs are treated as gutters between frames
+            const internalRuns = runs
+                .filter(r => r.width <= maxRunWidth)
+                .filter(r => r.start >= minSpacing && r.end <= totalSize - minSpacing);
+
+            const gutter = estimateMedian(internalRuns.map(r => r.width));
+
+            // Divider centers (internal only)
+            const centers = internalRuns.map(r => Math.round((r.start + r.end) / 2));
+            
+            if (centers.length < 2) return { count: 0, spacing: 0 };
+            
+            // Candidate spacings between consecutive centers (ignore tiny spacings)
+            const spacings = [];
+            for (let i = 1; i < centers.length; i++) {
+                const d = centers[i] - centers[i - 1];
+                if (d >= minSpacing) spacings.push(d);
+            }
+            if (spacings.length === 0) return { count: 0, spacing: 0 };
+            
+            // Mode-ish spacing selection with a bias toward larger spacings (avoid tiny over-splits)
+            const spacingCounts = {};
+            for (const s of spacings) {
+                const rounded = Math.round(s / roundTo) * roundTo;
+                spacingCounts[rounded] = (spacingCounts[rounded] || 0) + 1;
+            }
+            
+            let bestSpacing = 0;
+            let bestScore = -Infinity;
+            for (const [spacingStr, count] of Object.entries(spacingCounts)) {
+                const spacing = parseInt(spacingStr);
+                // Favor spacings that repeat AND are larger (helps avoid false micro-grids)
+                const score = count * Math.sqrt(spacing);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestSpacing = spacing;
+                }
+            }
+            
+            if (!bestSpacing) return { count: 0, spacing: 0 };
+            
+            // Find the anchor that maximizes aligned dividers for this spacing
+            const tol = Math.max(6, bestSpacing * 0.12);
+            let bestAligned = [];
+            for (const anchor of centers) {
+                const aligned = [];
+                for (const c of centers) {
+                    const k = Math.round((c - anchor) / bestSpacing);
+                    const expected = anchor + k * bestSpacing;
+                    if (Math.abs(c - expected) <= tol) aligned.push(c);
+                }
+                if (aligned.length > bestAligned.length) bestAligned = aligned;
+            }
+            
+            // Require at least a few aligned dividers to avoid noise
+            if (bestAligned.length < 2) return { count: 0, spacing: 0 };
+            
+            // Divider count is number of internal gutters; grid size is count+1
+            return { count: bestAligned.length, spacing: bestSpacing, gutter, marginStart, marginEnd };
+        }
+        
+        // Detect grid by finding repeating content patterns
+        function detectByContentPattern(pixels, width, height) {
+            // Sample vertical slices and look for repeating patterns
+            const sliceWidth = 8;
+            const numSlices = Math.floor(width / sliceWidth);
+            
+            // Get a "signature" for each vertical slice
+            const sliceSignatures = [];
+            for (let s = 0; s < numSlices; s++) {
+                const x = s * sliceWidth;
+                let signature = 0;
+                for (let y = 0; y < height; y += 4) {
+                    const idx = (y * width + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a > 50) signature++;
+                }
+                sliceSignatures.push(signature);
+            }
+            
+            // Look for repeating pattern in signatures
+            // Larger periods help for big frames (e.g., 256/512px tiles)
+            for (let period = 2; period <= 64; period++) {
+                let matches = 0;
+                let total = 0;
+                for (let i = 0; i < numSlices - period; i++) {
+                    const diff = Math.abs(sliceSignatures[i] - sliceSignatures[i + period]);
+                    if (diff < 3) matches++;
+                    total++;
+                }
+                
+                if (matches / total > 0.7) {
+                    const frameWidth = period * sliceWidth;
+                    const detectedCols = Math.round(width / frameWidth);
+                    
+                    // Verify this makes sense
+                    if (detectedCols >= 1 && detectedCols <= 20 && width % detectedCols === 0) {
+                        // Now detect rows similarly
+                        const frameHeight = detectRowHeight(pixels, width, height, detectedCols);
+                        if (frameHeight) {
+                            return {
+                                cols: detectedCols,
+                                rows: Math.round(height / frameHeight),
+                                method: 'pattern-detection'
+                            };
+                        }
+                    }
+                }
+            }
+            
+            return null;
+        }
+
+        // Image-only grid detection using alpha projections + periodicity.
+        // This is designed to work even when sprites are small inside large transparent frames,
+        // and when frames have transparent spacing (gutters) between them.
+        function detectGridByProjections(pixels, width, height) {
+            const inkAlpha = 30;
+
+            // 1) Build projection profiles: number of "ink" pixels per column/row.
+            const projX = new Uint32Array(width);
+            const projY = new Uint32Array(height);
+
+            // Sample every 2px for speed; good enough for large sheets.
+            for (let y = 0; y < height; y += 2) {
+                const rowBase = y * width * 4;
+                for (let x = 0; x < width; x += 1) {
+                    const a = pixels[rowBase + x * 4 + 3];
+                    if (a > inkAlpha) {
+                        projX[x] += 1;
+                        projY[y] += 1;
+                    }
+                }
+            }
+
+            // Fill missing rows (odd indices) by copying neighbor so later logic can use full arrays.
+            for (let y = 1; y < height; y += 2) projY[y] = projY[y - 1];
+
+            function smooth1D(arr, radius) {
+                const n = arr.length;
+                const out = new Float64Array(n);
+                const r = radius;
+                let sum = 0;
+                let count = 0;
+                for (let i = 0; i < n; i++) {
+                    const addIdx = i + r;
+                    const subIdx = i - r - 1;
+                    if (addIdx < n) { sum += arr[addIdx]; count++; }
+                    if (subIdx >= 0) { sum -= arr[subIdx]; count--; }
+                    out[i] = count ? (sum / count) : 0;
+                }
+                return out;
+            }
+
+            const sx = smooth1D(projX, 6);
+            const sy = smooth1D(projY, 6);
+
+            function percentile(arr, p) {
+                const copy = Array.from(arr);
+                copy.sort((a, b) => a - b);
+                const idx = Math.max(0, Math.min(copy.length - 1, Math.floor((p / 100) * (copy.length - 1))));
+                return copy[idx];
+            }
+
+            function autocorrBestPeriod(signal, minLag, maxLag) {
+                const n = signal.length;
+                // energy
+                let energy = 0;
+                for (let i = 0; i < n; i++) energy += signal[i] * signal[i];
+                if (energy <= 0) return null;
+
+                let bestLag = 0;
+                let bestScore = -Infinity;
+
+                for (let lag = minLag; lag <= maxLag; lag++) {
+                    let c = 0;
+                    for (let i = 0; i < n - lag; i++) {
+                        c += signal[i] * signal[i + lag];
+                    }
+                    const score = c / energy;
+                    // prefer larger lags slightly when close (helps avoid micro-periods)
+                    const biased = score + (lag * 1e-6);
+                    if (biased > bestScore) {
+                        bestScore = biased;
+                        bestLag = lag;
+                    }
+                }
+
+                if (bestLag <= 0) return null;
+                return { lag: bestLag, score: bestScore };
+            }
+
+            // 2) Find dominant periods in X and Y
+            const maxLagX = Math.min(2048, Math.floor(width / 2));
+            const maxLagY = Math.min(2048, Math.floor(height / 2));
+            const px = autocorrBestPeriod(sx, 32, Math.max(32, maxLagX));
+            const py = autocorrBestPeriod(sy, 32, Math.max(32, maxLagY));
+            if (!px || !py) return null;
+
+            const stepX = px.lag;
+            const stepY = py.lag;
+
+            // 3) Derive cols/rows (rough), then refine offset by minimizing ink at gutter positions.
+            const colsEst = Math.max(1, Math.min(100, Math.round(width / stepX)));
+            const rowsEst = Math.max(1, Math.min(100, Math.round(height / stepY)));
+
+            const lowX = percentile(sx, 8);
+            const lowY = percentile(sy, 8);
+
+            function bestOffsetForStep(signal, step, count) {
+                let bestOff = 0;
+                let bestVal = Infinity;
+                const limit = Math.min(step, 2048); // safety
+                for (let off = 0; off < limit; off++) {
+                    let sum = 0;
+                    for (let k = 0; k <= count; k++) {
+                        const pos = off + k * step;
+                        if (pos >= 0 && pos < signal.length) sum += signal[pos];
+                    }
+                    if (sum < bestVal) {
+                        bestVal = sum;
+                        bestOff = off;
+                    }
+                }
+                return bestOff;
+            }
+
+            const offX = bestOffsetForStep(sx, stepX, colsEst);
+            const offY = bestOffsetForStep(sy, stepY, rowsEst);
+
+            function runWidthAround(signal, center, thresh) {
+                let l = center;
+                while (l > 0 && signal[l] <= thresh) l--;
+                let r = center;
+                while (r < signal.length - 1 && signal[r] <= thresh) r++;
+                return { start: l + 1, end: r - 1, width: Math.max(0, (r - 1) - (l + 1) + 1) };
+            }
+
+            // 4) Estimate spacing as median low-run width around gutter positions
+            const guttersX = [];
+            for (let k = 1; k < colsEst; k++) {
+                const pos = offX + k * stepX;
+                if (pos > 0 && pos < width) guttersX.push(runWidthAround(sx, pos, lowX));
+            }
+            const guttersY = [];
+            for (let k = 1; k < rowsEst; k++) {
+                const pos = offY + k * stepY;
+                if (pos > 0 && pos < height) guttersY.push(runWidthAround(sy, pos, lowY));
+            }
+
+            const spacingX = estimateMedian(guttersX.map(g => g.width)) || 0;
+            const spacingY = estimateMedian(guttersY.map(g => g.width)) || 0;
+
+            const frameW = Math.max(1, Math.round(stepX - spacingX));
+            const frameH = Math.max(1, Math.round(stepY - spacingY));
+
+            // 5) Estimate margins as leading low-run width at edges
+            let marginX = 0;
+            while (marginX < width && sx[marginX] <= lowX) marginX++;
+            let marginY = 0;
+            while (marginY < height && sy[marginY] <= lowY) marginY++;
+
+            // Sanity: ensure frame sizes are plausible
+            if (frameW < 16 || frameH < 16) return null;
+
+            // Sanity: aspect should not be wildly off from preferred targets
+            const aspectErr = aspectDistance(frameW / frameH);
+            if (aspectErr > 1.25) {
+                // still allow if user explicitly chose an aspect (they're guiding it)
+                if (!getPreferredAspectRatio()) return null;
+            }
+
+            return {
+                cols: colsEst,
+                rows: rowsEst,
+                frameW,
+                frameH,
+                spacingX,
+                spacingY,
+                marginX,
+                marginY,
+                method: 'projection-period'
+            };
+        }
+
+        // Image-only detection based on "islands" (connected components) of non-transparent pixels.
+        // We cluster island centroids into columns/rows and derive a stable grid step.
+        function detectGridByIslands(pixels, width, height) {
+            const inkAlpha = 30;
+            // Downsample for speed (max dimension ~512)
+            const maxDim = 512;
+            const scale = Math.max(1, Math.ceil(Math.max(width, height) / maxDim));
+            const w = Math.max(1, Math.floor(width / scale));
+            const h = Math.max(1, Math.floor(height / scale));
+
+            // Build binary mask
+            const mask = new Uint8Array(w * h);
+            for (let y = 0; y < h; y++) {
+                const srcY = y * scale;
+                for (let x = 0; x < w; x++) {
+                    const srcX = x * scale;
+                    const idx = (srcY * width + srcX) * 4 + 3;
+                    if (pixels[idx] > inkAlpha) mask[y * w + x] = 1;
+                }
+            }
+
+            function dilate(src, radius) {
+                if (radius <= 0) return src;
+                const out = new Uint8Array(src.length);
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        let v = 0;
+                        const y0 = Math.max(0, y - radius);
+                        const y1 = Math.min(h - 1, y + radius);
+                        const x0 = Math.max(0, x - radius);
+                        const x1 = Math.min(w - 1, x + radius);
+                        for (let yy = y0; yy <= y1 && !v; yy++) {
+                            const row = yy * w;
+                            for (let xx = x0; xx <= x1; xx++) {
+                                if (src[row + xx]) { v = 1; break; }
+                            }
+                        }
+                        out[y * w + x] = v;
+                    }
+                }
+                return out;
+            }
+
+            function components(src) {
+                const visited = new Uint8Array(src.length);
+                const comps = [];
+                const qx = new Int32Array(src.length);
+                const qy = new Int32Array(src.length);
+
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const idx = y * w + x;
+                        if (!src[idx] || visited[idx]) continue;
+                        // BFS
+                        let head = 0, tail = 0;
+                        qx[tail] = x; qy[tail] = y; tail++;
+                        visited[idx] = 1;
+
+                        let minX = x, maxX = x, minY = y, maxY = y;
+                        let sumX = 0, sumY = 0, count = 0;
+
+                        while (head < tail) {
+                            const cx = qx[head];
+                            const cy = qy[head];
+                            head++;
+                            const cidx = cy * w + cx;
+
+                            count++;
+                            sumX += cx;
+                            sumY += cy;
+                            if (cx < minX) minX = cx;
+                            if (cx > maxX) maxX = cx;
+                            if (cy < minY) minY = cy;
+                            if (cy > maxY) maxY = cy;
+
+                            // 4-neighborhood
+                            const n = [
+                                [cx - 1, cy], [cx + 1, cy],
+                                [cx, cy - 1], [cx, cy + 1]
+                            ];
+                            for (let i = 0; i < 4; i++) {
+                                const nx = n[i][0], ny = n[i][1];
+                                if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                                const nidx = ny * w + nx;
+                                if (!src[nidx] || visited[nidx]) continue;
+                                visited[nidx] = 1;
+                                qx[tail] = nx; qy[tail] = ny; tail++;
+                            }
+                        }
+
+                        const area = (maxX - minX + 1) * (maxY - minY + 1);
+                        // Filter tiny noise
+                        if (area >= Math.max(9, (w * h) * 0.00005)) {
+                            comps.push({
+                                minX, maxX, minY, maxY,
+                                cx: sumX / count,
+                                cy: sumY / count
+                            });
+                        }
+                    }
+                }
+                return comps;
+            }
+
+            function cluster1D(values) {
+                const sorted = values.slice().sort((a, b) => a - b);
+                if (sorted.length === 0) return [];
+                // nearest-neighbor median spacing
+                const deltas = [];
+                for (let i = 1; i < sorted.length; i++) deltas.push(sorted[i] - sorted[i - 1]);
+                deltas.sort((a, b) => a - b);
+                const med = deltas.length ? deltas[Math.floor(deltas.length / 2)] : 999;
+                const eps = Math.max(2, med * 0.6);
+
+                const clusters = [];
+                let cur = [sorted[0]];
+                for (let i = 1; i < sorted.length; i++) {
+                    if (sorted[i] - sorted[i - 1] <= eps) cur.push(sorted[i]);
+                    else { clusters.push(cur); cur = [sorted[i]]; }
+                }
+                clusters.push(cur);
+                return clusters.map(c => c.reduce((s, v) => s + v, 0) / c.length);
+            }
+
+            const radii = [0, 1, 2, 3];
+            let best = null;
+            let bestScore = -Infinity;
+
+            for (const r of radii) {
+                const dm = dilate(mask, r);
+                const comps = components(dm);
+                if (comps.length < 2) continue;
+
+                const xs = comps.map(c => c.cx);
+                const ys = comps.map(c => c.cy);
+                const xCenters = cluster1D(xs);
+                const yCenters = cluster1D(ys);
+                const cols = xCenters.length;
+                const rows = yCenters.length;
+                if (cols < 1 || rows < 1 || cols > 60 || rows > 60) continue;
+
+                // Score: prefer reasonable grid count and good occupancy
+                const totalCells = cols * rows;
+                const compPenalty = Math.abs(comps.length - totalCells);
+                const score = (totalCells) - (compPenalty * 2) - (r * 1.5);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = { comps, xCenters, yCenters, cols, rows };
+                }
+            }
+
+            if (!best) return null;
+
+            // Step sizes from cluster centers
+            const xCenters = best.xCenters.sort((a, b) => a - b);
+            const yCenters = best.yCenters.sort((a, b) => a - b);
+            const dx = [];
+            for (let i = 1; i < xCenters.length; i++) dx.push(xCenters[i] - xCenters[i - 1]);
+            const dy = [];
+            for (let i = 1; i < yCenters.length; i++) dy.push(yCenters[i] - yCenters[i - 1]);
+            dx.sort((a, b) => a - b);
+            dy.sort((a, b) => a - b);
+            const stepX = (dx.length ? dx[Math.floor(dx.length / 2)] : w);
+            const stepY = (dy.length ? dy[Math.floor(dy.length / 2)] : h);
+
+            // Convert to original pixel units
+            const stepXpx = stepX * scale;
+            const stepYpx = stepY * scale;
+
+            // IMPORTANT:
+            // We use islands ONLY to determine cols/rows.
+            // Exact slicing boundaries come from evenly dividing the full sheet dimensions,
+            // which guarantees no cumulative 1px drift even if sprites move inside frames.
+            const cols = best.cols;
+            const rows = best.rows;
+
+            return {
+                cols,
+                rows,
+                frameW: Math.max(16, Math.round(stepXpx)),
+                frameH: Math.max(16, Math.round(stepYpx)),
+                spacingX: 0,
+                spacingY: 0,
+                marginX: 0,
+                marginY: 0,
+                method: 'island-count'
+            };
+        }
+
+        function computeLayoutFromFullEmptySeparators(pixels, width, height, cols, rows) {
+            const inkAlpha = 30;
+
+            // Count ink per row/col; a row/col is a "separator" only if it is fully transparent.
+            const rowInk = new Uint8Array(height);
+            const colInk = new Uint8Array(width);
+
+            for (let y = 0; y < height; y++) {
+                const rowBase = y * width * 4;
+                let any = 0;
+                for (let x = 0; x < width; x++) {
+                    if (pixels[rowBase + x * 4 + 3] > inkAlpha) { any = 1; break; }
+                }
+                rowInk[y] = any;
+            }
+            for (let x = 0; x < width; x++) {
+                let any = 0;
+                for (let y = 0; y < height; y++) {
+                    const idx = (y * width + x) * 4 + 3;
+                    if (pixels[idx] > inkAlpha) { any = 1; break; }
+                }
+                colInk[x] = any;
+            }
+
+            function emptyRuns(inkArr) {
+                const runs = [];
+                let s = null;
+                for (let i = 0; i < inkArr.length; i++) {
+                    const empty = inkArr[i] === 0;
+                    if (empty) {
+                        if (s === null) s = i;
+                    } else if (s !== null) {
+                        runs.push({ start: s, end: i - 1, width: i - s });
+                        s = null;
+                    }
+                }
+                if (s !== null) runs.push({ start: s, end: inkArr.length - 1, width: inkArr.length - s });
+                return runs;
+            }
+
+            function median(vals) {
+                if (!vals || vals.length === 0) return 0;
+                const a = vals.slice().sort((x, y) => x - y);
+                const m = Math.floor(a.length / 2);
+                return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2);
+            }
+
+            function pickMarginsAndSpacing(runs, totalLen, cells) {
+                // We DO NOT rely on edge emptiness for margins because some animations touch the sheet edges.
+                // Instead, we anchor on the internal fully-empty gutters between frames (your core constraint)
+                // and solve for a consistent: marginStart + (frame + spacing)*k layout.
+
+                const internal = runs.filter(r => r.start > 0 && r.end < totalLen - 1);
+                const internalThin = internal.filter(r => r.width > 0 && r.width <= 64);
+                if (cells <= 1) {
+                    return { marginStart: 0, marginEnd: 0, spacing: 0, frame: totalLen };
+                }
+                if (internalThin.length === 0) return null;
+
+                // Estimate spacing from median gutter width
+                const spacing = median(internalThin.map(r => r.width)) || 0;
+                const half = Math.max(0, Math.floor(spacing / 2));
+
+                // Centers for candidate gutters
+                const centers = internalThin
+                    .map(r => ({ start: r.start, end: r.end, center: (r.start + r.end) / 2 }))
+                    .sort((a, b) => a.center - b.center);
+
+                // Candidate steps from center diffs near totalLen/cells
+                const approx = totalLen / cells;
+                const diffs = [];
+                for (let i = 1; i < centers.length; i++) {
+                    const d = centers[i].center - centers[i - 1].center;
+                    if (d >= approx * 0.5 && d <= approx * 1.6) diffs.push(Math.round(d));
+                }
+                diffs.push(Math.round(approx));
+                const hist = {};
+                for (const d of diffs) hist[d] = (hist[d] || 0) + 1;
+                const stepCandidates = Object.entries(hist)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 8)
+                    .map(([k]) => parseInt(k, 10))
+                    .filter(v => v > 0);
+                if (stepCandidates.length === 0) return null;
+
+                function findRunAt(pos) {
+                    // pos may be fractional; treat as int window
+                    const p = Math.round(pos);
+                    for (const r of centers) {
+                        if (p >= r.start && p <= r.end) return r;
+                    }
+                    return null;
+                }
+
+                let best = null;
+                let bestScore = Infinity;
+
+                for (const step of stepCandidates) {
+                    // Offset is the base so that gutter k is at offset + k*step
+                    const maxOff = Math.min(step, 512);
+                    for (let off = 0; off < maxOff; off++) {
+                        let score = 0;
+                        // We expect (cells-1) internal gutters
+                        for (let k = 1; k < cells; k++) {
+                            const expectCenter = off + k * step;
+                            const run = findRunAt(expectCenter);
+                            if (!run) {
+                                score += 50;
+                                continue;
+                            }
+                            // Prefer gutters with width close to spacing
+                            score += Math.abs(run.end - run.start + 1 - spacing) * 0.2;
+                            // Prefer exact alignment near center
+                            score += Math.abs(run.center - expectCenter) * 0.05;
+                        }
+
+                        // Prefer larger frames (avoid micro-grids)
+                        const frame = Math.round(step - spacing);
+                        if (frame < 8) score += 100;
+
+                        if (score < bestScore) {
+                            bestScore = score;
+                            best = { step, off };
+                        }
+                    }
+                }
+
+                if (!best || bestScore > 30) return null;
+
+                const frame = Math.max(1, Math.round(best.step - spacing));
+                // marginStart: first gutter starts after first frame
+                const firstGutterCenter = best.off + best.step;
+                const marginStart = Math.max(0, Math.round((firstGutterCenter - half) - frame));
+                const used = marginStart + (cells * frame) + ((cells - 1) * spacing);
+                const marginEnd = Math.max(0, totalLen - used);
+
+                return { marginStart, marginEnd, spacing, frame };
+            }
+
+            const rowRuns = emptyRuns(rowInk);
+            const colRuns = emptyRuns(colInk);
+
+            const y = pickMarginsAndSpacing(rowRuns, height, rows);
+            const x = pickMarginsAndSpacing(colRuns, width, cols);
+            if (!x || !y) return null;
+
+            return {
+                cols,
+                rows,
+                marginX: x.marginStart,
+                marginY: y.marginStart,
+                spacingX: x.spacing,
+                spacingY: y.spacing,
+                frameW: x.frame,
+                frameH: y.frame,
+                method: 'island-count+separators'
+            };
+        }
+        
+        // Detect row height by sampling horizontal patterns
+        function detectRowHeight(pixels, width, height, cols) {
+            const sliceHeight = 8;
+            const numSlices = Math.floor(height / sliceHeight);
+            
+            const sliceSignatures = [];
+            for (let s = 0; s < numSlices; s++) {
+                const y = s * sliceHeight;
+                let signature = 0;
+                for (let x = 0; x < width; x += 4) {
+                    const idx = (y * width + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a > 50) signature++;
+                }
+                sliceSignatures.push(signature);
+            }
+            
+            for (let period = 2; period <= 64; period++) {
+                let matches = 0;
+                let total = 0;
+                for (let i = 0; i < numSlices - period; i++) {
+                    const diff = Math.abs(sliceSignatures[i] - sliceSignatures[i + period]);
+                    if (diff < 3) matches++;
+                    total++;
+                }
+                
+                if (matches / total > 0.7) {
+                    const frameHeight = period * sliceHeight;
+                    const detectedRows = Math.round(height / frameHeight);
+                    if (detectedRows >= 1 && detectedRows <= 20) {
+                        return frameHeight;
+                    }
+                }
+            }
+            
+            // Fallback: assume same aspect ratio as width
+            const frameWidth = width / cols;
+            return frameWidth; // Assume square-ish frames
+        }
+        
+        async function autoDetectUsedFrames() {
+            const tempCanvas = document.createElement('canvas');
+            ensureFrameSizeFromGrid();
+            const frameW = detectedFrameW;
+            const frameH = detectedFrameH;
+            tempCanvas.width = frameW;
+            tempCanvas.height = frameH;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            const totalFrames = cols * rows;
+            let lastUsedFrame = totalFrames - 1;
+            
+            for (let i = totalFrames - 1; i >= 0; i--) {
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+                const r = getFrameRect(col, row);
+                
+                tempCtx.clearRect(0, 0, frameW, frameH);
+                tempCtx.drawImage(currentImage, r.x, r.y, frameW, frameH, 0, 0, frameW, frameH);
+                
+                const imageData = tempCtx.getImageData(0, 0, frameW, frameH);
+                const pixels = imageData.data;
+                
+                if (frameHasContent(pixels)) {
+                    lastUsedFrame = i;
+                    break;
+                }
+            }
+            
+            startFrame = 0;
+            endFrame = lastUsedFrame;
+            document.getElementById('start-frame').value = startFrame;
+            document.getElementById('end-frame').value = endFrame;
+            
+            // Initialize selectedFrames with the detected range
+            selectedFrames.clear();
+            for (let i = startFrame; i <= endFrame; i++) {
+                selectedFrames.add(i);
+            }
+            updateSelectionInfo();
+        }
+        
+        function frameHasContent(pixels) {
+            let nonTransparentPixels = 0;
+            let totalColorValue = 0;
+            const sampleSize = Math.min(10000, pixels.length / 4);
+            const step = Math.floor((pixels.length / 4) / sampleSize);
+            
+            for (let i = 0; i < pixels.length; i += step * 4) {
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+                const a = pixels[i + 3];
+                
+                if (a > 10) {
+                    nonTransparentPixels++;
+                    totalColorValue += r + g + b;
+                }
+            }
+            
+            const hasPixels = nonTransparentPixels > (sampleSize * 0.01);
+            const hasVariation = totalColorValue > 100;
+            
+            return hasPixels && hasVariation;
+        }
+        
+        function updateFrameRangeInputs() {
+            const totalFrames = cols * rows;
+            startFrame = 0;
+            endFrame = totalFrames - 1;
+            document.getElementById('start-frame').value = startFrame;
+            document.getElementById('start-frame').max = totalFrames - 1;
+            document.getElementById('end-frame').value = endFrame;
+            document.getElementById('end-frame').max = totalFrames - 1;
+        }
+        
+        function updateFrameRange() {
+            startFrame = parseInt(document.getElementById('start-frame').value) || 0;
+            endFrame = parseInt(document.getElementById('end-frame').value) || 0;
+            
+            const totalFrames = cols * rows;
+            if (startFrame < 0) startFrame = 0;
+            if (endFrame >= totalFrames) endFrame = totalFrames - 1;
+            if (startFrame > endFrame) startFrame = endFrame;
+            
+            document.getElementById('start-frame').value = startFrame;
+            document.getElementById('end-frame').value = endFrame;
+            
+            // Sync selectedFrames with the range
+            selectedFrames.clear();
+            for (let i = startFrame; i <= endFrame; i++) {
+                selectedFrames.add(i);
+            }
+            drawGrid();
+            updateSelectionInfo();
+            restartAnimationPreview();
+            
+            updateInfo();
+            generateCode();
+            saveCurrentConfig();
+        }
+        
+        function displaySpritesheet() {
+            if (!currentImage) return;
+            
+            const container = document.getElementById('preview-container');
+            const wrapper = document.getElementById('preview-wrapper');
+            const containerW = container.clientWidth - 40;
+            const containerH = container.clientHeight - 40;
+            
+            // Calculate scale based on zoom mode
+            let scale;
+            
+            if (zoomMode === 'fit') {
+                // Fit entire image in container
+                scale = Math.min(containerW / imageWidth, containerH / imageHeight, 1);
+            } else if (zoomMode === 'fitWidth') {
+                // Fit to container width (scrollable height)
+                scale = containerW / imageWidth;
+            } else if (zoomMode === '100') {
+                // Actual pixels (1:1)
+                scale = 1;
+            } else {
+                // Custom zoom level
+                const fitScale = Math.min(containerW / imageWidth, containerH / imageHeight, 1);
+                scale = fitScale * customZoomLevel;
+            }
+            
+            const displayW = Math.floor(imageWidth * scale);
+            const displayH = Math.floor(imageHeight * scale);
+            
+            mainCanvas.width = displayW;
+            mainCanvas.height = displayH;
+            gridCanvas.width = displayW;
+            gridCanvas.height = displayH;
+            
+            // Position canvases in wrapper
+            wrapper.style.width = displayW + 'px';
+            wrapper.style.height = displayH + 'px';
+            
+            gridCanvas.style.position = 'absolute';
+            gridCanvas.style.left = '0';
+            gridCanvas.style.top = '0';
+            
+            mainCtx.imageSmoothingEnabled = false; // Keep pixel art crisp
+            mainCtx.clearRect(0, 0, displayW, displayH);
+            mainCtx.drawImage(currentImage, 0, 0, displayW, displayH);
+            
+            // Update zoom display
+            const actualZoom = Math.round(scale * 100);
+            document.getElementById('zoom-level').textContent = actualZoom + '%';
+            
+            drawGrid();
+        }
+        
+        // Zoom functions
+        function zoomIn() {
+            // Switch to custom mode and increase zoom
+            if (zoomMode !== 'custom') {
+                // Calculate current effective scale and use that as base
+                const container = document.getElementById('preview-container');
+                const containerW = container.clientWidth - 40;
+                const containerH = container.clientHeight - 40;
+                const fitScale = Math.min(containerW / imageWidth, containerH / imageHeight, 1);
+                
+                let currentScale;
+                if (zoomMode === 'fit') currentScale = fitScale;
+                else if (zoomMode === 'fitWidth') currentScale = containerW / imageWidth;
+                else if (zoomMode === '100') currentScale = 1;
+                else currentScale = fitScale * customZoomLevel;
+                
+                customZoomLevel = currentScale / fitScale;
+                zoomMode = 'custom';
+            }
+            customZoomLevel = Math.min(customZoomLevel * 1.25, 10);
+            displaySpritesheet();
+        }
+        
+        function zoomOut() {
+            // Switch to custom mode and decrease zoom
+            if (zoomMode !== 'custom') {
+                const container = document.getElementById('preview-container');
+                const containerW = container.clientWidth - 40;
+                const containerH = container.clientHeight - 40;
+                const fitScale = Math.min(containerW / imageWidth, containerH / imageHeight, 1);
+                
+                let currentScale;
+                if (zoomMode === 'fit') currentScale = fitScale;
+                else if (zoomMode === 'fitWidth') currentScale = containerW / imageWidth;
+                else if (zoomMode === '100') currentScale = 1;
+                else currentScale = fitScale * customZoomLevel;
+                
+                customZoomLevel = currentScale / fitScale;
+                zoomMode = 'custom';
+            }
+            customZoomLevel = Math.max(customZoomLevel / 1.25, 0.1);
+            displaySpritesheet();
+        }
+        
+        function zoomFit() {
+            zoomMode = 'fit';
+            displaySpritesheet();
+        }
+        
+        function zoom100() {
+            zoomMode = '100';
+            displaySpritesheet();
+        }
+        
+        function zoomFitWidth() {
+            zoomMode = 'fitWidth';
+            displaySpritesheet();
+        }
+        
+        
+        function drawGrid() {
+            const w = gridCanvas.width;
+            const h = gridCanvas.height;
+            
+            gridCtx.clearRect(0, 0, w, h);
+
+            ensureFrameSizeFromGrid();
+            const scale = getCanvasScale();
+            
+            // Draw selection highlights first (under grid lines)
+            let frameNum = 0;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const r = getFrameRect(col, row);
+                    const x = r.x * scale;
+                    const y = r.y * scale;
+                    const fw = r.w * scale;
+                    const fh = r.h * scale;
+                    
+                    if (selectedFrames.has(frameNum)) {
+                        // Selected frame - green highlight
+                        gridCtx.fillStyle = 'rgba(68, 255, 68, 0.3)';
+                        gridCtx.fillRect(x, y, fw, fh);
+                        
+                        // Draw selection border
+                        gridCtx.strokeStyle = '#44ff44';
+                        gridCtx.lineWidth = 3;
+                        gridCtx.strokeRect(x + 1.5, y + 1.5, fw - 3, fh - 3);
+                    } else {
+                        // Unselected frame - dim overlay
+                        gridCtx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                        gridCtx.fillRect(x, y, fw, fh);
+                    }
+                    frameNum++;
+                }
+            }
+            
+            if (!document.getElementById('show-grid').checked) return;
+            
+            // Draw frame outlines (respects margin/spacing)
+            gridCtx.strokeStyle = '#666';
+            gridCtx.lineWidth = 1;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const r = getFrameRect(col, row);
+                    const x = r.x * scale;
+                    const y = r.y * scale;
+                    const fw = r.w * scale;
+                    const fh = r.h * scale;
+                    gridCtx.strokeRect(x + 0.5, y + 0.5, fw - 1, fh - 1);
+                }
+            }
+            
+            // Draw frame numbers
+            gridCtx.font = 'bold 12px Courier New';
+            gridCtx.lineWidth = 3;
+            
+            frameNum = 0;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const r = getFrameRect(col, row);
+                    const x = r.x * scale + 6;
+                    const y = r.y * scale + 18;
+                    const text = `${frameNum}`;
+                    
+                    if (selectedFrames.has(frameNum)) {
+                        gridCtx.fillStyle = '#44ff44';
+                        gridCtx.strokeStyle = '#000';
+                    } else {
+                        gridCtx.fillStyle = '#888';
+                        gridCtx.strokeStyle = '#000';
+                    }
+                    
+                    gridCtx.strokeText(text, x, y);
+                    gridCtx.fillText(text, x, y);
+                    frameNum++;
+                }
+            }
+        }
+        
+        function toggleGrid() {
+            drawGrid();
+        }
+        
+        function updateAnimationPreview() {
+            if (!currentImage) return;
+            
+            const previewWidth = parseInt(document.getElementById('preview-width').value) || 128;
+            ensureFrameSizeFromGrid();
+            const frameW = detectedFrameW;
+            const frameH = detectedFrameH;
+            
+            const aspectRatio = frameH / frameW;
+            const previewHeight = Math.floor(previewWidth * aspectRatio);
+            
+            animCanvas.width = previewWidth;
+            animCanvas.height = previewHeight;
+            
+            drawAnimationFrame();
+        }
+        
+        function drawAnimationFrame() {
+            if (!currentImage) return;
+
+            ensureFrameSizeFromGrid();
+            const col = animationFrame % cols;
+            const row = Math.floor(animationFrame / cols);
+            const r = getFrameRect(col, row);
+            
+            animCtx.clearRect(0, 0, animCanvas.width, animCanvas.height);
+            animCtx.drawImage(
+                currentImage,
+                r.x, r.y, r.w, r.h,
+                0, 0, animCanvas.width, animCanvas.height
+            );
+            
+            const frames = getSelectedFramesArray();
+            const framePos = frames.indexOf(animationFrame) + 1;
+            document.getElementById('frame-info').textContent = `Frame #${animationFrame} (${framePos}/${frames.length}) | ${animCanvas.width}×${animCanvas.height}px`;
+        }
+        
+        function updateFPS() {
+            if (isAnimating) {
+                stopAnimation();
+                toggleAnimation();
+            }
+        }
+        
+        function toggleAnimation() {
+            if (!currentImage) {
+                alert('Load a sprite first!');
+                return;
+            }
+            
+            if (isAnimating) {
+                stopAnimation();
+            } else {
+                startAnimation();
+            }
+        }
+        
+        // Get sorted array of selected frames for animation
+        function getSelectedFramesArray() {
+            return Array.from(selectedFrames).sort((a, b) => a - b);
+        }
+        
+        let animationFrameIndex = 0; // Index into the selectedFrames array
+        
+        function startAnimation() {
+            const fps = parseInt(document.getElementById('fps-input').value) || 30;
+            const frameTime = 1000 / fps;
+            
+            const frames = getSelectedFramesArray();
+            if (frames.length === 0) {
+                alert('No frames selected!');
+                return;
+            }
+            
+            isAnimating = true;
+            document.querySelector('.anim-buttons .play').textContent = '⏸ PAUSE';
+            
+            animationFrameIndex = 0;
+            animationFrame = frames[0];
+            
+            animationInterval = setInterval(() => {
+                animationFrameIndex++;
+                if (animationFrameIndex >= frames.length) {
+                    animationFrameIndex = 0;
+                }
+                animationFrame = frames[animationFrameIndex];
+                drawAnimationFrame();
+            }, frameTime);
+        }
+        
+        function stopAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            isAnimating = false;
+            
+            const frames = getSelectedFramesArray();
+            animationFrameIndex = 0;
+            animationFrame = frames.length > 0 ? frames[0] : 0;
+            
+            document.querySelector('.anim-buttons .play').textContent = '▶ PLAY';
+            if (currentImage) {
+                drawAnimationFrame();
+            }
+        }
+        
+        // Restart animation preview when selection changes
+        function restartAnimationPreview() {
+            const wasPlaying = isAnimating;
+            stopAnimation();
+            updateAnimationPreview();
+            if (wasPlaying) {
+                startAnimation();
+            }
+        }
+        
+        function updateInfo() {
+            if (!currentImage) return;
+
+            ensureFrameSizeFromGrid();
+            const frameW = detectedFrameW;
+            const frameH = detectedFrameH;
+            const totalFrames = cols * rows;
+            
+            document.getElementById('img-width').textContent = imageWidth + ' px';
+            document.getElementById('img-height').textContent = imageHeight + ' px';
+            document.getElementById('img-size').textContent = formatFileSize(fileSize);
+            
+            document.getElementById('frame-width').textContent = frameW + ' px';
+            document.getElementById('frame-height').textContent = frameH + ' px';
+            document.getElementById('total-frames').textContent = totalFrames;
+        }
+        
+        function generateCode() {
+            if (!currentImage || !currentFile) return;
+
+            ensureFrameSizeFromGrid();
+            const frameW = detectedFrameW;
+            const frameH = detectedFrameH;
+            const totalFrames = cols * rows;
+            const fps = parseInt(document.getElementById('fps-input').value) || 30;
+            const selected = getSelectedFramesSorted();
+            const useSelected = selected.length > 0;
+            const contiguous = useSelected && isContiguous(selected);
+            const usedStart = contiguous ? selected[0] : startFrame;
+            const usedEnd = contiguous ? selected[selected.length - 1] : endFrame;
+            const frameCount = contiguous ? (usedEnd - usedStart + 1) : (useSelected ? selected.length : (endFrame - startFrame + 1));
+
+            // Phaser supports single margin/spacing values for both axes.
+            // Most padded sheets use the same values in X/Y. If not, we still output X and warn.
+            const hasPadding = (sheetMarginX || sheetMarginY || sheetSpacingX || sheetSpacingY);
+            const padLines = [];
+            if (hasPadding) {
+                if (sheetMarginX !== sheetMarginY) padLines.push(`// NOTE: marginX (${sheetMarginX}) != marginY (${sheetMarginY}) - Phaser uses one margin value`);
+                if (sheetSpacingX !== sheetSpacingY) padLines.push(`// NOTE: spacingX (${sheetSpacingX}) != spacingY (${sheetSpacingY}) - Phaser uses one spacing value`);
+            }
+            const padConfig = hasPadding ? `,\n    margin: ${sheetMarginX},\n    spacing: ${sheetSpacingX}` : '';
+
+            const framesSpec = (useSelected && !contiguous)
+                ? `frames: this.anims.generateFrameNumbers('sprite', { frames: [${selected.join(', ')}] })`
+                : `frames: this.anims.generateFrameNumbers('sprite', { \n        start: ${usedStart}, end: ${usedEnd} \n    })`;
+            
+            const code = `// ${currentFile.name}
+// ${imageWidth}×${imageHeight} | ${cols}×${rows} = ${totalFrames} frames
+${padLines.join('\n')}
+// Using ${useSelected ? 'selected frames' : 'frames'} ${useSelected && !contiguous ? `[${selected.join(', ')}]` : `${usedStart}-${usedEnd}`} (${frameCount} frames)
+
+this.load.spritesheet('sprite', '${currentFile.name}', {
+    frameWidth: ${frameW},
+    frameHeight: ${frameH}${padConfig}
+});
+
+this.anims.create({
+    key: 'play',
+    ${framesSpec},
+    frameRate: ${fps},
+    repeat: -1
+});
+
+const sprite = this.add.sprite(x, y, 'sprite');
+sprite.play('play');`;
+            
+            document.getElementById('code-output').value = code;
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        
+        function copyPhaserCode() {
+            const code = document.getElementById('code-output');
+            code.select();
+            document.execCommand('copy');
+            
+            const btn = document.querySelector('.btn-copy');
+            const originalText = btn.textContent;
+            btn.textContent = '✅ COPIED!';
+            setTimeout(() => btn.textContent = originalText, 1500);
+        }
+        
+        function downloadCurrentSprite() {
+            if (!currentFile) {
+                alert('No sprite loaded!');
+                return;
+            }
+            
+            const a = document.createElement('a');
+            a.href = currentFile.dataUrl;
+            a.download = currentFile.name;
+            a.click();
+        }
+        
+        // Batch auto-detect all uploaded sheets
+        async function batchAutoDetect() {
+            if (uploadedFiles.length === 0) {
+                alert('No sprite sheets uploaded!');
+                return;
+            }
+            
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            
+            // Get batch FPS value
+            const batchFPS = parseInt(document.getElementById('batch-fps').value) || 30;
+            
+            // Save current file reference
+            const originalFile = currentFile;
+            let processed = 0;
+            
+            for (const fileData of uploadedFiles) {
+                processed++;
+                btn.textContent = `📦 ${processed}/${uploadedFiles.length}`;
+                
+                // Load image for this file
+                const img = await loadImageAsync(fileData.dataUrl);
+                
+                // Temporarily set as current for detection
+                const tempWidth = img.width;
+                const tempHeight = img.height;
+                
+                // Run auto-detect for this image (pass img for edge detection)
+                const detected = autoDetectGridForImage(tempWidth, tempHeight, img);
+                const usedFrames = await autoDetectUsedFramesForImage(img, detected);
+                
+                // Save config with batch FPS
+                fileData.config = {
+                    cols: detected.cols,
+                    rows: detected.rows,
+                    startFrame: usedFrames.startFrame,
+                    endFrame: usedFrames.endFrame,
+                    fps: batchFPS,
+                    previewWidth: 246,
+                    detected: true,
+                    marginX: detected.marginX || 0,
+                    marginY: detected.marginY || 0,
+                    spacingX: detected.spacingX || 0,
+                    spacingY: detected.spacingY || 0,
+                    frameW: detected.frameW || (tempWidth / detected.cols),
+                    frameH: detected.frameH || (tempHeight / detected.rows),
+                    imageWidth: tempWidth,
+                    imageHeight: tempHeight
+                };
+            }
+            
+            // Restore original file display
+            if (originalFile) {
+                loadSprite(originalFile);
+            }
+            
+            generateMultiSheetCode();
+            renderFileList();
+            
+            btn.textContent = '✅ ALL DONE!';
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }, 1500);
+            
+            console.log(`✅ Batch auto-detection complete: ${uploadedFiles.length} sheets processed at ${batchFPS} FPS`);
+        }
+        
+        // Apply batch FPS to all configured sheets
+        function applyBatchFPS() {
+            const batchFPS = parseInt(document.getElementById('batch-fps').value) || 30;
+            let updated = 0;
+            
+            for (const fileData of uploadedFiles) {
+                if (fileData.config) {
+                    fileData.config.fps = batchFPS;
+                    updated++;
+                }
+            }
+            
+            // Also update current FPS input
+            document.getElementById('fps-input').value = batchFPS;
+            
+            // Regenerate code
+            generateCode();
+            generateMultiSheetCode();
+            
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.textContent = '✅';
+            setTimeout(() => btn.textContent = originalText, 1000);
+            
+            console.log(`✅ Applied ${batchFPS} FPS to ${updated} sheets`);
+        }
+        
+        // Helper to load image as promise
+        function loadImageAsync(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.src = dataUrl;
+            });
+        }
+        
+        // Auto-detect grid for a specific image (standalone)
+        function autoDetectGridForImage(imgWidth, imgHeight, img) {
+            // Try smart edge detection first if image is provided
+            if (img) {
+                const edgeResult = detectGridByEdgesForImage(img, imgWidth, imgHeight);
+                if (edgeResult) {
+                    console.log('🎯 Batch: Grid detected by edge analysis');
+                    return edgeResult;
+                }
+            }
+            
+            // Try common frame size detection
+            const commonResult = detectByCommonFrameSizes(imgWidth, imgHeight);
+            if (commonResult) {
+                console.log('📏 Batch: Grid detected by common frame size:', commonResult);
+                return {
+                    cols: commonResult.cols,
+                    rows: commonResult.rows,
+                    marginX: 0,
+                    marginY: 0,
+                    spacingX: 0,
+                    spacingY: 0,
+                    frameW: commonResult.frameW || (imgWidth / commonResult.cols),
+                    frameH: commonResult.frameH || (imgHeight / commonResult.rows)
+                };
+            }
+            
+            // Fallback to mathematical detection
+            const testLayouts = [];
+            const maxCols = Math.min(50, imgWidth / 16);
+            const maxRows = Math.min(50, imgHeight / 16);
+            
+            for (let c = 1; c <= maxCols; c++) {
+                for (let r = 1; r <= maxRows; r++) {
+                    const frameW = imgWidth / c;
+                    const frameH = imgHeight / r;
+                    
+                    if (frameW >= 16 && frameH >= 16 && frameW <= 2048 && frameH <= 2048) {
+                        const evenW = (imgWidth % c === 0);
+                        const evenH = (imgHeight % r === 0);
+                        
+                        if (evenW && evenH) {
+                            const ratio = frameW / frameH;
+                            const aspectScore = aspectDistance(ratio);
+                            const isPow2W = isPowerOf2(frameW);
+                            const isPow2H = isPowerOf2(frameH);
+                            const pow2Bonus = (isPow2W ? -0.5 : 0) + (isPow2H ? -0.5 : 0);
+                            const sizePenalty = 8 / Math.min(frameW, frameH);
+                            const totalFrames = c * r;
+                            const countPenalty = totalFrames > 400 ? (Math.log(totalFrames) * 0.08) : 0;
+                            const framePref = (c === 1 || r === 1) ? 0.2 : 0;
+                            
+                            testLayouts.push({
+                                cols: c,
+                                rows: r,
+                                frameW,
+                                frameH,
+                                score: (aspectScore * 1.5) + sizePenalty + countPenalty + pow2Bonus + framePref
+                            });
+                        }
+                    }
+                }
+            }
+            
+            testLayouts.sort((a, b) => a.score - b.score);
+            
+            if (testLayouts.length > 0) {
+                return {
+                    cols: testLayouts[0].cols,
+                    rows: testLayouts[0].rows,
+                    marginX: 0,
+                    marginY: 0,
+                    spacingX: 0,
+                    spacingY: 0,
+                    frameW: testLayouts[0].frameW,
+                    frameH: testLayouts[0].frameH
+                };
+            }
+            return {
+                cols: 3,
+                rows: 2,
+                marginX: 0,
+                marginY: 0,
+                spacingX: 0,
+                spacingY: 0,
+                frameW: imgWidth / 3,
+                frameH: imgHeight / 2
+            };
+        }
+        
+        // Edge detection for batch processing (standalone version)
+        function detectGridByEdgesForImage(img, imgWidth, imgHeight) {
+            const canvas = document.createElement('canvas');
+            canvas.width = imgWidth;
+            canvas.height = imgHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            
+            const imageData = ctx.getImageData(0, 0, imgWidth, imgHeight);
+            const pixels = imageData.data;
+
+            const islandResult = detectGridByIslands(pixels, imgWidth, imgHeight);
+            if (islandResult) {
+                const sepLayout = computeLayoutFromFullEmptySeparators(pixels, imgWidth, imgHeight, islandResult.cols, islandResult.rows);
+                const best = sepLayout || islandResult;
+                return {
+                    cols: best.cols,
+                    rows: best.rows,
+                    marginX: best.marginX || 0,
+                    marginY: best.marginY || 0,
+                    spacingX: best.spacingX || 0,
+                    spacingY: best.spacingY || 0,
+                    frameW: best.frameW,
+                    frameH: best.frameH
+                };
+            }
+
+            const rowHasInk = new Uint8Array(imgHeight);
+            const colHasInk = new Uint8Array(imgWidth);
+            const inkAlpha = 30;
+            for (let y = 0; y < imgHeight; y++) {
+                for (let x = 0; x < imgWidth; x++) {
+                    const idx = (y * imgWidth + x) * 4;
+                    if (pixels[idx + 3] > inkAlpha) {
+                        rowHasInk[y] = 1;
+                        colHasInk[x] = 1;
+                    }
+                }
+            }
+            const activeRows = [];
+            for (let y = 0; y < imgHeight; y++) if (rowHasInk[y]) activeRows.push(y);
+            const activeCols = [];
+            for (let x = 0; x < imgWidth; x++) if (colHasInk[x]) activeCols.push(x);
+            const rowsDen = Math.max(1, activeRows.length);
+            const colsDen = Math.max(1, activeCols.length);
+            
+            // Scan for vertical dividers
+            const colScores = [];
+            for (let x = 0; x < imgWidth; x++) {
+                let emptyPixels = 0;
+                for (let i = 0; i < activeRows.length; i++) {
+                    const y = activeRows[i];
+                    const idx = (y * imgWidth + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a < 20) emptyPixels++;
+                }
+                colScores.push(emptyPixels / rowsDen);
+            }
+            
+            // Scan for horizontal dividers
+            const rowScores = [];
+            for (let y = 0; y < imgHeight; y++) {
+                let emptyPixels = 0;
+                for (let i = 0; i < activeCols.length; i++) {
+                    const x = activeCols[i];
+                    const idx = (y * imgWidth + x) * 4;
+                    const a = pixels[idx + 3];
+                    if (a < 20) emptyPixels++;
+                }
+                rowScores.push(emptyPixels / colsDen);
+            }
+            
+            const verticalDividers = findRegularDividers(colScores, imgWidth);
+            const horizontalDividers = findRegularDividers(rowScores, imgHeight);
+            
+            if (verticalDividers.count > 0 && horizontalDividers.count > 0) {
+                const best = pickBestGridFromDividers(imgWidth, imgHeight, verticalDividers, horizontalDividers);
+                if (best) {
+                    return {
+                        cols: best.cols,
+                        rows: best.rows,
+                        marginX: best.marginX || 0,
+                        marginY: best.marginY || 0,
+                        spacingX: best.spacingX || 0,
+                        spacingY: best.spacingY || 0,
+                        frameW: best.frameW,
+                        frameH: best.frameH
+                    };
+                }
+            }
+            
+            // Try pattern detection
+            const patternResult = detectByContentPattern(pixels, imgWidth, imgHeight);
+            if (patternResult) {
+                return { cols: patternResult.cols, rows: patternResult.rows };
+            }
+            
+            return null;
+        }
+        
+        // Auto-detect used frames for a specific image
+        async function autoDetectUsedFramesForImage(img, layout) {
+            const detectedCols = layout.cols;
+            const detectedRows = layout.rows;
+            const marginX = Math.max(0, Math.round(layout.marginX || 0));
+            const marginY = Math.max(0, Math.round(layout.marginY || 0));
+            const spacingX = Math.max(0, Math.round(layout.spacingX || 0));
+            const spacingY = Math.max(0, Math.round(layout.spacingY || 0));
+            const frameW = Math.max(1, Math.round(layout.frameW || (img.width / detectedCols)));
+            const frameH = Math.max(1, Math.round(layout.frameH || (img.height / detectedRows)));
+            const xEdges = null;
+            const yEdges = null;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = frameW;
+            tempCanvas.height = frameH;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            const totalFrames = detectedCols * detectedRows;
+            let lastUsedFrame = totalFrames - 1;
+            
+            for (let i = totalFrames - 1; i >= 0; i--) {
+                const col = i % detectedCols;
+                const row = Math.floor(i / detectedCols);
+                const srcX = xEdges ? xEdges[col] : (marginX + col * (frameW + spacingX));
+                const srcY = yEdges ? yEdges[row] : (marginY + row * (frameH + spacingY));
+                
+                tempCtx.clearRect(0, 0, frameW, frameH);
+                tempCtx.drawImage(img, srcX, srcY, frameW, frameH, 0, 0, frameW, frameH);
+                
+                const imageData = tempCtx.getImageData(0, 0, frameW, frameH);
+                const pixels = imageData.data;
+                
+                if (frameHasContent(pixels)) {
+                    lastUsedFrame = i;
+                    break;
+                }
+            }
+            
+            return { startFrame: 0, endFrame: lastUsedFrame };
+        }
+        
+        // Generate multi-sheet Phaser code
+        function generateMultiSheetCode() {
+            const configuredFiles = uploadedFiles.filter(f => f.config && f.config.detected);
+            const multiSection = document.getElementById('multi-sheet-section');
+            const generateSection = document.getElementById('generate-section');
+            
+            document.getElementById('configured-count').textContent = configuredFiles.length;
+            document.getElementById('total-count').textContent = uploadedFiles.length;
+            
+            if (configuredFiles.length === 0) {
+                multiSection.style.display = 'none';
+                generateSection.style.display = 'none';
+                return;
+            }
+            
+            multiSection.style.display = 'block';
+            generateSection.style.display = 'block';
+            
+            // Generate combined code
+            let loadCode = '// ========== LOAD SPRITESHEETS ==========\n';
+            let animCode = '\n// ========== CREATE ANIMATIONS ==========\n';
+            let spriteCode = '\n// ========== CREATE SPRITES ==========\n';
+            
+            configuredFiles.forEach((file, index) => {
+                const cfg = file.config;
+                const frameW = Math.max(1, Math.round(cfg.frameW || (cfg.imageWidth / cfg.cols)));
+                const frameH = Math.max(1, Math.round(cfg.frameH || (cfg.imageHeight / cfg.rows)));
+                const marginX = Math.max(0, Math.round(cfg.marginX || 0));
+                const marginY = Math.max(0, Math.round(cfg.marginY || 0));
+                const spacingX = Math.max(0, Math.round(cfg.spacingX || 0));
+                const spacingY = Math.max(0, Math.round(cfg.spacingY || 0));
+                const totalFrames = cfg.cols * cfg.rows;
+                const selected = Array.isArray(cfg.selectedFrames) ? cfg.selectedFrames.slice().sort((a, b) => a - b) : [];
+                const useSelected = selected.length > 0;
+                const contiguous = useSelected && (() => {
+                    for (let i = 1; i < selected.length; i++) if (selected[i] !== selected[0] + i) return false;
+                    return true;
+                })();
+                const usedStart = contiguous ? selected[0] : cfg.startFrame;
+                const usedEnd = contiguous ? selected[selected.length - 1] : cfg.endFrame;
+                const frameCount = contiguous ? (usedEnd - usedStart + 1) : (useSelected ? selected.length : (cfg.endFrame - cfg.startFrame + 1));
+                const safeName = file.name.replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_');
+                const spriteKey = `sprite_${index}`;
+                const animKey = `anim_${index}`;
+
+                const hasPadding = (marginX || marginY || spacingX || spacingY);
+                const padLines = [];
+                if (hasPadding) {
+                    if (marginX !== marginY) padLines.push(`// NOTE: marginX (${marginX}) != marginY (${marginY}) - Phaser uses one margin value`);
+                    if (spacingX !== spacingY) padLines.push(`// NOTE: spacingX (${spacingX}) != spacingY (${spacingY}) - Phaser uses one spacing value`);
+                }
+                const padConfig = hasPadding ? `,\n    margin: ${marginX},\n    spacing: ${spacingX}` : '';
+                
+                loadCode += `
+// ${file.name} - ${cfg.imageWidth}×${cfg.imageHeight} | ${cfg.cols}×${cfg.rows} = ${totalFrames} frames
+${padLines.join('\n')}
+this.load.spritesheet('${spriteKey}', '${file.name}', {
+    frameWidth: ${frameW},
+    frameHeight: ${frameH}${padConfig}
+});
+`;
+                
+                const framesSpec = (useSelected && !contiguous)
+                    ? `this.anims.generateFrameNumbers('${spriteKey}', { frames: [${selected.join(', ')}] })`
+                    : `this.anims.generateFrameNumbers('${spriteKey}', { start: ${usedStart}, end: ${usedEnd} })`;
+
+                animCode += `
+// ${file.name} - ${useSelected ? 'selected frames' : 'frames'} ${useSelected && !contiguous ? `[${selected.join(', ')}]` : `${usedStart}-${usedEnd}`} (${frameCount} frames)
+this.anims.create({
+    key: '${animKey}',
+    frames: ${framesSpec},
+    frameRate: ${cfg.fps},
+    repeat: -1
+});
+`;
+                
+                spriteCode += `const ${safeName} = this.add.sprite(x, y, '${spriteKey}');\n`;
+                spriteCode += `${safeName}.play('${animKey}');\n`;
+            });
+            
+            const fullCode = loadCode + animCode + spriteCode;
+            document.getElementById('multi-code-output').value = fullCode;
+        }
+        
+        // Copy multi-sheet code
+        function copyMultiSheetCode() {
+            const code = document.getElementById('multi-code-output');
+            code.select();
+            document.execCommand('copy');
+            
+            const btn = document.querySelector('#multi-sheet-section .btn-copy');
+            const originalText = btn.textContent;
+            btn.textContent = '✅ COPIED!';
+            setTimeout(() => btn.textContent = originalText, 1500);
+        }
+        
+        // Generate new sprite sheets using only selected frames
+        async function generateNewSpriteSheets() {
+            const configuredFiles = uploadedFiles.filter(f => f.config && f.config.detected);
+            
+            if (configuredFiles.length === 0) {
+                alert('No configured sprite sheets! Run auto-detect or manually configure the grid first.');
+                return;
+            }
+            
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ Generating...';
+            
+            let generated = 0;
+            
+            for (const fileData of configuredFiles) {
+                try {
+                    btn.textContent = `⏳ ${generated + 1}/${configuredFiles.length}`;
+                    
+                    await generateSingleSpriteSheet(fileData);
+                    generated++;
+                    
+                    // Small delay between downloads
+                    await new Promise(r => setTimeout(r, 300));
+                } catch (err) {
+                    console.error('Failed to generate:', fileData.name, err);
+                }
+            }
+            
+            btn.textContent = `✅ Generated ${generated} sheets!`;
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }, 2000);
+        }
+        
+        // Generate a single sprite sheet with only selected frames
+        async function generateSingleSpriteSheet(fileData) {
+            const cfg = fileData.config;
+            const img = await loadImageAsync(fileData.dataUrl);
+            
+            const srcFrameW = Math.max(1, Math.round(cfg.frameW || (cfg.imageWidth / cfg.cols)));
+            const srcFrameH = Math.max(1, Math.round(cfg.frameH || (cfg.imageHeight / cfg.rows)));
+            const marginX = Math.max(0, Math.round(cfg.marginX || 0));
+            const marginY = Math.max(0, Math.round(cfg.marginY || 0));
+            const spacingX = Math.max(0, Math.round(cfg.spacingX || 0));
+            const spacingY = Math.max(0, Math.round(cfg.spacingY || 0));
+            const xEdges = null;
+            const yEdges = null;
+            
+            // Get selected frames - use saved selectedFrames array, or fallback to range
+            let framesToExport = [];
+            if (cfg.selectedFrames && cfg.selectedFrames.length > 0) {
+                // Use visually selected frames (sorted)
+                framesToExport = [...cfg.selectedFrames].sort((a, b) => a - b);
+            } else {
+                // Fallback to start/end range
+                for (let i = cfg.startFrame; i <= cfg.endFrame; i++) {
+                    framesToExport.push(i);
+                }
+            }
+            
+            const frameCount = framesToExport.length;
+            if (frameCount === 0) {
+                console.warn(`⚠️ No frames selected for ${fileData.name}`);
+                return;
+            }
+            
+            // Always use same number of columns as source (maintains consistency)
+            const outCols = cfg.cols;
+            const outRows = Math.ceil(frameCount / outCols);
+            
+            const outWidth = outCols * srcFrameW;
+            const outHeight = outRows * srcFrameH;
+            
+            // Create output canvas
+            const canvas = document.createElement('canvas');
+            canvas.width = outWidth;
+            canvas.height = outHeight;
+            const ctx = canvas.getContext('2d');
+            
+            // Draw each selected frame
+            for (let i = 0; i < frameCount; i++) {
+                const srcFrameIndex = framesToExport[i];
+                const srcCol = srcFrameIndex % cfg.cols;
+                const srcRow = Math.floor(srcFrameIndex / cfg.cols);
+                const srcX = xEdges ? xEdges[srcCol] : (marginX + srcCol * (srcFrameW + spacingX));
+                const srcY = yEdges ? yEdges[srcRow] : (marginY + srcRow * (srcFrameH + spacingY));
+                
+                const outCol = i % outCols;
+                const outRow = Math.floor(i / outCols);
+                const outX = outCol * srcFrameW;
+                const outY = outRow * srcFrameH;
+                
+                ctx.drawImage(img, srcX, srcY, srcFrameW, srcFrameH, outX, outY, srcFrameW, srcFrameH);
+            }
+            
+            // Download with original filename
+            const dataUrl = canvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = fileData.name;
+            a.click();
+            
+            console.log(`✅ Generated: ${fileData.name} (${frameCount} frames, ${outWidth}×${outHeight}px)`);
+        }
+        
+        // Also save config when manual settings change
+        function updateGrid() {
+            cols = parseInt(document.getElementById('cols-input').value) || 1;
+            rows = parseInt(document.getElementById('rows-input').value) || 1;
+
+            // Keep current margin/spacing (if any) and recompute frame size
+            const computed = recomputeFrameSizeFromLayout();
+            detectedFrameW = computed.frameW;
+            detectedFrameH = computed.frameH;
+            
+            updateFrameRangeInputs();
+            drawGrid();
+            updateAnimationPreview();
+            updateInfo();
+            generateCode();
+            saveCurrentConfig();
+        }
+        
+        console.log('🖼️ Sprite Analyzer (Web Version) ready!');
+    </script>
+</body>
+</html>
