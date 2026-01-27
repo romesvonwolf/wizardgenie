@@ -1,10 +1,22 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { VIDEO_MODELS, getVideoCredits } from '@/lib/video-models'
+import { VIDEO_MODELS, getVideoCredits, type VideoModel } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
 import debounce from 'lodash/debounce'
 import CollectionsManager from '@/components/CollectionsManager'
+
+// Helper to get current params for a model for credit calculation
+function getModelCreditParams(model: VideoModel, modelParams: Record<string, Record<string, unknown>>): Record<string, unknown> {
+  const params = modelParams[model.id] || {}
+  return {
+    duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
+    resolution: params.resolution || model.params.resolution?.default || '720p',
+    variant: params.interpolate_output ? 'interpolate' : 'base',
+    withAudio: params.with_audio ?? model.params.with_audio?.default ?? true,
+    ...params
+  }
+}
 
 interface VideoSchema {
   refs: Array<{
@@ -62,6 +74,7 @@ export default function VideoPage() {
   const [gridColumns, setGridColumns] = useState(2)
 
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([])
+  const [aspectRatio, setAspectRatio] = useState('16:9') // For T2V mode
   const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryImages, setLibraryImages] = useState<Array<{ id: string; url: string; modelName: string }>>([])
@@ -760,9 +773,10 @@ export default function VideoPage() {
                           {model.name}
                         </span>
                         <div className="flex items-center gap-1.5 text-[10px] text-[#777]">
-                          <span>{model.family}</span>
+                          <span className="text-[#8fb4ff] font-semibold">~{getVideoCredits(model.id, getModelCreditParams(model, modelParams))} credits</span>
                           <span className="text-[#444]">•</span>
-                          <span className="text-[#8fb4ff] font-semibold">~{getVideoCredits(model.id, { duration: 5 })} credits</span>
+                          <span className={model.supportsTextToVideo ? 'text-emerald-400' : 'text-[#666]'}>T2V</span>
+                          <span className={model.supportsImageToVideo ? 'text-emerald-400' : 'text-[#666]'}>I2V</span>
                         </div>
                       </div>
                     </button>
@@ -857,25 +871,50 @@ export default function VideoPage() {
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Describe what you want the image to do..."
+                placeholder="Describe what you want to see in the video..."
                 className="w-full bg-transparent text-white text-base resize-none outline-none min-h-[100px] placeholder:text-[#888]"
               />
-              <div className="mt-4 pt-4 border-t border-[#1a1a1a]">
-                <div className="text-[9px] text-[#999] uppercase tracking-wider mb-2 font-bold">Quantity</div>
-                <div className="flex gap-1.5">
-                  {[1, 2, 3, 4].map(n => (
-                    <button
-                      key={n}
-                      onClick={() => setBatchSize(n)}
-                      className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
-                        batchSize === n
-                          ? 'bg-white text-black'
-                          : 'bg-[#111] text-[#bbb] hover:text-white border border-[#333]'
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
+              <div className="mt-4 pt-4 border-t border-[#1a1a1a] flex flex-wrap gap-6">
+                {/* Aspect Ratio - Only for T2V mode (no reference image) */}
+                <div className={referenceImages.length > 0 ? 'opacity-40 pointer-events-none' : ''}>
+                  <div className="text-[9px] text-[#999] uppercase tracking-wider mb-2 font-bold">
+                    Aspect Ratio {referenceImages.length > 0 && <span className="text-[#666]">(uses image)</span>}
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {['16:9', '9:16', '1:1', '4:3', '21:9'].map(ar => (
+                      <button
+                        key={ar}
+                        onClick={() => setAspectRatio(ar)}
+                        disabled={referenceImages.length > 0}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          aspectRatio === ar
+                            ? 'bg-white text-black'
+                            : 'bg-[#111] text-[#bbb] hover:text-white border border-[#333]'
+                        }`}
+                      >
+                        {ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {/* Quantity */}
+                <div>
+                  <div className="text-[9px] text-[#999] uppercase tracking-wider mb-2 font-bold">Quantity</div>
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 4].map(n => (
+                      <button
+                        key={n}
+                        onClick={() => setBatchSize(n)}
+                        className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+                          batchSize === n
+                            ? 'bg-white text-black'
+                            : 'bg-[#111] text-[#bbb] hover:text-white border border-[#333]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -889,15 +928,23 @@ export default function VideoPage() {
               >
                 Select a Model
               </button>
-            ) : (
-              <button
-                onClick={generateVideos}
-                disabled={referenceImages.length === 0}
-                className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
-              </button>
-            )}
+            ) : (() => {
+              // Check if any selected model requires an image (I2V only)
+              const requiresImage = Array.from(selectedModels).some(id => {
+                const model = VIDEO_MODELS.find(m => m.id === id)
+                return model && !model.supportsTextToVideo && model.supportsImageToVideo
+              })
+              const canGenerate = !requiresImage || referenceImages.length > 0
+              return (
+                <button
+                  onClick={generateVideos}
+                  disabled={!canGenerate || !prompt.trim()}
+                  className="px-10 py-3 rounded-xl text-sm font-bold bg-white text-black hover:scale-[1.02] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {isGenerating ? `Queue ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}` : `Generate ${selectedModels.size * batchSize} Video${selectedModels.size * batchSize > 1 ? 's' : ''}`}
+                </button>
+              )
+            })()}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[#1a1a1a]">

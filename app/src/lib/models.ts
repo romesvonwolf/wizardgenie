@@ -52,7 +52,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'black-forest-labs/flux-2-pro',
     name: 'Flux 2 Pro',
     family: 'Flux',
-    credits: 4, // ~3 credits for 1MP output + 1 buffer
+    credits: 6, // ~3 credits for 1MP output + 3 buffer (includes +2 markup)
     refImageCreditsPerMegapixel: 2, // 1.5 credits per MP of input images + buffer (Replicate: $0.015/MP)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 8, param: 'input_images', format: 'array', transport: 'data_url' },
@@ -72,7 +72,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'black-forest-labs/flux-1.1-pro',
     name: 'Flux 1.1 Pro',
     family: 'Flux',
-    credits: 5, // 4 credits + 1 buffer
+    credits: 7, // 4 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 1, param: 'image_prompt', format: 'single', transport: 'data_url' },
     params: {
@@ -91,7 +91,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'bytedance/seedream-4.5',
     name: 'Seedream 4.5',
     family: 'Seedream',
-    credits: 5, // 4 credits + 1 buffer
+    credits: 7, // 4 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 14, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -112,7 +112,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'bytedance/seedream-4',
     name: 'Seedream 4',
     family: 'Seedream',
-    credits: 4, // 3 credits + 1 buffer
+    credits: 6, // 3 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 10, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -133,7 +133,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'google/nano-banana',
     name: 'Nano Banana',
     family: 'Nano Banana',
-    credits: 5, // ~4 credits + 1 buffer
+    credits: 7, // ~4 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 3, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -150,7 +150,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'google/nano-banana-pro',
     name: 'Nano Banana Pro',
     family: 'Nano Banana',
-    credits: 16, // Default for 1K/2K: 15 credits + 1 buffer
+    credits: 18, // Default for 1K/2K: 15 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['16:9', '1:1', '9:16', '21:9', '4:3'],
     refImages: { max: 14, param: 'image_input', format: 'array', transport: 'data_url' },
     params: {
@@ -169,9 +169,9 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
       safety_filter_level: params.safety_filter_level ?? 'block_only_high',
     }),
     getCredits: (params) => {
-      // 1K/2K: 15 credits, 4K: 30 credits + 1 buffer
+      // 1K/2K: 15+3=18 credits, 4K: 30+3=33 credits (includes +2 markup)
       const resolution = (params.resolution as string) ?? '2K'
-      return resolution === '4K' ? 31 : 16
+      return resolution === '4K' ? 33 : 18
     },
   },
 
@@ -179,7 +179,7 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
     id: 'openai/gpt-image-1.5',
     name: 'GPT Image 1.5',
     family: 'OpenAI',
-    credits: 6, // Default for medium: 5 credits + 1 buffer
+    credits: 8, // Default for medium: 5 credits + 3 buffer (includes +2 markup)
     aspectRatios: ['1:1', '3:2', '2:3'], // Limited aspect ratios
     refImages: { max: 4, param: 'input_images', format: 'array', transport: 'data_url' },
     params: {
@@ -197,13 +197,13 @@ export const IMAGE_MODELS: Record<string, ImageModel> = {
       moderation: params.moderation ?? 'low',
     }),
     getCredits: (params) => {
-      // Low: 2 credits, Medium: 6 credits, High: 15 credits (with buffer)
+      // Low: 2+3=5 credits, Medium: 5+3=8 credits, High: 14+3=17 credits (includes +2 markup)
       const quality = (params.quality as string) ?? 'medium'
       switch (quality) {
-        case 'low': return 2
-        case 'medium': return 6
-        case 'high': return 15
-        default: return 6
+        case 'low': return 5
+        case 'medium': return 8
+        case 'high': return 17
+        default: return 8
       }
     },
   },
