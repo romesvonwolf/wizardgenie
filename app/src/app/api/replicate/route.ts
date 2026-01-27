@@ -77,9 +77,12 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      // Log metrics when prediction completes
-      if (data.status === 'succeeded' && data.metrics) {
-        console.log(`[Replicate] Prediction completed - Metrics:`, JSON.stringify(data.metrics, null, 2))
+      // Log FULL response when prediction completes to see all available fields
+      if (data.status === 'succeeded') {
+        console.log(`[Replicate] Prediction completed - FULL RESPONSE:`, JSON.stringify(data, null, 2))
+        if (data.metrics) {
+          console.log(`[Replicate] Metrics:`, JSON.stringify(data.metrics, null, 2))
+        }
       }
 
       return NextResponse.json(data)
