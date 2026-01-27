@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "src/app/api/replicate/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}
+

@@ -109,6 +109,8 @@ export async function POST(request: NextRequest) {
 
       const data = await response.json()
 
+      console.log(`[Replicate] Upload response:`, JSON.stringify(data, null, 2))
+
       if (!response.ok) {
         console.error(`[Replicate] Upload error:`, data)
         return NextResponse.json(
@@ -117,10 +119,11 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      // Convert API URL to public URL
-      // API returns: { id: "xxx", urls: { get: "https://api.replicate.com/v1/files/xxx" } }
-      // Public URL format: https://replicate.delivery/pbxt/{id}
-      const publicUrl = `https://replicate.delivery/pbxt/${data.id}`
+      // Use the API URL directly - Replicate will handle auth internally
+      // The urls.get is the correct URL to use in predictions
+      const publicUrl = data.urls?.get || `https://api.replicate.com/v1/files/${data.id}/content`
+      
+      console.log(`[Replicate] File uploaded, using URL: ${publicUrl}`)
       
       return NextResponse.json({
         ...data,
