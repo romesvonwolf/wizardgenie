@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { VIDEO_MODELS, getVideoCredits, calculateVideoCredits, type VideoModel } from '@/lib/video-models'
+import { VIDEO_MODELS, getVideoCredits, calculateVideoCredits, getVideoDuration, type VideoModel } from '@/lib/video-models'
 import { createClient } from '@/lib/supabase/client'
 import debounce from 'lodash/debounce'
 import CollectionsManager from '@/components/CollectionsManager'
@@ -14,6 +14,9 @@ function getModelCreditParams(model: VideoModel, modelParams: Record<string, Rec
     resolution: params.resolution || model.params.resolution?.default || '720p',
     interpolate_output: params.interpolate_output ?? false,
     with_audio: params.with_audio ?? model.params.with_audio?.default ?? false,
+    num_frames: Number(params.num_frames) || Number(model.params.num_frames?.default) || 81,
+    fps: Number(params.fps) || Number(model.params.fps?.default) || 16,
+    disable_safety_checker: params.disable_safety_checker ?? model.params.disable_safety_checker?.default ?? true,
   }
 }
 
@@ -1198,11 +1201,23 @@ export default function VideoPage() {
                 </button>
               </div>
 
-              {/* Live Credit Display */}
-              <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 flex items-center justify-between">
-                <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Estimated Cost:</span>
-                <span className="text-sm font-bold text-[#8fb4ff]">{currentCredits} credits</span>
-              </div>
+              {/* Live Credit & Duration Display */}
+              {(() => {
+                const currentParams = getModelCreditParams(videoModel, modelParams)
+                const videoDuration = getVideoDuration(expandedModel, currentParams)
+                return (
+                  <div className="bg-[#8fb4ff]/10 border border-[#8fb4ff]/30 rounded-lg px-3 py-2 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Video Duration:</span>
+                      <span className="text-sm font-bold text-white">{videoDuration.toFixed(1)}s</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9px] text-[#d4d4d4] uppercase tracking-wider">Estimated Cost:</span>
+                      <span className="text-sm font-bold text-[#8fb4ff]">{currentCredits} credits</span>
+                    </div>
+                  </div>
+                )
+              })()}
 
               {paramEntries.length === 0 && (
                 <div className="text-[11px] text-[#bbb]">No configurable settings for this model.</div>

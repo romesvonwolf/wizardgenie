@@ -84,18 +84,18 @@ export const VIDEO_MODELS: VideoModel[] = [
         type: 'int',
         default: 81,
         min: 17,
-        max: 129,
-        step: 8,
-        description: 'Total frames (17-129). More frames = longer video'
+        max: 81,
+        step: 4,
+        description: 'Total frames (17-81). More frames = longer video'
       },
       fps: {
         label: 'Frames Per Second',
         type: 'int',
         default: 16,
         min: 8,
-        max: 24,
+        max: 16,
         step: 1,
-        description: 'Playback speed (8-24 FPS)'
+        description: 'Playback speed (8-16 FPS)'
       },
       resolution: {
         label: 'Resolution',
@@ -104,24 +104,24 @@ export const VIDEO_MODELS: VideoModel[] = [
         options: ['480p', '720p'],
         description: 'Output video resolution'
       },
-      interpolate_output: {
-        label: 'Smooth Motion',
+      disable_safety_checker: {
+        label: 'Disable Safety Filter',
         type: 'bool',
-        default: false,
-        description: 'Generate smoother motion (interpolated frames, costs more)'
+        default: true,
+        description: 'Disable content safety filter (unfiltered mode)'
       },
     },
+    // Pricing is per second of output video
+    // 480p: ~$0.05/sec = 5 credits/sec, 720p: ~$0.11/sec = 11 credits/sec
+    // Duration = num_frames / fps
     getCredits: (params) => {
+      const numFrames = Number(params.num_frames) || 81
+      const fps = Number(params.fps) || 16
       const resolution = (params.resolution as string) ?? '720p'
-      const interpolate = params.interpolate_output ?? params.variant === 'interpolate'
-      // Per VIDEO pricing (not per second!) + 2 credit markup
-      // Base 480p: 5+2=7, Interpolate 480p: 7+2=9
-      // Base 720p: 11+2=13, Interpolate 720p: 15+2=17
-      if (resolution === '480p') {
-        return interpolate ? 9 : 7
-      } else {
-        return interpolate ? 17 : 13
-      }
+      const duration = numFrames / fps // Duration in seconds
+      // Credits per second: 480p = 5, 720p = 11 (+ buffer and markup included)
+      const creditsPerSecond = resolution === '480p' ? 6 : 12
+      return Math.ceil(creditsPerSecond * duration) + 3 // +3 buffer/markup
     },
   },
   {
@@ -166,6 +166,22 @@ export function getVideoCredits(modelId: string, params: VideoCostParams = {}): 
   return model.getCredits(params)
 }
 
+// Calculate estimated video duration for a model
+export function getVideoDuration(modelId: string, params: Record<string, unknown> = {}): number {
+  const model = VIDEO_MODELS.find(m => m.id === modelId)
+  if (!model) return 0
+  
+  // For WAN models, duration = num_frames / fps
+  if (model.params.num_frames && model.params.fps) {
+    const numFrames = Number(params.num_frames) || Number(model.params.num_frames.default) || 81
+    const fps = Number(params.fps) || Number(model.params.fps.default) || 16
+    return numFrames / fps
+  }
+  
+  // For other models, use direct duration parameter
+  return Number(params.duration) || Number(model.params.duration?.default) || 5
+}
+
 // Calculate total credits for selected models and batch size
 export function calculateVideoCredits(
   selectedModels: string[], 
@@ -176,13 +192,23 @@ export function calculateVideoCredits(
     const model = VIDEO_MODELS.find(m => m.id === modelId)
     if (!model) return total
     const params = modelParams?.[modelId] ?? {}
-    // Get default value for with_audio from model params, defaulting to false
+    
+    // Get default values from model params
     const audioDefault = model.params.with_audio?.default === true
+    const numFramesDefault = Number(model.params.num_frames?.default) || 81
+    const fpsDefault = Number(model.params.fps?.default) || 16
+    const resolutionDefault = (model.params.resolution?.default as string) || '720p'
+    
     const credits = model.getCredits({
       duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
-      resolution: (params.resolution as string) || (model.params.resolution?.default as string) || '720p',
+      resolution: (params.resolution as string) || resolutionDefault,
       variant: params.interpolate_output ? 'interpolate' : 'base',
       with_audio: params.with_audio !== undefined ? Boolean(params.with_audio) : audioDefault,
+      num_frames: Number(params.num_frames) || numFramesDefault,
+      fps: Number(params.fps) || fpsDefault,
+      disable_safety_checker: params.disable_safety_checker !== undefined 
+        ? Boolean(params.disable_safety_checker) 
+        : model.params.disable_safety_checker?.default === true,
     })
     return total + credits * batchSize
   }, 0)
