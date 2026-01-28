@@ -72,6 +72,7 @@ export const VIDEO_MODELS: VideoModel[] = [
     supportsTextToVideo: false, // Image-to-video only
     supportsImageToVideo: true,
     params: {
+      // Using exact Replicate API parameter names
       num_frames: {
         label: 'Number of Frames',
         type: 'int',
@@ -81,7 +82,7 @@ export const VIDEO_MODELS: VideoModel[] = [
         step: 1,
         description: 'Total frames (81-121). More frames = longer video'
       },
-      fps: {
+      frames_per_second: {
         label: 'Frames Per Second',
         type: 'int',
         default: 16,
@@ -178,10 +179,10 @@ export function getVideoDuration(modelId: string, params: Record<string, unknown
   const model = VIDEO_MODELS.find(m => m.id === modelId)
   if (!model) return 0
   
-  // For WAN models, duration = num_frames / fps
-  if (model.params.num_frames && model.params.fps) {
+  // For WAN models, duration = num_frames / frames_per_second
+  if (model.params.num_frames && model.params.frames_per_second) {
     const numFrames = Number(params.num_frames) || Number(model.params.num_frames.default) || 81
-    const fps = Number(params.fps) || Number(model.params.fps.default) || 16
+    const fps = Number(params.frames_per_second) || Number(model.params.frames_per_second.default) || 16
     return numFrames / fps
   }
   
@@ -203,7 +204,7 @@ export function calculateVideoCredits(
     // Get default values from model params
     const audioDefault = model.params.with_audio?.default === true
     const numFramesDefault = Number(model.params.num_frames?.default) || 81
-    const fpsDefault = Number(model.params.fps?.default) || 16
+    const fpsDefault = Number(model.params.frames_per_second?.default) || 16
     const resolutionDefault = (model.params.resolution?.default as string) || '720p'
     
     const credits = model.getCredits({
@@ -212,7 +213,7 @@ export function calculateVideoCredits(
       variant: params.interpolate_output ? 'interpolate' : 'base',
       with_audio: params.with_audio !== undefined ? Boolean(params.with_audio) : audioDefault,
       num_frames: Number(params.num_frames) || numFramesDefault,
-      fps: Number(params.fps) || fpsDefault,
+      frames_per_second: Number(params.frames_per_second) || fpsDefault,
       disable_safety_checker: params.disable_safety_checker !== undefined 
         ? Boolean(params.disable_safety_checker) 
         : model.params.disable_safety_checker?.default === true,

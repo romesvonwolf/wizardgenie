@@ -12,10 +12,10 @@ function getModelCreditParams(model: VideoModel, modelParams: Record<string, Rec
   return {
     duration: Number(params.duration) || Number(model.params.duration?.default) || 5,
     resolution: params.resolution || model.params.resolution?.default || '720p',
-    interpolate_output: params.interpolate_output ?? false,
+    interpolate_output: params.interpolate_output ?? model.params.interpolate_output?.default ?? false,
     with_audio: params.with_audio ?? model.params.with_audio?.default ?? false,
     num_frames: Number(params.num_frames) || Number(model.params.num_frames?.default) || 81,
-    fps: Number(params.fps) || Number(model.params.fps?.default) || 16,
+    frames_per_second: Number(params.frames_per_second) || Number(model.params.frames_per_second?.default) || 16,
     disable_safety_checker: params.disable_safety_checker ?? model.params.disable_safety_checker?.default ?? true,
   }
 }
