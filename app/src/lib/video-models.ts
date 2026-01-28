@@ -97,6 +97,12 @@ export const VIDEO_MODELS: VideoModel[] = [
         options: ['480p', '720p'],
         description: 'Output video resolution'
       },
+      interpolate_output: {
+        label: 'Smooth Motion (Interpolate)',
+        type: 'bool',
+        default: false,
+        description: 'Generate smoother motion with interpolated frames (costs more)'
+      },
       disable_safety_checker: {
         label: 'Disable Safety Filter',
         type: 'bool',
@@ -104,16 +110,18 @@ export const VIDEO_MODELS: VideoModel[] = [
         description: 'Disable content safety filter (unfiltered mode)'
       },
     },
-    // Pricing is per FRAME generated (FPS only affects playback speed, not cost)
-    // 480p: ~$0.0006/frame, 720p: ~$0.0012/frame
-    // Cost depends on num_frames and resolution only
+    // Pricing is PER VIDEO based on resolution and interpolation
+    // 480p base: $0.05, 480p interpolate: $0.065
+    // 720p base: $0.11, 720p interpolate: $0.145
     getCredits: (params) => {
-      const numFrames = Number(params.num_frames) || 81
       const resolution = (params.resolution as string) ?? '720p'
-      // Credits per frame: 480p = ~0.06, 720p = ~0.12 (scaled up for credits)
-      // At 81 frames: 480p ≈ 5 credits base, 720p ≈ 10 credits base
-      const creditsPerFrame = resolution === '480p' ? 0.07 : 0.14
-      return Math.ceil(creditsPerFrame * numFrames) + 3 // +3 buffer/markup
+      const interpolate = Boolean(params.interpolate_output)
+      // Convert to credits (1 credit = 1 cent) + 3 credit buffer/markup
+      if (resolution === '480p') {
+        return interpolate ? 10 : 8  // $0.065 + buffer = 10, $0.05 + buffer = 8
+      } else {
+        return interpolate ? 18 : 14 // $0.145 + buffer = 18, $0.11 + buffer = 14
+      }
     },
   },
   {
