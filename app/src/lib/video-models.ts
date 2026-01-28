@@ -76,19 +76,19 @@ export const VIDEO_MODELS: VideoModel[] = [
         label: 'Number of Frames',
         type: 'int',
         default: 81,
-        min: 17,
-        max: 81,
-        step: 4,
-        description: 'Total frames (17-81). More frames = longer video'
+        min: 81,
+        max: 121,
+        step: 1,
+        description: 'Total frames (81-121). More frames = longer video'
       },
       fps: {
         label: 'Frames Per Second',
         type: 'int',
         default: 16,
-        min: 8,
-        max: 16,
+        min: 5,
+        max: 30,
         step: 1,
-        description: 'Playback speed (8-16 FPS)'
+        description: 'Playback speed (5-30 FPS)'
       },
       resolution: {
         label: 'Resolution',
