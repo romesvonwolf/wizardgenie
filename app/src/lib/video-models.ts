@@ -45,9 +45,9 @@ export const VIDEO_MODELS: VideoModel[] = [
       duration: {
         label: 'Duration (seconds)',
         type: 'enum',
-        default: 5,
+        default: '5',
         options: ['5', '10'],
-        description: 'Video length in seconds'
+        description: 'Video length (5 or 10 seconds)'
       },
       cfg_scale: {
         label: 'CFG Scale',
@@ -57,13 +57,6 @@ export const VIDEO_MODELS: VideoModel[] = [
         max: 1,
         step: 0.1,
         description: 'How closely to follow the prompt'
-      },
-      negative_prompt: {
-        label: 'Negative Prompt',
-        type: 'enum',
-        default: '',
-        options: [''],
-        description: 'Things to avoid in the video'
       },
     },
     getCredits: (params) => {

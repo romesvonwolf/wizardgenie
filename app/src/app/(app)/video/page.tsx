@@ -577,7 +577,33 @@ export default function VideoPage() {
   const buildPayload = (modelId: string) => {
     const params = modelParams[modelId] || {}
     const schema = modelSchemas[modelId]
-    const payload: Record<string, unknown> = { ...params }
+    const videoModel = VIDEO_MODELS.find(m => m.id === modelId)
+    
+    // Convert parameters to their proper types based on model definition
+    const payload: Record<string, unknown> = {}
+    
+    for (const [key, value] of Object.entries(params)) {
+      const paramDef = videoModel?.params[key]
+      if (paramDef) {
+        // Convert to proper type based on model definition
+        if (paramDef.type === 'int') {
+          payload[key] = parseInt(String(value), 10)
+        } else if (paramDef.type === 'float') {
+          payload[key] = parseFloat(String(value))
+        } else if (paramDef.type === 'bool') {
+          payload[key] = Boolean(value)
+        } else if (paramDef.type === 'enum') {
+          // For enum types that should be integers (like duration), convert if numeric
+          const numValue = Number(value)
+          payload[key] = isNaN(numValue) ? value : numValue
+        } else {
+          payload[key] = value
+        }
+      } else {
+        payload[key] = value
+      }
+    }
+    
     if (prompt.trim()) payload.prompt = prompt.trim()
 
     const ref = schema?.refs?.[0]
