@@ -104,17 +104,16 @@ export const VIDEO_MODELS: VideoModel[] = [
         description: 'Disable content safety filter (unfiltered mode)'
       },
     },
-    // Pricing is per second of output video
-    // 480p: ~$0.05/sec = 5 credits/sec, 720p: ~$0.11/sec = 11 credits/sec
-    // Duration = num_frames / fps
+    // Pricing is per FRAME generated (FPS only affects playback speed, not cost)
+    // 480p: ~$0.0006/frame, 720p: ~$0.0012/frame
+    // Cost depends on num_frames and resolution only
     getCredits: (params) => {
       const numFrames = Number(params.num_frames) || 81
-      const fps = Number(params.fps) || 16
       const resolution = (params.resolution as string) ?? '720p'
-      const duration = numFrames / fps // Duration in seconds
-      // Credits per second: 480p = 5, 720p = 11 (+ buffer and markup included)
-      const creditsPerSecond = resolution === '480p' ? 6 : 12
-      return Math.ceil(creditsPerSecond * duration) + 3 // +3 buffer/markup
+      // Credits per frame: 480p = ~0.06, 720p = ~0.12 (scaled up for credits)
+      // At 81 frames: 480p ≈ 5 credits base, 720p ≈ 10 credits base
+      const creditsPerFrame = resolution === '480p' ? 0.07 : 0.14
+      return Math.ceil(creditsPerFrame * numFrames) + 3 // +3 buffer/markup
     },
   },
   {

@@ -186,11 +186,34 @@ export default function VideoPage() {
         setGeneratedVideos(loaded)
         setFavorites(new Set(loaded.filter((v: GeneratedVideo) => v.isFavorite).map((v: GeneratedVideo) => v.id)))
 
-        const pending = loaded.filter((v: GeneratedVideo) => v.status === 'generating' && v.pollUrl)
+        // Resume pending generations
+        const pending = loaded.filter((v: GeneratedVideo) => v.status === 'generating')
         if (pending.length > 0) {
           setIsGenerating(true)
           pending.forEach((generation: GeneratedVideo) => {
-            startVideoPolling(generation, generation.pollUrl!, generation.predictionId)
+            // If we have a pollUrl, use it directly
+            if (generation.pollUrl) {
+              startVideoPolling(generation, generation.pollUrl, generation.predictionId)
+            } 
+            // If we have a predictionId but no pollUrl, construct the pollUrl
+            else if (generation.predictionId) {
+              const constructedPollUrl = `https://api.replicate.com/v1/predictions/${generation.predictionId}`
+              startVideoPolling(generation, constructedPollUrl, generation.predictionId)
+            }
+            // If neither exists, the job was lost during API call - mark as failed
+            else {
+              setGeneratedVideos((prev) =>
+                prev.map((v) => v.id === generation.id 
+                  ? { ...v, status: 'failed', error: 'Job lost during API call - please retry' } 
+                  : v
+                )
+              )
+              // Update database
+              supabase.from('video_generations')
+                .update({ status: 'failed', error: 'Job lost during API call - please retry' })
+                .eq('id', generation.id)
+                .then(() => {})
+            }
           })
         }
       }
@@ -726,6 +749,15 @@ export default function VideoPage() {
 
     setGeneratedVideos((prev) => [...placeholders, ...prev])
 
+    // IMMEDIATELY save all placeholders to database so they persist on refresh
+    for (const placeholder of placeholders) {
+      await upsertVideoGeneration(placeholder, {
+        status: 'generating',
+        refImageUrls: refUrls,
+        refImagePaths: refPaths,
+      })
+    }
+
     for (const placeholder of placeholders) {
       try {
         const payload = buildPayload(placeholder.modelId)
@@ -759,6 +791,7 @@ export default function VideoPage() {
           )
         )
 
+        // Update with pollUrl so we can resume on refresh
         await upsertVideoGeneration(trackedVideo, {
           status: 'generating',
           pollUrl,
