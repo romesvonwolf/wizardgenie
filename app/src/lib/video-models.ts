@@ -110,18 +110,25 @@ export const VIDEO_MODELS: VideoModel[] = [
         description: 'Disable content safety filter (unfiltered mode)'
       },
     },
-    // Pricing is PER VIDEO based on resolution and interpolation
-    // 480p base: $0.05, 480p interpolate: $0.065
-    // 720p base: $0.11, 720p interpolate: $0.145
+    // Pricing scales with frame count (more frames = more GPU work = more cost)
+    // Base prices at 81 frames: 480p=$0.05, 480p-interp=$0.065, 720p=$0.11, 720p-interp=$0.145
+    // Scale linearly with frame count from there
     getCredits: (params) => {
+      const numFrames = Number(params.num_frames) || 81
       const resolution = (params.resolution as string) ?? '720p'
       const interpolate = Boolean(params.interpolate_output)
-      // Convert to credits (1 credit = 1 cent) + 3 credit buffer/markup
+      
+      // Base credits at 81 frames (the minimum)
+      let baseCredits: number
       if (resolution === '480p') {
-        return interpolate ? 10 : 8  // $0.065 + buffer = 10, $0.05 + buffer = 8
+        baseCredits = interpolate ? 10 : 8  // $0.065 + buffer = 10, $0.05 + buffer = 8
       } else {
-        return interpolate ? 18 : 14 // $0.145 + buffer = 18, $0.11 + buffer = 14
+        baseCredits = interpolate ? 18 : 14 // $0.145 + buffer = 18, $0.11 + buffer = 14
       }
+      
+      // Scale based on frame count (81 is baseline)
+      const frameMultiplier = numFrames / 81
+      return Math.ceil(baseCredits * frameMultiplier)
     },
   },
   {
