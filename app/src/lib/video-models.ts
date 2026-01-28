@@ -79,6 +79,24 @@ export const VIDEO_MODELS: VideoModel[] = [
     supportsTextToVideo: false, // Image-to-video only
     supportsImageToVideo: true,
     params: {
+      num_frames: {
+        label: 'Number of Frames',
+        type: 'int',
+        default: 81,
+        min: 17,
+        max: 129,
+        step: 8,
+        description: 'Total frames (17-129). More frames = longer video'
+      },
+      fps: {
+        label: 'Frames Per Second',
+        type: 'int',
+        default: 16,
+        min: 8,
+        max: 24,
+        step: 1,
+        description: 'Playback speed (8-24 FPS)'
+      },
       resolution: {
         label: 'Resolution',
         type: 'enum',
@@ -90,7 +108,7 @@ export const VIDEO_MODELS: VideoModel[] = [
         label: 'Smooth Motion',
         type: 'bool',
         default: false,
-        description: 'Generate smoother motion (interpolated frames)'
+        description: 'Generate smoother motion (interpolated frames, costs more)'
       },
     },
     getCredits: (params) => {
@@ -116,10 +134,12 @@ export const VIDEO_MODELS: VideoModel[] = [
     params: {
       duration: {
         label: 'Duration (seconds)',
-        type: 'enum',
-        default: '5',
-        options: ['5', '10'],
-        description: 'Video length in seconds'
+        type: 'int',
+        default: 5,
+        min: 2,
+        max: 12,
+        step: 1,
+        description: 'Video length (2-12 seconds)'
       },
       with_audio: {
         label: 'Generate Audio',
