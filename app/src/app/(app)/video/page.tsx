@@ -598,16 +598,19 @@ export default function VideoPage() {
   }
 
   const buildPayload = (modelId: string) => {
-    const params = modelParams[modelId] || {}
+    const userParams = modelParams[modelId] || {}
     const schema = modelSchemas[modelId]
     const videoModel = VIDEO_MODELS.find(m => m.id === modelId)
     
     // Convert parameters to their proper types based on model definition
     const payload: Record<string, unknown> = {}
     
-    for (const [key, value] of Object.entries(params)) {
-      const paramDef = videoModel?.params[key]
-      if (paramDef) {
+    // First, add ALL model parameters with their defaults
+    if (videoModel) {
+      for (const [key, paramDef] of Object.entries(videoModel.params)) {
+        // Use user value if set, otherwise use default
+        const value = userParams[key] !== undefined ? userParams[key] : paramDef.default
+        
         // Convert to proper type based on model definition
         if (paramDef.type === 'int') {
           payload[key] = parseInt(String(value), 10)
@@ -622,7 +625,12 @@ export default function VideoPage() {
         } else {
           payload[key] = value
         }
-      } else {
+      }
+    }
+    
+    // Also include any extra params the user may have set that aren't in our model definition
+    for (const [key, value] of Object.entries(userParams)) {
+      if (!(key in payload)) {
         payload[key] = value
       }
     }
@@ -761,6 +769,7 @@ export default function VideoPage() {
     for (const placeholder of placeholders) {
       try {
         const payload = buildPayload(placeholder.modelId)
+        console.log(`[VideoGen] Sending to ${placeholder.modelId}:`, JSON.stringify(payload, null, 2))
         const createRes = await fetch('/api/replicate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
