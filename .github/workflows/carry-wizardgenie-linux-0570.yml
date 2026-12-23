@@ -1,0 +1,24 @@
+name: Carry verified WizardGenie Linux downloads
+on:
+  push:
+    branches: [release-stage-v0.5.70]
+    paths: ['.github/workflows/carry-wizardgenie-linux-0570.yml']
+permissions:
+  contents: write
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Copy the existing verified Linux installer and update feed
+        run: |
+          test "$GITHUB_REPOSITORY" = 'romesvonwolf/wizardgenie'
+          gh api "repos/$GITHUB_REPOSITORY/releases/495299012 488974336 495240452 494407643 493421092 490486243 489707857 489483673 487089845 483982463 479007661 475002529 471069020 470080594 470050711 464355819 463323528 454336815 448252262 445805753 444097547 439905858 430599898 426179741 424896107 423366281 422624978 422392219 421681229 395447451" | jq -e '.draft and .tag_name == "v0.5.70"'
+          work=$(mktemp -d "$RUNNER_TEMP/wg-linux.XXXXXX")
+          cd "$work"
+          gh release download v0.5.69 --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage' --pattern latest-linux.yml
+          echo 'c056c88bbf882584c9a628c0f679b9eaf3bc3c1f6c0d176eab803133ad677578  latest-linux.yml' | sha256sum -c -
+          echo 'c5712eb5034121e18c6924f9bf2144a6ffe14d0e8ecf67e0886aa77296f657ed  WizardGenie-Setup-0.5.69.AppImage' | sha256sum -c -
+          gh release upload v0.5.70 --repo "$GITHUB_REPOSITORY" WizardGenie-Setup-0.5.69.AppImage latest-linux.yml
