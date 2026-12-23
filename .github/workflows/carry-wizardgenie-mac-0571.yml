@@ -1,0 +1,29 @@
+name: Preserve the verified macOS download for v0.5.71
+on:
+  push:
+    branches: [release-stage-v0.5.71]
+    paths: ['.github/workflows/carry-wizardgenie-mac-0571.yml']
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Copy and verify the existing installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romesvonwolf/wizardgenie"
+          tag=v0.5.71
+          name=WizardGenie-Setup-0.5.70.dmg
+          digest=1e6af30808b6e1c1830ac3189322715da8fa0b66328cfab8534cca71bfcf5b13
+          work="$(mktemp -d "$RUNNER_TEMP/wg-carry-mac.XXXXXX")"
+          cd "$work"
+          gh api "repos/$GITHUB_REPOSITORY/releases/495340616" | jq -e --arg tag "$tag" '.draft and .tag_name == $tag'
+          gh release download v0.5.70 --repo "$GITHUB_REPOSITORY" --pattern "$name"
+          printf '%s  %s\n' "$digest" "$name" | sha256sum --check
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$name"
+          gh api "repos/$GITHUB_REPOSITORY/releases/495340616" | jq -e --arg f "$name" --arg d "sha256:$digest" '.assets[] | select(.name == $f) | .state == "uploaded" and .digest == $d and .size == 875645585'
